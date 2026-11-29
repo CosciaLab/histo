@@ -60,3 +60,28 @@ def test_named_parameters_exist():
 
 def test_misspelled_parameter_is_caught():
     assert unknown_names("set `use_cellposee` and `use_cellpose`") == ["use_cellposee"]
+
+
+def section_titles(parameters_md, markers_md, schema):
+    headings = set()
+    for text in (parameters_md, markers_md):
+        headings.update(re.findall(r"^#+\s+(.+?)\s*$", text, re.M))
+    return headings | {g["title"] for g in schema["$defs"].values() if "title" in g}
+
+
+def missing_sections(text, titles):
+    return sorted(set(re.findall(r'"([^"\n]+)"', text)) - titles)
+
+
+def test_quoted_sections_exist():
+    titles = section_titles(
+        (REPO / "site/inputs/parameters.md").read_text(),
+        (REPO / "site/inputs/markers.md").read_text(),
+        json.loads((REPO / "nextflow_schema.json").read_text()),
+    )
+    body = guide_text().split("---\n", 2)[2]  # every quoted phrase in the body is a section name
+    assert not missing_sections(body, titles)
+
+
+def test_renamed_section_is_caught():
+    assert missing_sections('see "Patch size" and "Patch sizes"', {"Patch size"}) == ["Patch sizes"]
