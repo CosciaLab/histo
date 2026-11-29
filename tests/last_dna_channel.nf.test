@@ -1,0 +1,80 @@
+// H&E registers on the last cycle's DNA channel, as an image index. Pins Review Focus 4:
+// backsub drops and renumbers channels, so a core's index comes from backsub's sheet.
+
+nextflow_function {
+
+    name "lastDnaChannel"
+    script "../subworkflows/local/utils_nfcore_histo_pipeline/main.nf"
+    function "lastDnaChannel"
+    tag "unit"
+    tag "validation"
+
+    test("dna in cycles 1 and 7: the cycle-7 index") {
+        when {
+            function {
+                """
+                input[0] = [
+                    [ channel_number: 1, cycle_number: 1, marker_name: 'DAPI_1', channel_role: 'dna' ],
+                    [ channel_number: 2, cycle_number: 1, marker_name: 'AF488',  channel_role: 'autofluorescence' ],
+                    [ channel_number: 3, cycle_number: 7, marker_name: 'DAPI_7', channel_role: 'dna' ],
+                    [ channel_number: 4, cycle_number: 7, marker_name: 'CD3',    channel_role: 'marker' ]
+                ]
+                """
+            }
+        }
+        then {
+            assert function.result == 2
+        }
+    }
+
+    test("backsub's sheet, one channel removed before it: that index minus one") {
+        when {
+            function {
+                """
+                input[0] = [
+                    [ channel_number: 1, cycle_number: 1, marker_name: 'DAPI_1', channel_role: 'dna' ],
+                    [ channel_number: 2, cycle_number: 7, marker_name: 'DAPI_7', channel_role: 'dna' ],
+                    [ channel_number: 3, cycle_number: 7, marker_name: 'CD3',    channel_role: 'marker' ]
+                ]
+                """
+            }
+        }
+        then {
+            assert function.result == 1
+        }
+    }
+
+    test("rows out of order and read as text from the CSV: sorted by channel_number") {
+        when {
+            function {
+                """
+                input[0] = [
+                    [ channel_number: '10', cycle_number: '10', marker_name: 'DAPI_10', channel_role: 'dna' ],
+                    [ channel_number: '9',  cycle_number: '9',  marker_name: 'DAPI_9',  channel_role: 'dna' ],
+                    [ channel_number: '1',  cycle_number: '1',  marker_name: 'DAPI_1',  channel_role: 'dna' ],
+                    [ channel_number: '2',  cycle_number: '1',  marker_name: 'CD3',     channel_role: 'marker' ]
+                ]
+                """
+            }
+        }
+        then {
+            assert function.result == 3
+        }
+    }
+
+    test("no dna channel stops with a message") {
+        when {
+            function {
+                """
+                input[0] = [
+                    [ channel_number: 1, cycle_number: 1, marker_name: 'CD3', channel_role: 'marker' ]
+                ]
+                """
+            }
+        }
+        then {
+            assert function.failed
+            assert function.stdout.any { it.contains('no dna channel') }
+        }
+    }
+}

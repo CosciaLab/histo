@@ -85,6 +85,9 @@ lint:
     - tests/segmentation_specs.nf.test
     - tests/feature_specs.nf.test
     - tests/pixel_size.nf.test
+    - tests/validate_he_rows.nf.test
+    - tests/he_samplesheet.nf.test
+    - tests/last_dna_channel.nf.test
 
   multiqc_config: false
 

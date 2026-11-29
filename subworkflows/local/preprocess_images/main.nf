@@ -78,6 +78,8 @@ workflow PREPROCESS_IMAGES {
                 }
         }
         COREOGRAPH(ch_to_dearray)
+        // Back to the slide's [id:] meta: the sweep adds dearray keys.
+        ch_centroids = COREOGRAPH.out.centroids.map { meta, txt -> [meta.subMap('id'), txt] }
 
         // Core id comes from the patched module's {slide}_core001 filename; strip both
         // .tif and .ome.tif (Coreograph 2.4.6), or ".ome" leaks into ids and zarr names.
@@ -106,6 +108,7 @@ workflow PREPROCESS_IMAGES {
     else {
         ch_dearrayed = ASHLAR.out.tif
         ch_dearrayed_markers = ch_markersheet
+        ch_centroids = channel.empty()
     }
 
     // Background subtraction. The sheet is passed as written; backsub keeps unknown columns.
@@ -141,4 +144,6 @@ workflow PREPROCESS_IMAGES {
     markers      = ch_effective_markers  // channel: [ val(meta), path(csv) ] the channels each image actually has
     unsubtracted = ch_unsubtracted    // channel: [ val(meta), path(tif) ] Ashlar's output, pre-subtraction
     registration_qc = ASHLAR.out.qc   // channel: [ val(meta), path(dir) ] Ashlar QC, one per Ashlar task
+    stitched     = ASHLAR.out.tif     // channel: [ val(meta), path(tif) ] the slide, before dearray and backsub
+    centroids    = ch_centroids       // channel: [ val(meta), path(txt) ] Coreograph's, one per slide; empty without dearray
 }

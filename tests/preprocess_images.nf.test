@@ -51,7 +51,10 @@ nextflow_workflow {
                 { assert workflow.out.markers.size() == 1 },
                 // Ashlar QC (use_qc defaults to true), keyed like Ashlar's own task.
                 { assert workflow.out.registration_qc.size() == 1 },
-                { assert workflow.out.registration_qc[0][1].endsWith('testsample_ashlar_qc') }
+                { assert workflow.out.registration_qc[0][1].endsWith('testsample_ashlar_qc') },
+                // H&E places on the stitched slide; no dearray, no centroids.
+                { assert workflow.out.stitched.collect { it[0] } == [[id: 'testsample']] },
+                { assert workflow.out.centroids.size() == 0 }
             )
         }
     }
@@ -114,7 +117,11 @@ nextflow_workflow {
                 { assert workflow.out.markers.every { it[1].endsWith('markers.csv') } },
                 // Ashlar runs before dearraying: one QC directory for the slide, not per core.
                 { assert workflow.out.registration_qc.size() == 1 },
-                { assert workflow.out.registration_qc[0][0].id == 'testslide' }
+                { assert workflow.out.registration_qc[0][0].id == 'testslide' },
+                // H&E cores are boxed from the slide's centroids, keyed by the bare slide id.
+                { assert workflow.out.stitched.collect { it[0] } == [[id: 'testslide']] },
+                { assert workflow.out.centroids.collect { it[0] } == [[id: 'testslide']] },
+                { assert workflow.out.centroids[0][1].endsWith('testslide_centroids.txt') }
             )
         }
     }
@@ -364,7 +371,8 @@ nextflow_workflow {
                 { assert !ran.any { it.contains('COREOGRAPH_DETECT') || it.contains('COREOGRAPH_SELECT') } },
                 { assert workflow.out.images.size() == 2 },
                 { assert workflow.out.images.every { !it[0].containsKey('downsample_factor') } },
-                { assert workflow.out.images.every { !it[0].containsKey('dearray_channel') } }
+                { assert workflow.out.images.every { !it[0].containsKey('dearray_channel') } },
+                { assert workflow.out.centroids.collect { it[0] } == [[id: 'testslide']] }
             )
         }
     }

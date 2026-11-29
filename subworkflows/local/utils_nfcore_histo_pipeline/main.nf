@@ -538,6 +538,18 @@ def dearrayChannel(rows) {
     return rows.sort(false) { it.channel_number as Integer }.findIndexOf { it.channel_role == 'dna' }
 }
 
+// Image index of the dna channel in the highest cycle (the first, if several); H&E registers on it.
+// Pass backsub's sheet for backsub images: it drops and renumbers channels.
+def lastDnaChannel(rows) {
+    def sorted = rows.sort(false) { it.channel_number as Integer }
+    def dna = sorted.findAll { it.channel_role == 'dna' }
+    if (!dna) {
+        error("The marker sheet has no dna channel, which H&E registration needs.")
+    }
+    def lastCycle = dna.collect { it.cycle_number as Integer }.max()
+    return sorted.findIndexOf { it.channel_role == 'dna' && (it.cycle_number as Integer) == lastCycle }
+}
+
 // Ashlar and Coreograph take the nuclear channel by index from *_args, not from the sheet.
 // A non-dna channel there registers or dearrays on a marker without any error, so stop.
 def checkReferenceChannels(rows, sample = null) {
