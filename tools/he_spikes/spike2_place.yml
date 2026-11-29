@@ -1,0 +1,18 @@
+# Spike 2: Levente's config for coarse placement of one TMA slide. Fill the <placeholders>.
+# placement_check stays stop: if place.py flags the placement ambiguous, look at
+# qc/placement.jpg and decide there; do not set confirmed or skip for the spike.
+name: spike2_<slide>
+outdir: <scratch>/spike2
+reference:
+  name: if
+  path: <Ashlar slide .ome.tif>
+  # An OME name of the last-cycle DNA channel; Ashlar names look like Channel:0:N (exact form
+  # unchecked). Read them with: tiffcomment <file> | grep -o 'Name="[^"]*"'
+  channel: <DNA channel name>
+moving:
+  name: he
+  path: <H&E .czi>
+  scene: 1
+placement: search
+placement_check: stop
+margin_um: 500

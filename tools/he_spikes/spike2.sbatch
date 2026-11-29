@@ -4,19 +4,17 @@
 # Throwaway; the user submits it, once a TMA slide with H&E exists.
 #
 # Usage:
-#   sbatch tools/he_spikes/spike2.sbatch OUT_DIR PLACE_CONFIG.yml SLIDE.ome.tif HE.ome.tif \
-#          CENTROIDS.txt CORES_DIR DNA_INDEX
+#   sbatch tools/he_spikes/spike2.sbatch CONFIG.yml SLIDE.ome.tif HE.ome.tif CENTROIDS.txt \
+#          CORES_DIR DNA_INDEX
 #
-#   PLACE_CONFIG.yml  a copy of Levente's config for this slide with placement: search, the
-#                     slide image as reference and the H&E as moving. Leave placement_check at
-#                     its default (stop); if the step stops on ambiguity, open qc/placement.jpg
-#                     and decide there, do not override.
-#   SLIDE.ome.tif     Ashlar's slide image (the one Coreograph ran on).
-#   CENTROIDS.txt     Coreograph's {slide}_centroids.txt; CORES_DIR holds its {slide}_coreNNN tifs.
-#   DNA_INDEX         0-based channel index of the last-cycle DNA in the slide image.
-# Environment: PLACE_CMD, the command that runs Levente's place step on the config, run from
-# OUT_DIR and writing placement.json to OUT_DIR/placement.json (copy it from his README / slurm/).
-#   e.g. PLACE_CMD='python /fast/AG_Coscia/Levente/valis_pipeline/scripts/place.py --config "$CONFIG"'
+#   CONFIG.yml     a copy of spike2_place.yml with the placeholders filled in (placement: search,
+#                  reference = the Ashlar slide, moving = the H&E). Leave placement_check at stop.
+#   SLIDE.ome.tif  the same Ashlar slide image as the reference (the one Coreograph ran on).
+#   HE.ome.tif     the H&E as OME-TIFF (spike 1 output) for the crops.
+#   CENTROIDS.txt  Coreograph's {slide}_centroids.txt; CORES_DIR holds its {slide}_coreNNN tifs.
+#   DNA_INDEX      0-based channel index of the last-cycle DNA in the slide image.
+# Runs prepare.py and place.py only (no register), then the core boxes. Output of the boxes:
+# outdir/name/boxes/. VALIS_PIPELINE overrides the checkout.
 
 #SBATCH --job-name=spike2
 #SBATCH --cpus-per-task=8
@@ -29,27 +27,29 @@
 
 set -euo pipefail
 
-OUT="$(realpath -m "${1:?see header}")"
-CONFIG="$(realpath "${2:?see header}")"
-SLIDE="$(realpath "${3:?see header}")"
-HE="$(realpath "${4:?see header}")"
-CENTROIDS="$(realpath "${5:?see header}")"
-CORES_DIR="$(realpath "${6:?see header}")"
-DNA_INDEX="${7:?see header}"
-: "${PLACE_CMD:?set PLACE_CMD to the place step command of Levente (see header)}"
+USAGE="usage: sbatch spike2.sbatch CONFIG.yml SLIDE.ome.tif HE.ome.tif CENTROIDS.txt CORES_DIR DNA_INDEX"
+CONFIG="$(realpath "${1:?$USAGE}")"
+SLIDE="$(realpath "${2:?$USAGE}")"
+HE="$(realpath "${3:?$USAGE}")"
+CENTROIDS="$(realpath "${4:?$USAGE}")"
+CORES_DIR="$(realpath "${5:?$USAGE}")"
+DNA_INDEX="${6:?$USAGE}"
+VP="${VALIS_PIPELINE:-/fast/AG_Coscia/Levente/valis_pipeline}"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-mkdir -p "$OUT"
-export CONFIG OUT
 
 eval "$(conda shell.bash hook)"
 conda activate valis_pipeline
 
-echo "== place"
-(cd "$OUT" && bash -c "$PLACE_CMD")
-[[ -f "$OUT/placement.json" ]] || { echo "ERROR: no $OUT/placement.json; where did place.py write it?" >&2; exit 1; }
+# outdir/name from the config, where his steps write.
+RUN="$(python -c 'import sys, yaml; c = yaml.safe_load(open(sys.argv[1])); print(c["outdir"] + "/" + c["name"])' "$CONFIG")"
+
+echo "== prepare, place"
+(cd "$VP" && python scripts/prepare.py "$CONFIG" && python scripts/place.py "$CONFIG")
+[[ -f "$RUN/placement.json" ]] || { echo "ERROR: no $RUN/placement.json" >&2; exit 1; }
+grep -E '"(ambiguous|gap)"' "$RUN/placement.json" || true
 
 echo "== core boxes -> contact sheet"
 python "$HERE/spike2_core_boxes.py" \
-    --placement "$OUT/placement.json" --centroids "$CENTROIDS" --cores-dir "$CORES_DIR" \
-    --slide "$SLIDE" --he "$HE" --dna-index "$DNA_INDEX" --margin-um 500 --out "$OUT/boxes"
-echo "done: look at $OUT/boxes/contact_sheet.png (and qc/placement.jpg)"
+    --placement "$RUN/placement.json" --centroids "$CENTROIDS" --cores-dir "$CORES_DIR" \
+    --slide "$SLIDE" --he "$HE" --dna-index "$DNA_INDEX" --margin-um 500 --out "$RUN/boxes"
+echo "done: look at $RUN/qc/placement.jpg and $RUN/boxes/contact_sheet.png"

@@ -1,5 +1,19 @@
-# Spike 3, run A: micro registration OFF (VALIS #253 baseline).
-# Copy Levente's working config for the core, then make it match this file:
-# `micro_um` must be absent (not null, not 0). Nothing else differs between A and B.
-#
-# micro_um:   <- intentionally unset
+# Spike 3, run A: micro registration OFF (VALIS #253 baseline) on one core.
+# Identical to micro_on.yml except `name` and `micro_um`. Fill the <placeholders>, then:
+#   cd /fast/AG_Coscia/Levente/valis_pipeline && bash slurm/submit.sh <this file>
+name: spike3_micro_off
+outdir: <scratch>/spike3
+reference:
+  name: if
+  path: <core .ome.tif from Coreograph, or the Ashlar image>
+  channel: <DNA channel name> # Ashlar names look like Channel:0:N (unchecked); see tiffcomment
+moving:
+  name: he
+  path: <H&E .czi or the matching H&E crop>
+  scene: 1
+placement: search
+placement_check: stop # if it stops on ambiguity, read qc/placement.jpg and confirm by hand
+# micro_um is intentionally unset (no micro registration)
+validation_landmarks:
+  reference: { file: <if_points.tsv>, um_per_px: <mIF um per px> }
+  moving: { file: <he_points.tsv> }

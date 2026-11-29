@@ -3,13 +3,11 @@
 # Spike 1: convert one H&E .czi two ways and compare. Throwaway; the user submits it.
 #
 # Usage:
-#   sbatch tools/he_spikes/spike1_czi.sbatch IN.czi OUT_DIR
+#   sbatch tools/he_spikes/spike1_czi.sbatch IN.czi OUT_DIR [SCENE]
 #
 # Needs NXF_SINGULARITY_CACHEDIR (yours; read only here) holding the three nf-core images below,
-# and conda env valis_pipeline (Levente's) for the comparison. Optional, for step 3:
-#   LEVENTE_CONVERT_CMD   shell command that converts "$CZI" to "$OUT/levente.ome.tif" with
-#                         Levente's prepare.py; copy it from his README / slurm/ dir.
-#                         Export it before sbatch (sbatch passes the environment on).
+# and conda env valis_pipeline (Levente's) for his prepare.py and the comparison.
+# VALIS_PIPELINE overrides the checkout, default /fast/AG_Coscia/Levente/valis_pipeline.
 
 #SBATCH --job-name=spike1_czi
 #SBATCH --cpus-per-task=8
@@ -27,8 +25,10 @@ SHOWINF=https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/b3/b
 B2R=https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/e8/e8fbb37ff998b40a62b21207ac52f00ca379cea1ad9e96040e7a461f5b5ac1e9/data
 R2O=https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/71/719a355f81f57ee91f5e3a66bb46687b81247eb55d84c2e57dce5d452f54b70a/data
 
-CZI="$(realpath "${1:?usage: sbatch spike1_czi.sbatch IN.czi OUT_DIR}")"
-OUT="$(realpath -m "${2:?usage: sbatch spike1_czi.sbatch IN.czi OUT_DIR}")"
+CZI="$(realpath "${1:?usage: sbatch spike1_czi.sbatch IN.czi OUT_DIR [SCENE]}")"
+OUT="$(realpath -m "${2:?usage: sbatch spike1_czi.sbatch IN.czi OUT_DIR [SCENE]}")"
+SCENE="${3:-1}"
+VP="${VALIS_PIPELINE:-/fast/AG_Coscia/Levente/valis_pipeline}"
 : "${NXF_SINGULARITY_CACHEDIR:?set NXF_SINGULARITY_CACHEDIR in your environment first}"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 mkdir -p "$OUT"
@@ -53,21 +53,20 @@ rm -rf "$OUT/b2r.zarr"
 run "$B2R" bioformats2raw --max-workers "${SLURM_CPUS_PER_TASK:-8}" "$CZI" "$OUT/b2r.zarr"
 run "$R2O" raw2ometiff --rgb "$OUT/b2r.zarr" "$OUT/bftools.ome.tif"
 
-echo "== 3/3 Levente's conversion"
-if [[ -n "${LEVENTE_CONVERT_CMD:-}" ]]; then
-    export CZI OUT
-    eval "$(conda shell.bash hook)"
-    conda activate valis_pipeline
-    bash -c "$LEVENTE_CONVERT_CMD"
-    [[ -f "$OUT/levente.ome.tif" ]] || echo "WARNING: LEVENTE_CONVERT_CMD did not write $OUT/levente.ome.tif"
-else
-    echo "LEVENTE_CONVERT_CMD not set: skipping. Convert the czi with Levente's prepare step and"
-    echo "run compare_czi.py by hand (README)."
-fi
-
-if [[ -f "$OUT/levente.ome.tif" ]]; then
-    eval "$(conda shell.bash hook)"
-    conda activate valis_pipeline
-    python "$HERE/compare_czi.py" "$OUT/bftools.ome.tif" "$OUT/levente.ome.tif" --out "$OUT/compare"
-fi
+echo "== 3/3 Levente's prepare.py on the same czi"
+# A minimal config whose reference is the czi; prepare.py writes outdir/name/inputs/<name>.ome.tif
+# and checks 5 random windows against the czi. The moving entry is only there to make the config
+# complete; it names the same file, so prepare converts it too (a few extra minutes).
+cat >"$OUT/levente.yml" <<EOF
+name: spike1
+outdir: $OUT/levente
+reference: {name: he, path: $CZI, scene: $SCENE}
+moving: {name: he_again, path: $CZI, scene: $SCENE}
+EOF
+eval "$(conda shell.bash hook)"
+conda activate valis_pipeline
+(cd "$VP" && python scripts/prepare.py "$OUT/levente.yml")
+LEV="$OUT/levente/spike1/inputs/he.ome.tif"
+[[ -f "$LEV" ]] || { echo "ERROR: prepare.py did not write $LEV" >&2; exit 1; }
+python "$HERE/compare_czi.py" "$OUT/bftools.ome.tif" "$LEV" --out "$OUT/compare"
 echo "done: $OUT"
