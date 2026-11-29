@@ -24,10 +24,10 @@ def test_run_commands_use_manifest_version():
     if "dev" in version:
         pytest.skip(f"manifest.version {version} is a dev version; checked at release")
     found = {
-        f"{p.relative_to(REPO)}:{n}": m
+        f"{p.relative_to(REPO)}:{n}:{i}": m
         for p in _doc_files()
         for n, line in enumerate(p.read_text().splitlines(), 1)
-        for m in re.findall(r"(?:-r |histo/)(v\d+\.\d+\.\d+[\w.+-]*)", line)
+        for i, m in enumerate(re.findall(r"(?:-r |histo/)(v\d+\.\d+\.\d+[\w.+-]*)", line))
     }
     assert found, "no -r vX.Y.Z or histo/vX.Y.Z found; did the docs move?"
     stale = {k: v for k, v in found.items() if v != f"v{version}"}
