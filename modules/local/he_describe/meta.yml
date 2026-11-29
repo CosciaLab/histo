@@ -29,7 +29,6 @@ input:
         description: OME-XML of the source file, from bftools showinf
         pattern: "*.{xml,xml.gz}"
 output:
-  # main.nf declares no emit names: outputs are positional, in this order.
   frame:
     - - meta:
           type: map
@@ -42,7 +41,7 @@ output:
           pattern: "*.{ome.tif,ome.tiff}"
       - he_frame.json:
           type: file
-          description: um_per_px, width_px, height_px, series, pixel_type, compression (null if absent) and levels ([width, height])
+          description: um_per_px, width_px, height_px, series (scenes, 1), series_index (the scene's OME-TIFF series), pixel_type, compression (null if absent) and levels ([width, height])
           pattern: "he_frame.json"
   versions:
     - versions.yml:

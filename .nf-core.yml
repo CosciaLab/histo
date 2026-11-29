@@ -88,9 +88,7 @@ lint:
 
   multiqc_config: false
 
-  # Images are pinned in each module's container directive and listed in containers.tsv;
-  # the per-platform conf/containers_*.config that `nf-core modules install` writes are not
-  # included by nextflow.config, so they are deleted rather than kept stale.
+  # containers.tsv is the image manifest; conf/containers_*.config are not used.
   container_configs: false
 
 nf_core_version: 4.2.0

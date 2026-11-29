@@ -10,8 +10,8 @@ process HE_DESCRIBE {
     tuple val(meta), path(ome_tif), path(showinf_xml)
 
     output:
-    tuple val(meta), path(ome_tif), path("he_frame.json")
-    path "versions.yml"
+    tuple val(meta), path(ome_tif), path("he_frame.json"), emit: frame
+    path "versions.yml", emit: versions
 
     script:
     """
@@ -29,7 +29,7 @@ process HE_DESCRIBE {
     stub:
     // Every key, so stubbed consumers can parse it; the values are placeholders.
     """
-    echo '{"um_per_px": 0.25, "width_px": 64, "height_px": 48, "series": 1, "pixel_type": "uint8", "compression": null, "levels": [[64, 48]]}' > he_frame.json
+    echo '{"um_per_px": 0.25, "width_px": 64, "height_px": 48, "series": 1, "series_index": 0, "pixel_type": "uint8", "compression": null, "levels": [[64, 48]]}' > he_frame.json
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":
