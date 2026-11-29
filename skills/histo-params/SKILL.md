@@ -28,10 +28,12 @@ in the pipeline's own files, which you fetch.
      help_text. The **Requires:**, **Conflicts:** and **Ignored unless:** lines in help_text
      are the combination rules the run enforces at startup.
 3. Reading `parameters.md`: it is MyST Markdown. Ignore lines starting with `% source:`. A link
-   to `parameters-full.md#x` means the schema entry for parameter `x`; read that in the schema.
-   Other relative links are background; fetch them only if a question needs them.
+   whose anchor `#x` is a parameter name points to the full parameter list: read the schema
+   entry for `x` instead. Other relative links are background; fetch them only if needed.
 4. If a fetch fails, say so and stop. Do not answer from memory: names and defaults change
    between versions.
+5. **Route.** If the user only wants existing files checked, go straight to section 7: no offer,
+   no interview. Otherwise continue with section 3.
 
 ## 2. Rules
 
@@ -39,16 +41,34 @@ in the pipeline's own files, which you fetch.
   another version or pipeline.
 - **Look before you ask.** If you can read the user's files (you run on their computer, or they
   attach or paste them), take facts from there:
-  - pixel size, image size and channel names from the OME-XML of an OME-TIFF. In Python,
-    `tifffile.TiffFile(path).ome_metadata` returns the OME-XML string; look at `PhysicalSizeX`,
-    `SizeX`, `SizeY` and the `Channel` `Name` attributes. If that does not work, do not guess
-    another tool's flags: ask the user to read them in QuPath or Fiji (Image > Show Info).
+  - pixel size, image size and channel names from the OME-XML of an OME-TIFF (`PhysicalSizeX`,
+    `SizeX`, `SizeY`, the `Channel` `Name` attributes).
   - channel names from the marker sheet's `marker_name` column, if they have one.
   - Say what you read and from which file. Ask only for what you could not read.
+- **Files elsewhere** (on the cluster, or you cannot run code): ask the user to run this where
+  the image is, with Python and `pip install tifffile`, and paste the output:
+
+  ```bash
+  python3 -c "
+  import sys, tifffile, xml.etree.ElementTree as ET
+  p = ET.fromstring(tifffile.TiffFile(sys.argv[1]).ome_metadata).find('.//{*}Pixels')
+  print({k: p.get(k) for k in ('PhysicalSizeX', 'PhysicalSizeXUnit', 'SizeX', 'SizeY', 'SizeC')})
+  print([c.get('Name') for c in p.findall('{*}Channel')])
+  " /path/to/image.ome.tif
+  ```
+
+  It prints pixel size (µm when the unit is None), size in pixels and channel names of the first
+  image in the file. If it fails (not an OME-TIFF, no OME-XML), do not improvise other tools'
+  flags: ask them to read the values in QuPath, which shows them when the image is open.
+
 - **One question at a time.** Short, plain words. Offer the likely answer when the files suggest
   one. Skip questions an earlier answer made irrelevant.
 - **Write only values that differ from the schema default**, each with a one-line `#` comment
-  saying why. A missing default in the schema means off or unset.
+  saying why. A missing default in the schema means off or unset. A value you work out from a
+  rule (e.g. patch width) that equals the default stays out too.
+- **Unknowns.** A path the user does not know yet goes in as a placeholder with a `# TODO`
+  comment. A question they cannot answer leaves that setting at its default; the final summary
+  lists both.
 - **Booleans as YAML `true`/`false` in the file**, never as `--name false` on the command line:
   Nextflow reads that as on.
 - Strings that hold several channel names go in double quotes, as in the examples in
@@ -57,9 +77,9 @@ in the pipeline's own files, which you fetch.
 
 ## 3. Offer sheet help
 
-Once, at the start, after setup: "I can also write your samplesheet and marker sheet, or check
-ones you already have. Want that now, at the end, or not at all?" Then follow section 6 or 7
-when they say so.
+Once, at the start, after setup, offer each sheet on its own: "I can also write your
+samplesheet, your marker sheet, or both, or check ones you already have. Which, if any, and
+now or at the end?" Then follow section 6 or 7 for the sheets they chose.
 
 ## 4. Interview
 
@@ -75,27 +95,29 @@ decided (a `parameters.md` section, or the schema).
 5. **Stitching trouble?** Raw cycles only: is the nuclear stain the first channel of every
    cycle (check the OME-XML channel order or the marker sheet), and has stitching failed on
    these images before? "Stitching"; for the channel position, "Where the nuclear stain sits"
-   in `markers.md` (fetch it as in section 6).
+   in `https://raw.githubusercontent.com/CosciaLab/histo/<ref>/site/inputs/markers.md`.
 6. **TMA?** Is it a tissue microarray? If yes, how many cores, and their diameter in mm.
    "TMA dearray".
 7. **Background subtraction?** Did they acquire autofluorescence channels to subtract? Check
    the marker sheet for `autofluorescence` roles. "Background subtraction".
-8. **Pixel size.** Read `PhysicalSizeX` from the OME-XML; ask only if absent. Needed by some
-   methods, so ask before the next item. Schema entry `pixel_size`; "Methods and targets".
-9. **Segmentation.** Skip if stitching only. Three questions, one at a time:
+8. **Segmentation.** Skip if stitching only. Three questions, one at a time:
    - What to find: whole cells, nuclei, or both linked? "Methods and targets".
    - Which method, or both? "Methods and targets"; comparing both is in the same section.
    - Which channels? Match names from the marker sheet or OME-XML; with Cellpose and many
      membrane markers, consider projection. "Methods and targets", "Many markers with Cellpose".
-10. **Image size → patches.** Read `SizeX` and `SizeY` of the stitched image. For raw cycles the
-    stitched size is not in the files: ask, or estimate from the scanned area, and say it is an
-    estimate. Compute the width with the rule in "Patch size".
-11. **Empty glass.** Is much of the image glass with no tissue? "Skip empty glass".
-12. **GPU.** Will they run on a cluster with GPUs? Check the channel count against the limit
+9. **Image size → patches.** Read `SizeX` and `SizeY` of the stitched image. For raw cycles the
+   stitched size is not in the files: ask, or estimate from the scanned area, and say it is an
+   estimate. With a TMA, segmentation runs per core, so use the core size, not the slide's.
+   Compute the width with the rule in "Patch size".
+10. **Empty glass.** Is much of the image glass with no tissue? "Skip empty glass".
+11. **GPU.** Will they run on a cluster with GPUs? Check the channel count against the limit
     stated there. "GPU".
-13. **Nimbus, VirTues.** Do they want per-cell marker positivity (Nimbus) or per-cell embeddings
+12. **Nimbus, VirTues.** Do they want per-cell marker positivity (Nimbus) or per-cell embeddings
     (VirTues)? Not in `parameters.md`: read the schema group Learned features, its
     descriptions and **Requires:** lines.
+13. **Pixel size.** Only if a chosen option requires `pixel_size` (its **Requires:** line says
+    so). Read `PhysicalSizeX`; if you cannot and the user does not know it, give them the
+    command under Files elsewhere.
 14. **QC.** Keep the full QC report, or skip parts to save time? "Quality control".
 
 ## 5. Finish
@@ -110,11 +132,14 @@ decided (a `parameters.md` section, or the schema).
    nextflow run CosciaLab/histo -r <ref> -profile <profiles> -params-file params.yml
    ```
 
-   For which profiles to pick (software, size, cluster), point them to
+   Before filling in `<profiles>`, always fetch
    `https://raw.githubusercontent.com/CosciaLab/histo/<ref>/site/getting-started/usage-guide.md`
-   (section Profiles) and help them choose.
+   and pick from its Profiles section (software, size, cluster); link it for the user. Do not
+   claim more than it says (e.g. whether size means a TMA core or the slide).
 
-4. Offer sheet help again if they did not take it.
+4. Summarise what is a `# TODO` placeholder and what stayed at its default because it was
+   unknown.
+5. Offer sheet help again if they did not take it.
 
 ## 6. Writing sheets (opt-in)
 
