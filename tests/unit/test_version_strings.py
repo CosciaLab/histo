@@ -1,4 +1,4 @@
-"""Every `-r vX.Y.Z` in the docs matches manifest.version, so a release bump cannot miss a copy."""
+"""Every `-r vX.Y.Z` and `histo/vX.Y.Z` in the docs matches manifest.version, so a release bump cannot miss a copy."""
 
 import re
 from pathlib import Path
@@ -27,8 +27,8 @@ def test_run_commands_use_manifest_version():
         f"{p.relative_to(REPO)}:{n}": m
         for p in _doc_files()
         for n, line in enumerate(p.read_text().splitlines(), 1)
-        for m in re.findall(r"-r (v\d+\.\d+\.\d+[\w.+-]*)", line)
+        for m in re.findall(r"(?:-r |histo/)(v\d+\.\d+\.\d+[\w.+-]*)", line)
     }
-    assert found, "no -r vX.Y.Z found; did the docs move?"
+    assert found, "no -r vX.Y.Z or histo/vX.Y.Z found; did the docs move?"
     stale = {k: v for k, v in found.items() if v != f"v{version}"}
-    assert not stale, f"-r strings differ from manifest.version {version}: {stale}"
+    assert not stale, f"-r and histo/ version strings differ from manifest.version {version}: {stale}"
