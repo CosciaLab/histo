@@ -1,0 +1,79 @@
+name: "he_place"
+description: |
+  Coarse rigid placement (rotation, optional mirror, shift) of the whole stitched mIF on the whole
+  H&E, by nuclei-density cross-correlation: mIF DNA channel against H&E hematoxylin, all angles at
+  16 µm/px, refined at 8 µm/px within 250 µm. An ambiguous result is recorded, never stops the run.
+keywords:
+  - h&e
+  - registration
+  - placement
+  - cross-correlation
+tools:
+  - "scikit-image":
+      description: "Image processing in Python (colour deconvolution)"
+      homepage: "https://scikit-image.org"
+      documentation: "https://scikit-image.org/docs/stable/"
+      tool_dev_url: "https://github.com/scikit-image/scikit-image"
+      doi: "10.7717/peerj.453"
+      licence:
+        - "BSD-3-Clause"
+      identifier: ""
+  - "scipy":
+      description: "Fundamental algorithms for scientific computing in Python (FFT, resampling)"
+      homepage: "https://scipy.org"
+      documentation: "https://docs.scipy.org/doc/scipy/"
+      tool_dev_url: "https://github.com/scipy/scipy"
+      doi: "10.1038/s41592-019-0686-2"
+      licence:
+        - "BSD-3-Clause"
+      identifier: ""
+input:
+  - - meta:
+        type: map
+        description: |
+          Groovy Map containing sample information
+          e.g. [ id:'sample1' ]
+    - mif_slide_tif:
+        type: file
+        description: Stitched mIF OME-TIFF (CYX, pyramidal or not), before dearray
+        pattern: "*.{ome.tif,ome.tiff}"
+    - dna_index:
+        type: integer
+        description: 0-based channel of the DNA stain to place (the last cycle's)
+    - mif_um:
+        type: float
+        description: mIF pixel size, µm
+    - he_ome_tif:
+        type: file
+        description: Pyramidal RGB H&E OME-TIFF
+        pattern: "*.{ome.tif,ome.tiff}"
+    - he_frame_json:
+        type: file
+        description: he_frame.json from HE_DESCRIBE (um_per_px, series_index, levels)
+        pattern: "he_frame.json"
+output:
+  placement:
+    - - meta:
+          type: map
+          description: |
+            Groovy Map containing sample information
+            e.g. [ id:'sample1' ]
+      - placement.json:
+          type: file
+          description: |
+            method ("search"), reference_um_to_moving_um (3 × 3, mIF µm to H&E µm), gap,
+            ambiguous (gap < 0.1), angle_deg, mirror, score and rival_score
+          pattern: "placement.json"
+      - placement.jpg:
+          type: file
+          description: The H&E with the placed mIF density (green) and outline (yellow), at most 1500 px
+          pattern: "placement.jpg"
+  versions:
+    - versions.yml:
+        type: file
+        description: File containing software versions
+        pattern: "versions.yml"
+authors:
+  - "@josenimo"
+maintainers:
+  - "@josenimo"
