@@ -85,6 +85,7 @@ def read_showinf(path) -> dict:
     series_index is the scene's position among all Bio-Formats series; it indexes the OME-TIFF
     because bioformats2raw and raw2ometiff keep every series in order (unverified on a real CZI).
     compression is the OriginalCompressionMethod original-metadata value, else None.
+    scene_size_px ([width, height]) is for checking the series; main drops it from the frame.
     """
     path = Path(path)
     name = path.name.removesuffix(".gz").removesuffix(".xml")
@@ -95,10 +96,14 @@ def read_showinf(path) -> dict:
     images = _all(root, "Image")
     scenes = [i for i, im in enumerate(images) if (im.get("Name") or "").strip().lower() not in ATTACHMENTS]
     if len(scenes) != 1:
-        raise SystemExit(f"{name} has {len(scenes)} scenes; only single-scene .czi files are supported")
+        # The names show what was counted, so a wrong guess in ATTACHMENTS is obvious.
+        names = ", ".join(images[i].get("Name") or images[i].get("ID", "?") for i in scenes)
+        raise SystemExit(
+            f"{name} has {len(scenes)} scenes; only single-scene .czi files are supported ({names})"
+        )
     pixels = _first(images[scenes[0]], "Pixels")
     if pixels is None:
-        raise SystemExit(f"{path.name}: no Pixels element for the scene in the showinf OME-XML")
+        raise SystemExit(f"{name}: no Pixels element for the scene in the showinf OME-XML")
     compression = None
     for om in _all(root, "OriginalMetadata"):
         key = next((c.text or "" for c in om if _local(c.tag) == "Key"), "")
@@ -108,6 +113,7 @@ def read_showinf(path) -> dict:
     return {
         "series": 1,
         "series_index": scenes[0],
+        "scene_size_px": [int(pixels.get("SizeX", 0)), int(pixels.get("SizeY", 0))],
         "pixel_type": pixels.get("Type"),
         "compression": compression,
     }
@@ -120,7 +126,16 @@ def main(argv=None):
     p.add_argument("--out", default="he_frame.json")
     args = p.parse_args(argv)
     source = read_showinf(args.showinf)
-    frame = describe_tiff(args.image, source["series_index"]) | source
+    frame = describe_tiff(args.image, source["series_index"])
+    # Guards the series-order assumption: a label or macro image is RGB uint8 too.
+    scene = source.pop("scene_size_px")
+    if scene != [frame["width_px"], frame["height_px"]]:
+        raise SystemExit(
+            f"{Path(args.image).name}: series {source['series_index']} is "
+            f"{frame['width_px']} × {frame['height_px']} px, but the scene in {Path(args.showinf).name} "
+            f"is {scene[0]} × {scene[1]} px; the OME-TIFF series order does not match the source"
+        )
+    frame |= source
     Path(args.out).write_text(json.dumps(frame, indent=2) + "\n")
 
 

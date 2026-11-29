@@ -2,6 +2,7 @@
 
 import gzip
 import json
+import re
 
 import numpy as np
 import pytest
@@ -17,9 +18,14 @@ COMPRESSION = """
 
 
 def showinf(tmp_path, names=("Scene #1",), key="Information|Image|OriginalCompressionMethod #1", gz=True):
-    """A showinf OME-XML with one Image per name, as Bio-Formats lists CZI series."""
+    """A showinf OME-XML with one Image per name, as Bio-Formats lists CZI series.
+
+    Scenes are 64 × 48 px like write_rgb_pyramid's; label and macro images are 16 × 16.
+    """
     images = "".join(
-        f'<Image ID="Image:{i}" Name="{n}"><Pixels ID="Pixels:{i}" Type="uint8" SizeC="3"/></Image>'
+        f'<Image ID="Image:{i}" Name="{n}"><Pixels ID="Pixels:{i}" Type="uint8" SizeC="3" '
+        + ('SizeX="16" SizeY="16"' if n.lower().endswith(" image") else 'SizeX="64" SizeY="48"')
+        + "/></Image>"
         for i, n in enumerate(names)
     )
     xml = (
@@ -105,6 +111,7 @@ def test_showinf_scene_with_label_and_macro(tmp_path):
     assert read_showinf(xml) == {
         "series": 1,
         "series_index": 1,
+        "scene_size_px": [64, 48],
         "pixel_type": "uint8",
         "compression": "JpgXr",
     }
@@ -112,7 +119,8 @@ def test_showinf_scene_with_label_and_macro(tmp_path):
 
 def test_refuses_two_series(tmp_path):
     xml = showinf(tmp_path, names=("Scene #1", "Scene #2", "label image"))
-    with pytest.raises(SystemExit, match="S1 has 2 scenes; only single-scene .czi files are supported"):
+    msg = "S1 has 2 scenes; only single-scene .czi files are supported (Scene #1, Scene #2)"
+    with pytest.raises(SystemExit, match=re.escape(msg)):
         read_showinf(xml)
 
 
@@ -121,7 +129,7 @@ def test_refuses_showinf_without_pixels(tmp_path):
     xml.write_text(
         '<OME xmlns="http://www.openmicroscopy.org/Schemas/OME/2016-06"><Image ID="Image:0"/></OME>'
     )
-    with pytest.raises(SystemExit, match="S1.xml: no Pixels"):
+    with pytest.raises(SystemExit, match="S1: no Pixels"):
         read_showinf(xml)
 
 
@@ -151,3 +159,12 @@ def test_main_writes_frame(tmp_path):
     }
     assert (frame["series"], frame["series_index"], frame["width_px"]) == (1, 1, 64)
     assert frame["compression"] == "JpgXr"
+
+
+def test_refuses_series_size_mismatch(tmp_path):
+    # showinf puts the scene first, the OME-TIFF the label: the series order differs.
+    image = write_rgb_pyramid(tmp_path / "he.ome.tif", label_first=True)
+    xml = showinf(tmp_path, names=("Scene #1", "label image"))
+    msg = "he.ome.tif: series 0 is 16 × 16 px, but the scene in S1.xml.gz is 64 × 48 px"
+    with pytest.raises(SystemExit, match=re.escape(msg)):
+        main(["--image", str(image), "--showinf", str(xml), "--out", str(tmp_path / "f.json")])
