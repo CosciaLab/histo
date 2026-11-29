@@ -146,7 +146,7 @@ A full run with these columns: [WSI with background subtraction](../tutorials/ws
 
 The run checks the sheet when it starts: numbering, unique names, a `dna` channel per cycle, the
 nuclear stain's position, and the backsub, projection and VirTues columns. With `use_gpu` and
-InstanSeg, a sheet that gives it more than 10 channels also stops, unless you set
+InstanSeg, it also stops if InstanSeg would read more than 10 channels, unless you set
 `instanseg_channels`. It stops with a message naming
 the sample and the problem. One check comes later: that the sheet lists as many channels as the
 stitched image has, which is known only after stitching.
