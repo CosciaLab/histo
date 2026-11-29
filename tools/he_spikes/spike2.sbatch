@@ -37,8 +37,8 @@ DNA_INDEX="${6:?$USAGE}"
 VP="${VALIS_PIPELINE:-/fast/AG_Coscia/Levente/valis_pipeline}"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
+set +u # conda's hook and activate.d scripts read unset variables
 eval "$(conda shell.bash hook)"
-set +u # conda's activate.d hooks read unset variables
 conda activate valis_pipeline
 set -u
 
@@ -47,11 +47,9 @@ RUN="$(python -c 'import sys, yaml; c = yaml.safe_load(open(sys.argv[1])); print
 
 echo "== prepare, place"
 (cd "$VP" && python scripts/prepare.py "$CONFIG")
-# place.py writes "ambiguous": true into placement.json and exits normally (register.py is what
-# refuses), so a non-zero exit here is a real failure, but the boxes still run if a file exists.
-if ! (cd "$VP" && python scripts/place.py "$CONFIG"); then
-    echo "WARNING: place.py exited non-zero; using $RUN/placement.json only if it exists" >&2
-fi
+# On ambiguity place.py writes "ambiguous": true and exits normally, so a non-zero exit is a real
+# failure: stop, rather than read a placement.json left by an earlier run.
+(cd "$VP" && python scripts/place.py "$CONFIG") || { echo "ERROR: place.py failed" >&2; exit 1; }
 [[ -f "$RUN/placement.json" ]] || { echo "ERROR: no $RUN/placement.json" >&2; exit 1; }
 python -c 'import json, sys; p = json.load(open(sys.argv[1])); print("ambiguous:", p.get("ambiguous"), " gap:", p.get("gap"))' "$RUN/placement.json"
 

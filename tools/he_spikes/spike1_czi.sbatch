@@ -65,8 +65,8 @@ outdir: $OUT/levente
 reference: {name: he, path: $CZI, scene: $SCENE}
 moving: {name: he_again, path: $CZI, scene: $SCENE}
 EOF
+set +u # conda's hook and activate.d scripts read unset variables
 eval "$(conda shell.bash hook)"
-set +u # conda's activate.d hooks read unset variables
 conda activate valis_pipeline
 set -u
 (cd "$VP" && python scripts/prepare.py "$OUT/levente.yml")

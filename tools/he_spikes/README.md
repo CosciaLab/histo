@@ -73,7 +73,8 @@ unchecked, read them with `tiffcomment slide.ome.tif | grep -o 'Name="[^"]*"'`),
 `place.py` only (no register). On ambiguity `place.py` writes `"ambiguous": true` into
 `placement.json` and exits normally (`register.py` is what refuses), so the job carries on to the
 core boxes and prints `ambiguous` and `gap`. If it is true, look at `qc/placement.jpg`: a wrong
-overlay is a spike result, not something to override.
+overlay is a spike result, not something to override. If `place.py` itself exits non-zero the job
+stops with an error (no stale `placement.json` from an earlier run is read).
 
 ```bash
 sbatch tools/he_spikes/spike2.sbatch my_place.yml slide.ome.tif he.ome.tif \
@@ -98,8 +99,8 @@ Unverified Coreograph assumptions (upstream source was not available here):
 
 `box_matches_core_pixels` in `core_boxes.json` tests all three per core.
 
-Coordinates are (x, y), x right and y down, in every map and in `affine_apply(matrix, xy)`. The
-job prints the matrix and the first core's centre in mIF um, H&E um and H&E px for a sanity check.
+Coordinates are (x, y), x right and y down, in every map and in `affine_apply(matrix, xy)` (his
+`pointmap.py`; the spike's own helpers are `map_box` and `map_point`). The job prints the matrix and the first core's centre in mIF um, H&E um and H&E px for a sanity check.
 
 His `placement.json` key `reference_um_to_moving_um` (3x3, um of reference to um of moving;
 um = pixel index \* pixel size, 0 at the centre of the top-left pixel) is the script's default.
