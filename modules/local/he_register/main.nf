@@ -43,7 +43,7 @@ process HE_REGISTER {
     mkdir -p registration/maps/placement
     echo '{"matrix_um": [[1, 0, 0], [0, 1, 0], [0, 0, 1]]}' > registration/maps/placement/mif_to_he.json
     echo '{"matrix_um": [[1, 0, 0], [0, 1, 0], [0, 0, 1]]}' > registration/maps/placement/he_to_mif.json
-    echo '{"status": "failed", "error": "stub", "stages": ["placement"], "valis_version": "stub", "micro_um": null, "minutes": 0.0, "peak_mem_gb": 0.0}' > registration/registration.json
+    echo '{"status": "failed", "error": "stub", "stages": ["placement"], "valis_version": "stub", "rigid": "given", "micro_um": null, "minutes": 0.0, "peak_mem_gb": 0.0}' > registration/registration.json
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":

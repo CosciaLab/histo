@@ -13,7 +13,7 @@ import pytest
 import tifffile
 from he_crop import write_crop
 from he_frames import PointMap, affine_apply, choose_map
-from he_register import NODE_UM, affine_fit, halve, node_grid, write_grey, write_stage
+from he_register import NODE_UM, affine_fit, check_rigid, halve, node_grid, write_grey, write_stage
 from scipy.ndimage import gaussian_filter, map_coordinates
 
 SCRIPT = Path(__file__).resolve().parents[2] / "bin" / "he_register.py"
@@ -131,6 +131,7 @@ def test_register_synthetic(tmp_path):
     assert record["stages"] == ["placement", "rigid", "nonrigid"]
     assert record["valis_version"] == "1.2.0"
     assert record["micro_um"] is None
+    assert record["rigid"] == "given"
     assert stage_dirs(tmp_path) == ["nonrigid", "placement", "rigid"]
     maps = tmp_path / "registration" / "maps"
 
@@ -162,6 +163,7 @@ def test_failure_is_recorded(tmp_path):
     assert out.returncode == 0
     record = json.loads((tmp_path / "registration" / "registration.json").read_text())
     assert record["status"] == "failed"
+    assert record["rigid"] == "given"
     assert "no content" in record["error"]
     assert record["stages"] == ["placement"]
     assert stage_dirs(tmp_path) == ["placement"]
@@ -235,3 +237,15 @@ def test_halve_and_grey_pyramid(tmp_path):
         levels = tif.series[0].levels
         assert [lv.shape for lv in levels] == [(2301, 1203), (1151, 602), (576, 301)]
         np.testing.assert_array_equal(levels[0].asarray(), a)
+
+
+def test_check_rigid_tolerance():
+    placement = np.eye(3)
+    placement[:2, :2] = linear(30.0, True)
+    placement[:2, 2] = [40.0, 25.0]
+    close, far = placement.copy(), placement.copy()
+    close[:2, 2] += [0.5, -0.5]
+    far[:2, :2] = linear(30.5, True)  # 0.5° off: 1.7 µm at a 200 µm corner
+    check_rigid(close, placement, (300, 200), 1.0, tol_um=1.0)
+    with pytest.raises(RuntimeError, match="differs from the placement"):
+        check_rigid(far, placement, (300, 200), 1.0, tol_um=1.0)

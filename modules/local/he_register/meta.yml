@@ -1,7 +1,9 @@
 name: "he_register"
 description: |
-  Register one H&E crop to its mIF core (or a whole slide) with VALIS 1.2.0: rigid (seeded by the
-  coarse placement), non-rigid, optional micro, on the last cycle's DNA channel. Writes point maps
+  Register one H&E crop to its mIF core (or a whole slide) with VALIS 1.2.0: rigid, non-rigid,
+  optional micro, on the last cycle's DNA channel. The rigid stage is the coarse placement given to
+  VALIS, not refined (registration.json "rigid": "given"); the non-rigid stage does all the
+  correction. A rigid map more than 1 µm off the placement fails the registration. Writes point maps
   both ways. A failure is recorded in registration.json and never fails the run; the placement map,
   written first, is then the fallback.
 keywords:
@@ -59,7 +61,7 @@ output:
             maps/<stage>/{mif_to_he,he_to_mif}: placement and rigid as JSON 3 × 3 (matrix_um),
             nonrigid and micro as point maps (.npz, 5 µm grid), in mIF core µm and H&E crop µm.
             registration.json: status (ok | failed), error, stages, minutes, peak_mem_gb,
-            valis_version, micro_um.
+            valis_version, rigid ("given": the placement), micro_um.
           pattern: "registration"
   versions:
     - versions.yml:
