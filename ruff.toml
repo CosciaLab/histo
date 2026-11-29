@@ -13,8 +13,8 @@ target-version = "py311" # TODO: match the Python in the sopa container
 # pipeline never takes), so there is nothing here for us to fix.
 #
 # The header comment in each excluded file must name the exact image it came from.
-# valis_fixes.py is Levente's file, copied verbatim (its header names the commit).
-extend-exclude = ["bin/basicpy_main.py", "tools/containers/valis/valis_fixes.py"]
+# The valis_fixes.py copies are Levente's file, verbatim (their header names the commit).
+extend-exclude = ["bin/basicpy_main.py", "bin/he_valis_fixes.py", "tools/containers/valis/valis_fixes.py"]
 
 [lint]
 select = [

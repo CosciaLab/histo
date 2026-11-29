@@ -1,0 +1,237 @@
+"""Tests for he_register.py: VALIS registration per core, with the placement as fallback.
+
+The failure and helper tests run anywhere; the registration test needs VALIS (the valis image).
+"""
+
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import numpy as np
+import pytest
+import tifffile
+from he_crop import write_crop
+from he_frames import PointMap, affine_apply, choose_map
+from he_register import NODE_UM, affine_fit, halve, node_grid, write_grey, write_stage
+from scipy.ndimage import gaussian_filter, map_coordinates
+
+SCRIPT = Path(__file__).resolve().parents[2] / "bin" / "he_register.py"
+MIF_UM, HE_UM = 0.65, 0.5
+MIF_WH = (492, 369)  # px: about 320 x 240 µm, non-square
+WORLD_UM, WORLD_PAD_UM = 0.25, 100.0  # synthetic tissue raster in mIF core µm
+
+
+def linear(angle_deg, mirror):
+    a = np.deg2rad(angle_deg)
+    rot = np.array([[np.cos(a), -np.sin(a)], [np.sin(a), np.cos(a)]])
+    return rot @ np.diag([-1.0, 1.0]) if mirror else rot
+
+
+def truth_and_crop(margin_um=40.0):
+    """True mIF core µm -> H&E crop µm (mirrored, rotated 5°) and the crop size in px."""
+    wh_um = (np.array(MIF_WH) - 1) * MIF_UM
+    true = np.eye(3)
+    true[:2, :2] = linear(5.0, True)
+    corners = np.array([[0, 0], [wh_um[0], 0], [0, wh_um[1]], wh_um]) @ true[:2, :2].T
+    true[:2, 2] = margin_um - corners.min(0)
+    he_wh = np.ceil((corners.max(0) - corners.min(0) + 2 * margin_um) / HE_UM).astype(int) + 1
+    return true, he_wh
+
+
+def world(seed=0):
+    """Tissue (0..1), nuclei (0..1) and texture rasters over the mIF core µm, WORLD_UM per px."""
+    rng = np.random.default_rng(seed)
+    wh_um = np.array(MIF_WH) * MIF_UM + 2 * WORLD_PAD_UM
+    nx, ny = (wh_um / WORLD_UM).astype(int)
+    yy, xx = np.mgrid[:ny, :nx] * WORLD_UM - WORLD_PAD_UM
+    # A lobed tissue piece over most of the core, with glass in the corners.
+    cx, cy = MIF_WH[0] * MIF_UM / 2, MIF_WH[1] * MIF_UM / 2
+    r, theta = np.hypot(xx - cx, yy - cy), np.arctan2(yy - cy, xx - cx)
+    tissue = gaussian_filter((r < 150 + 25 * np.sin(3 * theta) + 15 * np.cos(5 * theta)).astype(float), 8)
+    nuclei = np.zeros((ny, nx))
+    count = int(tissue.sum() * WORLD_UM**2 / 110)  # about one nucleus per 110 µm² of tissue
+    xy = rng.uniform([0, 0], [nx, ny], (count * 3, 2)).astype(int)
+    xy = xy[rng.random(len(xy)) < tissue[xy[:, 1], xy[:, 0]]][:count]
+    nuclei[xy[:, 1], xy[:, 0]] = rng.uniform(0.6, 1.0, len(xy))
+    nuclei = gaussian_filter(nuclei, 2.5 / WORLD_UM)
+    nuclei /= nuclei.max()
+    texture = gaussian_filter(rng.random((ny, nx)), 6 / WORLD_UM)
+    texture = (texture - texture.min()) / np.ptp(texture) * tissue
+    return tissue, nuclei, texture
+
+
+def sample(raster, xy_um):
+    """Bilinear sample of a world raster at (n, 2) mIF core µm."""
+    where = [(xy_um[:, 1] + WORLD_PAD_UM) / WORLD_UM, (xy_um[:, 0] + WORLD_PAD_UM) / WORLD_UM]
+    return map_coordinates(raster, where, order=1, mode="constant", cval=0.0)
+
+
+def pixel_um(wh, um):
+    ys, xs = np.mgrid[: wh[1], : wh[0]]
+    return np.c_[xs.ravel(), ys.ravel()] * um
+
+
+def make_case(tmp_path, blank_he=False, he_wh=None, outside=False):
+    """mIF core (CYX, DNA in channel 1), H&E crop and crop.json; returns (args, true, placement)."""
+    true, crop_wh = truth_and_crop()
+    crop_wh = np.array(he_wh) if he_wh is not None else crop_wh
+    tissue, nuclei, texture = world()
+    mif_xy = pixel_um(MIF_WH, MIF_UM)
+    dna = 800 + 30000 * sample(nuclei, mif_xy) + 3000 * sample(tissue, mif_xy)
+    dna = dna.reshape(MIF_WH[1], MIF_WH[0]).astype(np.uint16)
+    other = np.full_like(dna, 500)
+    tifffile.imwrite(tmp_path / "core.ome.tif", np.stack([other, dna, other]), metadata={"axes": "CYX"})
+
+    if blank_he:
+        rgb = np.full((crop_wh[1], crop_wh[0], 3), 255, np.uint8)
+    else:
+        in_mif = affine_apply(np.linalg.inv(true), pixel_um(crop_wh, HE_UM))
+        od = np.outer(1.3 * sample(nuclei, in_mif), [0.65, 0.70, 0.29])
+        od += np.outer(0.25 * sample(tissue, in_mif) + 0.35 * sample(texture, in_mif), [0.07, 0.99, 0.11])
+        rgb = np.clip(255 * np.exp(-od), 0, 255).reshape(crop_wh[1], crop_wh[0], 3).astype(np.uint8)
+    write_crop(tmp_path / "he_crop.ome.tif", rgb, HE_UM)
+
+    # The coarse placement is off by 20 µm (non-axial), as a whole-slide search can be.
+    placement = true.copy()
+    placement[:2, 2] += [16.0, -12.0]
+    crop = {
+        "core_box_slide_px": [100, 200, *MIF_WH],
+        "he_origin_px": [10, 20],
+        "he_size_px": crop_wh.tolist(),
+        "mif_core_to_he_crop_um": placement.tolist(),
+        "mif_um": MIF_UM,
+        "he_um": HE_UM,
+        "margin_um": 40.0,
+        "outside_he": outside,
+    }
+    (tmp_path / "crop.json").write_text(json.dumps(crop))
+    args = ["--mif", tmp_path / "core.ome.tif", "--dna-index", "1", "--mif-um", str(MIF_UM)]
+    args += ["--he", tmp_path / "he_crop.ome.tif", "--crop-json", tmp_path / "crop.json", "--out", tmp_path]
+    return [str(a) for a in args], true, placement
+
+
+def run(args):
+    out = subprocess.run([sys.executable, str(SCRIPT), *args], capture_output=True, text=True)  # noqa: S603  our script
+    print(out.stdout[-5000:], out.stderr[-5000:])
+    return out
+
+
+def stage_dirs(tmp_path):
+    return sorted(p.name for p in (tmp_path / "registration" / "maps").iterdir())
+
+
+def test_register_synthetic(tmp_path):
+    pytest.importorskip("valis")
+    args, true, placement = make_case(tmp_path)
+    out = run(args)
+    assert out.returncode == 0
+    record = json.loads((tmp_path / "registration" / "registration.json").read_text())
+    assert record["status"] == "ok", record["error"]
+    assert record["stages"] == ["placement", "rigid", "nonrigid"]
+    assert record["valis_version"] == "1.2.0"
+    assert record["micro_um"] is None
+    assert stage_dirs(tmp_path) == ["nonrigid", "placement", "rigid"]
+    maps = tmp_path / "registration" / "maps"
+
+    # Points in the tissue, away from the core edge, where the image says where things are.
+    rng = np.random.default_rng(3)
+    wh_um = (np.array(MIF_WH) - 1) * MIF_UM
+    pts = rng.uniform(wh_um / 2 - [90, 60], wh_um / 2 + [90, 60], (10, 2))
+    stage, mif_to_he = choose_map(maps, "mif", "he")
+    assert stage == "nonrigid"
+    err = np.linalg.norm(mif_to_he(pts) - affine_apply(true, pts), axis=1)
+    assert err.max() < 2.0, err
+
+    # The rigid stage reproduces the seed (the placement), mirror included, in both directions.
+    rigid = np.array(json.loads((maps / "rigid" / "mif_to_he.json").read_text())["matrix_um"])
+    rigid_back = np.array(json.loads((maps / "rigid" / "he_to_mif.json").read_text())["matrix_um"])
+    assert np.abs(affine_apply(rigid, pts) - affine_apply(placement, pts)).max() < 1.0
+    np.testing.assert_allclose(rigid_back @ rigid, np.eye(3), atol=1e-6)
+
+    # The inverse non-rigid map takes the H&E positions back.
+    he_to_mif = PointMap.load(maps / "nonrigid" / "he_to_mif.npz")
+    assert (he_to_mif.source, he_to_mif.target) == ("he", "mif")
+    back = np.linalg.norm(he_to_mif(affine_apply(true, pts)) - pts, axis=1)
+    assert back.max() < 2.0, back
+
+
+def test_failure_is_recorded(tmp_path):
+    args, _, placement = make_case(tmp_path, blank_he=True)
+    out = run(args)
+    assert out.returncode == 0
+    record = json.loads((tmp_path / "registration" / "registration.json").read_text())
+    assert record["status"] == "failed"
+    assert "no content" in record["error"]
+    assert record["stages"] == ["placement"]
+    assert stage_dirs(tmp_path) == ["placement"]
+    maps = tmp_path / "registration" / "maps"
+    assert sorted(p.name for p in (maps / "placement").iterdir()) == ["he_to_mif.json", "mif_to_he.json"]
+    stage, fn = choose_map(maps, "mif", "he")
+    pts = np.array([[10.0, 20.0], [300.0, 50.0]])
+    assert stage == "placement"
+    np.testing.assert_allclose(fn(pts), affine_apply(placement, pts))
+
+
+def test_outside_he_is_recorded(tmp_path):
+    args, _, _ = make_case(tmp_path, blank_he=True, he_wh=(1, 1), outside=True)
+    out = run(args)
+    assert out.returncode == 0
+    record = json.loads((tmp_path / "registration" / "registration.json").read_text())
+    assert record["status"] == "failed"
+    assert "outside the H&E" in record["error"]
+    assert stage_dirs(tmp_path) == ["placement"]
+
+
+def test_bad_crop_json_fails_the_task(tmp_path):
+    # Before the placement map is written, an error is the task's, not a registration failure.
+    args, _, _ = make_case(tmp_path, blank_he=True)
+    (tmp_path / "crop.json").write_text("{}")
+    assert run(args).returncode != 0
+
+
+@pytest.mark.parametrize("wh, um", [((492, 369), 0.65), ((7, 1), 0.25)])
+def test_node_grid_covers_image(wh, um):
+    origin, (ny, nx) = node_grid(wh, um)
+    pm = PointMap(np.zeros((ny, nx, 2)), NODE_UM, origin)
+    # Pixel edges (index ± 0.5) lie inside the grid with at least one node to spare on each side.
+    lo, hi = np.array([-0.5, -0.5]) * um, (np.array(wh) - 0.5) * um
+    assert np.all(origin <= lo - NODE_UM + 1e-9)
+    assert np.all(origin + (np.array([nx, ny]) - 1) * NODE_UM >= hi + NODE_UM - 1e-9)
+    assert np.isfinite(pm(np.array([lo, hi, [lo[0], hi[1]]]))).all()
+
+
+def test_affine_fit_recovers_matrix():
+    m = np.eye(3)
+    m[:2, :2] = linear(30.0, True) * 1.3
+    m[:2, 2] = [12.0, -40.0]
+    src = np.random.default_rng(0).uniform(0, 500, (50, 2))
+    np.testing.assert_allclose(affine_fit(src, affine_apply(m, src)), m, atol=1e-9)
+    with pytest.raises(RuntimeError, match="not affine"):
+        affine_fit(src, affine_apply(m, src) + np.c_[src[:, 0] ** 2 / 1e3, src[:, 1] * 0])
+
+
+def test_write_stage_is_atomic(tmp_path):
+    def broken(d):
+        (d / "mif_to_he.json").write_text("{}")
+        raise ValueError("boom")
+
+    with pytest.raises(ValueError, match="boom"):
+        write_stage(tmp_path, "nonrigid", broken)
+    assert list(tmp_path.iterdir()) == []
+
+    write_stage(tmp_path, "rigid", lambda d: (d / "mif_to_he.json").write_text("{}"))
+    assert [p.name for p in tmp_path.iterdir()] == ["rigid"]
+
+
+def test_halve_and_grey_pyramid(tmp_path):
+    a = np.random.default_rng(0).integers(0, 60000, (2301, 1203)).astype(np.uint16)
+    half = halve(a, chunk_rows=100)
+    assert half.shape == (1151, 602) and half.dtype == np.uint16
+    assert half[3, 4] == np.round(a[6:8, 8:10].mean())
+    assert half[-1, -1] == np.round(a[-1, -1].astype(float))  # odd edges repeat the last pixel
+    write_grey(tmp_path / "g.ome.tif", a, 0.65)
+    with tifffile.TiffFile(tmp_path / "g.ome.tif") as tif:
+        levels = tif.series[0].levels
+        assert [lv.shape for lv in levels] == [(2301, 1203), (1151, 602), (576, 301)]
+        np.testing.assert_array_equal(levels[0].asarray(), a)
