@@ -1,0 +1,5 @@
+# Spike 3, run A: micro registration OFF (VALIS #253 baseline).
+# Copy Levente's working config for the core, then make it match this file:
+# `micro_um` must be absent (not null, not 0). Nothing else differs between A and B.
+#
+# micro_um:   <- intentionally unset

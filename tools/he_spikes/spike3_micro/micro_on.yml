@@ -1,0 +1,4 @@
+# Spike 3, run B: micro registration ON at 0.5 um.
+# Copy Levente's working config for the core (the same one as run A), then add this key.
+# Nothing else differs between A and B.
+micro_um: 0.5
