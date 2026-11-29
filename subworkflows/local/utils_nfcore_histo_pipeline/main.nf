@@ -103,12 +103,20 @@ workflow PIPELINE_INITIALISATION {
     //
     // Create channel from input file provided through params.input
     // use_preprocessing: one row per acquisition cycle; otherwise one row per sample, already sopa-readable.
-    // cycle_rows is declared here because the marker sheet block below also needs it.
+    // cycle_rows (IF only) is declared here because the marker sheet block below also needs it.
     def cycle_rows = null
+    def he_rows = []
 
     if (params.use_preprocessing) {
         // Rows are [meta, image_tiles, dfp, ffp, marker_sheet], in schema property order.
-        cycle_rows = samplesheetToList(params.input, "${projectDir}/assets/schema_input_cycle.json")
+        def all_rows = samplesheetToList(params.input, "${projectDir}/assets/schema_input_cycle.json")
+
+        validateHeRows(all_rows)
+        he_rows = all_rows.findAll { it[0].modality == 'HE' }
+        // modality is dropped from IF metas so they, and their task hashes, match runs without HE.
+        cycle_rows = all_rows
+            .findAll { it[0].modality != 'HE' }
+            .collect { row -> [row[0].findAll { k, _v -> k != 'modality' }] + row.drop(1) }
 
         validateIlluminationColumns(cycle_rows)
         validateCycleNumbers(cycle_rows)
@@ -177,9 +185,15 @@ workflow PIPELINE_INITIALISATION {
         ch_markersheet = channel.empty()
     }
 
+    // One H&E image per sample, only with use_he (validateHeRows guarantees the rows exist).
+    ch_he = channel.fromList(
+        params.use_he ? he_rows.collect { row -> [[id: row[0].id], file(row[1])] } : []
+    )
+
     emit:
     samplesheet = ch_samplesheet
     markersheet = ch_markersheet
+    he = ch_he
     versions = ch_versions
 }
 
@@ -230,6 +244,30 @@ workflow PIPELINE_COMPLETION {
     FUNCTIONS
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 */
+
+// H&E rows (IF_or_HE = HE) ride on a sample's IF cycles; JSON Schema cannot check across rows.
+// Empty IF_or_HE counts as IF. Runs before the cycle checks, which then see IF rows only.
+def validateHeRows(rows) {
+    def heRows = rows.findAll { it[0].modality == 'HE' }
+
+    if (params.use_he && !heRows) {
+        error("use_he is set but no samplesheet row has IF_or_HE = HE.")
+    }
+    if (heRows && !params.use_he) {
+        error("HE rows need use_he: the samplesheet has IF_or_HE = HE rows but use_he is not set.")
+    }
+
+    def ifSamples = rows.findAll { it[0].modality != 'HE' }.collect { it[0].id } as Set
+    heRows.groupBy { it[0].id }.each { sample, hes ->
+        if (hes.size() > 1) {
+            error("Sample '${sample}': at most one HE row, found ${hes.size()}.")
+        }
+        if (!(sample in ifSamples)) {
+            error("Sample '${sample}': an HE row needs the sample's IF cycles; none have IF_or_HE = IF or empty.")
+        }
+    }
+    return rows
+}
 
 // dfp/ffp must be given for every cycle of a sample or none; a mix silently misaligns
 // profiles against images in Ashlar. JSON Schema cannot check across rows.
@@ -738,6 +776,10 @@ def validateParams(params) {
     }
     if (params.virtues_stats && !params.use_virtues) {
         error("virtues_stats is set but use_virtues is not.")
+    }
+
+    if (params.use_he && !params.use_preprocessing) {
+        error("use_he requires use_preprocessing: the H&E row is read from the cycle samplesheet.")
     }
 
     if (params.preprocessing_only) {

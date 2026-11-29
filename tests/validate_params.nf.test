@@ -21,6 +21,20 @@ nextflow_function {
         }
     }
 
+    test("use_he without use_preprocessing is rejected") {
+        when {
+            function {
+                """
+                input[0] = [ use_cellpose: true, use_preprocessing: false, use_he: true ]
+                """
+            }
+        }
+        then {
+            assert function.failed
+            assert function.stdout.any { it.contains("use_he requires use_preprocessing") }
+        }
+    }
+
     test("projection on pre-stitched input is rejected") {
         when {
             function {

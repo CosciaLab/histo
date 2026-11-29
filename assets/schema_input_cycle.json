@@ -14,6 +14,13 @@
                 "errorMessage": "sample must be provided and may contain only letters, digits, dot, underscore and hyphen",
                 "meta": "id"
             },
+            "IF_or_HE": {
+                "type": "string",
+                "enum": ["IF", "HE"],
+                "description": "Optional. IF (default when empty) is an acquisition cycle. HE is the sample's same-section H&E image, at most one per sample, with image_tiles pointing at it; it needs no cycle_number, marker_sheet, dfp or ffp and is used only with use_he.",
+                "errorMessage": "IF_or_HE must be IF or HE, or empty for IF",
+                "meta": "modality"
+            },
             "cycle_number": {
                 "type": "integer",
                 "minimum": 1,
@@ -55,7 +62,14 @@
                 "errorMessage": "marker_sheet must be an existing .csv file without spaces"
             }
         },
-        "required": ["sample", "cycle_number", "image_tiles", "marker_sheet"],
+        "required": ["sample", "image_tiles"],
+        "if": {
+            "properties": { "IF_or_HE": { "const": "HE" } },
+            "required": ["IF_or_HE"]
+        },
+        "else": {
+            "required": ["cycle_number", "marker_sheet"]
+        },
         "additionalProperties": false
     }
 }

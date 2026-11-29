@@ -511,6 +511,32 @@
             },
             "fa_icon": "fas fa-brain"
         },
+        "he_integration": {
+            "title": "H&E integration",
+            "type": "object",
+            "description": "Add a same-section H&E image to each sample's SpatialData store.",
+            "default": "",
+            "properties": {
+                "use_he": {
+                    "type": "boolean",
+                    "description": "Register each sample's H&E image (a samplesheet row with IF_or_HE = HE) to the mIF and add it to the SpatialData store.",
+                    "help_text": "**Requires:** `use_preprocessing`, and an `IF_or_HE = HE` row for at least one sample."
+                },
+                "he_micro_um": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "description": "Pixel size in µm of the H&E image kept in the store. Unset keeps no micro image.",
+                    "help_text": "**Ignored unless:** `use_he`."
+                },
+                "he_margin_um": {
+                    "type": "number",
+                    "minimum": 0,
+                    "default": 500,
+                    "description": "Margin in µm kept around the mIF tissue when cropping the H&E image.",
+                    "help_text": "**Ignored unless:** `use_he`."
+                }
+            }
+        },
         "qc_report": {
             "title": "QC report",
             "type": "object",
@@ -575,6 +601,9 @@
         },
         {
             "$ref": "#/$defs/learned_features"
+        },
+        {
+            "$ref": "#/$defs/he_integration"
         },
         {
             "$ref": "#/$defs/qc_report"
