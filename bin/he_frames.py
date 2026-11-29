@@ -28,7 +28,8 @@ def oversample(mif_um: float, he_um: float) -> int:
     if mif_um <= 0 or he_um <= 0:
         raise ValueError(f"pixel sizes must be positive, got mIF {mif_um}, H&E {he_um}")
     n = 1
-    while mif_um / n > he_um:  # literal rule, so float rounding cannot push N down
+    # Relative tolerance: 0.54 / 3 is a hair above 0.18 in binary, yet N = 3.
+    while mif_um / n > he_um * (1 + 1e-9):
         n += 1
     return n
 
@@ -72,7 +73,10 @@ class PointMap:
         ]
 
     def __call__(self, points_um):
-        """Map (n, 2) source positions (µm) to the target (µm). Outside the grid, or next to a node without a value: NaN."""
+        """Map (n, 2) source positions (µm) to the target (µm), float64. Outside the grid, or next to a node without a value: NaN.
+
+        Points beyond the first or last node are NaN, so callers pad grids by one node.
+        """
         points_um = np.asarray(points_um, float)
         where = [
             (points_um[:, 1] - self.origin_um[1]) / self.node_um,
@@ -80,7 +84,9 @@ class PointMap:
         ]
         return np.stack(
             [
-                map_coordinates(self.xy[..., i], where, order=1, mode="constant", cval=np.nan)
+                map_coordinates(
+                    self.xy[..., i], where, output=np.float64, order=1, mode="constant", cval=np.nan
+                )
                 for i in range(2)
             ],
             axis=1,

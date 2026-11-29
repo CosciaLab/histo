@@ -24,6 +24,8 @@ def test_oversample():
     assert oversample(0.325, 0.325) == 1
     assert oversample(0.325, 0.11) == 3
     assert oversample(0.65, 0.2166) == 4  # 0.65 / 3 = 0.21667 > 0.2166
+    assert oversample(0.54, 0.18) == 3  # 0.54 / 3 > 0.18 in binary
+    assert oversample(0.27, 0.09) == 3
 
 
 def test_fine_to_mif_index():
@@ -44,6 +46,7 @@ def test_pointmap_roundtrip(tmp_path):
     rng = np.random.default_rng(0)
     pts = np.c_[rng.uniform(10, 310, 100), rng.uniform(20, 220, 100)]
     np.testing.assert_allclose(back(pts), affine_apply(AFFINE, pts), atol=1e-4)
+    assert back(pts).dtype == np.float64
 
     outside = back(np.array([[0.0, 0.0], [400.0, 100.0], [100.0, 300.0]]))
     assert np.isnan(outside).all()
@@ -72,6 +75,9 @@ def test_choose_map_falls_back(tmp_path):
     stage, f = choose_map(tmp_path, "A", "B")
     assert stage == "nonrigid"
     assert isinstance(f, PointMap)
+
+    affine_map().save(tmp_path / "micro" / "A_to_B.npz")
+    assert choose_map(tmp_path, "A", "B")[0] == "micro"
 
     with pytest.raises(FileNotFoundError):
         choose_map(tmp_path, "B", "A")
