@@ -19,6 +19,7 @@ from pathlib import Path
 
 import numpy as np
 import tifffile
+from he_frames import affine_apply
 from PIL import Image, ImageDraw
 from scipy import ndimage
 from scipy.fft import irfft2, next_fast_len, rfft2
@@ -314,14 +315,15 @@ def overlay(rgb, rgb_um, rgb_offset_um, ref_density, ref_grid_um, placement: dic
     scale = min(1.0, OVERLAY_MAX_PX / max(h, w))
     size = (max(1, round(w * scale)), max(1, round(h * scale)))
     he = np.asarray(Image.fromarray(rgb).resize(size, Image.Resampling.LANCZOS), float)
-    # Display pixel d -> H&E µm -> mIF µm -> mIF grid index, all in (x, y).
-    px_um = rgb_um / scale
-    origin_um = (0.5 / scale - 0.5) * rgb_um + rgb_offset_um
+    # Display pixel centres in H&E µm, mapped to mIF µm, then to mIF grid indices.
+    rows, cols = np.mgrid[: he.shape[0], : he.shape[1]]
+    he_um = (
+        np.c_[cols.ravel(), rows.ravel()] * (rgb_um / scale) + (0.5 / scale - 0.5) * rgb_um + rgb_offset_um
+    )
     inv = np.linalg.inv(np.asarray(placement["reference_um_to_moving_um"], float))
-    lin = inv[:2, :2] * px_um / ref_grid_um
-    shift = (inv[:2, :2] @ [origin_um, origin_um] + inv[:2, 2]) / ref_grid_um
-    density = ndimage.affine_transform(
-        ref_density, lin[::-1, ::-1], shift[::-1], output_shape=he.shape[:2], order=1, cval=np.nan
+    grid = affine_apply(inv, he_um) / ref_grid_um
+    density = ndimage.map_coordinates(ref_density, [grid[:, 1], grid[:, 0]], order=1, cval=np.nan).reshape(
+        he.shape[:2]
     )
     inside = np.isfinite(density)
     d = np.nan_to_num(density)[..., None] * 0.6

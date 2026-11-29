@@ -6,20 +6,34 @@ import numpy as np
 import pytest
 import tifffile
 from he_frames import affine_apply
-from he_place import main, search
+from he_place import linear, main, search
 from skimage.color import hed2rgb
 
-CANVAS_UM = 1500.0
 REF_UM, MOV_UM = 2.0, 1.5
-# The moving canvas is the reference rotated 90°, mirrored (x -> -x) and shifted 300 µm.
-TRUE = np.array([[0.0, -1.0, CANVAS_UM + 300.0], [-1.0, 0.0, CANVAS_UM + 300.0], [0.0, 0.0, 1.0]])
-MOV_CANVAS_UM = CANVAS_UM + 600.0
 
 
-def blobs(xy_um: np.ndarray, seed: int = 0) -> np.ndarray:
+def case(ref_wh_um, angle_deg, mirror, shift_um, margin_um):
+    """A reference canvas and the true reference-to-moving matrix; the moving canvas fits it plus margin_um."""
+    true = np.eye(3)
+    true[:2, :2] = linear(angle_deg, mirror)
+    corners = np.array([[0, 0], [ref_wh_um[0], 0], [0, ref_wh_um[1]], ref_wh_um]) @ true[:2, :2].T
+    true[:2, 2] = shift_um - corners.min(0)
+    mov_wh_um = corners.max(0) - corners.min(0) + margin_um
+    return {"ref_wh_um": np.array(ref_wh_um, float), "true": true, "mov_wh_um": mov_wh_um, "mirror": mirror}
+
+
+CASES = {
+    # The brief's: rotated 90°, mirrored, shifted 300 µm. It is its own inverse.
+    "brief": case((1500.0, 1500.0), 90.0, True, 300.0, 600.0),
+    # Not its own inverse, non-square on both sides, unequal shifts: catches an inverted matrix or swapped x, y.
+    "oblique": case((1600.0, 900.0), 30.0, False, np.array([250.0, 400.0]), np.array([600.0, 900.0])),
+}
+
+
+def blobs(xy_um: np.ndarray, ref_wh_um, seed: int = 0) -> np.ndarray:
     """Tissue-like density at (n, 2) reference µm: Gaussian blobs, also beyond the reference canvas."""
     rng = np.random.default_rng(seed)
-    centres = rng.uniform(-200, CANVAS_UM + 200, (80, 2))
+    centres = rng.uniform(-200, np.asarray(ref_wh_um) + 200, (80, 2))
     sigmas = rng.uniform(15, 40, 80)
     amps = rng.uniform(0.5, 1.0, 80)
     out = np.zeros(len(xy_um))
@@ -28,48 +42,51 @@ def blobs(xy_um: np.ndarray, seed: int = 0) -> np.ndarray:
     return out
 
 
-def render(size_um: float, px_um: float, to_reference=None) -> np.ndarray:
-    """The blob density on a size_um square at px_um; to_reference maps the image's µm to reference µm."""
-    n = int(size_um / px_um)
-    ys, xs = np.mgrid[:n, :n] * px_um
+def render(c: dict, moving: bool = False) -> np.ndarray:
+    """The blob density on the reference canvas at REF_UM, or on the moving canvas at MOV_UM."""
+    wh_um, px_um = (c["mov_wh_um"], MOV_UM) if moving else (c["ref_wh_um"], REF_UM)
+    nx, ny = (np.asarray(wh_um) / px_um).astype(int)
+    ys, xs = np.mgrid[:ny, :nx] * px_um
     xy = np.c_[xs.ravel(), ys.ravel()]
-    if to_reference is not None:
-        xy = affine_apply(to_reference, xy)
-    return blobs(xy).reshape(n, n)
+    if moving:
+        xy = affine_apply(np.linalg.inv(c["true"]), xy)
+    return blobs(xy, c["ref_wh_um"]).reshape(ny, nx)
 
 
-def check_matrix(matrix, tol_um=16.0):
-    pts = np.random.default_rng(1).uniform(0, CANVAS_UM, (10, 2))
-    err = np.linalg.norm(affine_apply(matrix, pts) - affine_apply(TRUE, pts), axis=1)
+def check_matrix(matrix, c: dict, tol_um: float = 16.0):
+    pts = np.random.default_rng(1).uniform(0, c["ref_wh_um"], (10, 2))
+    err = np.linalg.norm(affine_apply(matrix, pts) - affine_apply(c["true"], pts), axis=1)
     assert err.max() < tol_um, err
 
 
-def test_search_recovers_transform():
-    ref = render(CANVAS_UM, REF_UM)
-    mov = render(MOV_CANVAS_UM, MOV_UM, np.linalg.inv(TRUE))
-    out = search(ref, REF_UM, mov, MOV_UM)
+@pytest.mark.parametrize("name", CASES)
+def test_search_recovers_transform(name):
+    c = CASES[name]
+    out = search(render(c), REF_UM, render(c, moving=True), MOV_UM)
     assert out["method"] == "search"
-    check_matrix(out["reference_um_to_moving_um"])
-    assert out["mirror"] is True
+    check_matrix(out["reference_um_to_moving_um"], c)
+    assert out["mirror"] is c["mirror"]
     assert out["ambiguous"] is False
 
 
 @pytest.mark.parametrize("uniform", ["reference", "moving"])
 def test_ambiguous_flag(uniform):
-    ref = render(CANVAS_UM, REF_UM)
-    mov = np.full((800, 800), 0.7)
+    c = CASES["brief"]
+    ref, mov = render(c), np.full((800, 800), 0.7)
     if uniform == "reference":
-        ref, mov = np.ones_like(ref), render(MOV_CANVAS_UM, MOV_UM, np.linalg.inv(TRUE))
+        ref, mov = np.ones_like(ref), render(c, moving=True)
     out = search(ref, REF_UM, mov, MOV_UM)
     assert out["ambiguous"] is True
     assert out["gap"] == 0.0
     assert np.asarray(out["reference_um_to_moving_um"]).shape == (3, 3)
 
 
+@pytest.mark.parametrize("name", CASES)
 @pytest.mark.parametrize("planar", [False, True])
-def test_main_reads_dna_channel_and_he_series(tmp_path, planar):
+def test_main_reads_dna_channel_and_he_series(tmp_path, planar, name):
     """End to end: the mIF DNA channel at a pyramid level; the H&E at series_index 1, YXS or SYX."""
-    dna = render(CANVAS_UM, REF_UM)
+    c = CASES[name]
+    dna = render(c)
     noise = np.random.default_rng(2).uniform(0, 1, dna.shape)
     mif = (np.stack([noise, noise[::-1], dna]) / dna.max() * 60000).astype(np.uint16)  # DNA is channel 2
     mif_path = tmp_path / "slide.ome.tif"
@@ -77,7 +94,7 @@ def test_main_reads_dna_channel_and_he_series(tmp_path, planar):
         tif.write(mif, subifds=1, metadata={"axes": "CYX"})
         tif.write(mif[:, ::2, ::2], subfiletype=1)
 
-    h = render(MOV_CANVAS_UM, MOV_UM, np.linalg.inv(TRUE))
+    h = render(c, moving=True)
     rgb = (hed2rgb(np.stack([h / h.max(), np.zeros_like(h), np.zeros_like(h)], -1)) * 255).astype(np.uint8)
     kw, meta = {"photometric": "rgb"}, {"axes": "YXS"}
     if planar:
@@ -88,8 +105,8 @@ def test_main_reads_dna_channel_and_he_series(tmp_path, planar):
         tif.write(np.zeros((16, 16, 3), np.uint8), photometric="rgb", metadata={"axes": "YXS"})
         tif.write(rgb, subifds=1, metadata=meta, **kw)
         tif.write(half, subfiletype=1, **kw)
-    n = h.shape[0]
-    frame = {"um_per_px": MOV_UM, "series_index": 1, "levels": [[n, n], [n // 2, n // 2]]}
+    sizes = [a.shape[-2:] if planar else a.shape[:2] for a in (rgb, half)]  # (rows, cols)
+    frame = {"um_per_px": MOV_UM, "series_index": 1, "levels": [[cols, rows] for rows, cols in sizes]}
     (tmp_path / "he_frame.json").write_text(json.dumps(frame))
 
     out = tmp_path / "out"
@@ -101,5 +118,5 @@ def test_main_reads_dna_channel_and_he_series(tmp_path, planar):
     )  # fmt: skip
     placement = json.loads((out / "placement.json").read_text())
     assert {"reference_um_to_moving_um", "gap", "ambiguous", "method"} <= placement.keys()
-    check_matrix(placement["reference_um_to_moving_um"])
+    check_matrix(placement["reference_um_to_moving_um"], c)
     assert (out / "placement.jpg").stat().st_size > 0
