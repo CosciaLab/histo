@@ -182,7 +182,8 @@ Fetch the files listed in section 6, plus the schema if not yet fetched. Then ch
   - `background` names an existing marker whose role is `autofluorescence`; `remove` keeps at
     least one `dna` channel;
   - every channel named in `params.yml` (`cellpose_channels`, `instanseg_channels`,
-    `nimbus_channels`) exists in the marker sheet and is not removed;
+    `nimbus_channels`) exists in the marker sheet (stitched input: the image's channel names)
+    and, only with `use_backsub`, is not marked `remove`;
   - the columns a parameter needs are there (`exposure` and `background` with `use_backsub`,
     `uniprot_id` with `use_virtues`), and columns that only work with a parameter are flagged
     when it is off;
