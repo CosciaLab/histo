@@ -23,6 +23,7 @@ import tifffile
 from he_frames import affine_apply
 
 PYRAMID_MAX_PX = 512  # halve until the smallest level fits this
+TILE_PX = 512
 
 
 def read_centroid(path, core_number: int) -> tuple[float, float]:
@@ -98,8 +99,9 @@ def read_window(path, frame: dict, origin, size) -> np.ndarray:
             )
         if page.dtype != np.uint8:
             raise SystemExit(f"{path.name}: expected uint8 RGB, got {page.dtype}")
-        # Normalised shape (separate sample, depth, length, width, contiguous sample), as tifffile's.
-        out = np.zeros((page.shaped[0], h, w, page.shaped[4]), np.uint8)
+        # Written straight into YXS, so SYX needs no second copy. A segment's samples start at
+        # its separate-sample index s (0 when samples are contiguous).
+        out = np.zeros((h, w, page.shaped[0] * page.shaped[4]), np.uint8)
         fh = tif.filehandle
         for i, (offset, count) in enumerate(zip(page.dataoffsets, page.databytecounts, strict=True)):
             _, (s, _, sy, sx, _), shape = page.decode(None, i)  # position only, nothing decoded
@@ -109,21 +111,44 @@ def read_window(path, frame: dict, origin, size) -> np.ndarray:
                 continue
             fh.seek(offset)
             segment = page.decode(fh.read(count), i, jpegtables=page.jpegtables)[0]
-            out[s, ya - y0 : yb - y0, xa - x0 : xb - x0] = segment[0, ya - sy : yb - sy, xa - sx : xb - sx]
-    # (3, h, w, 1) for SYX, (1, h, w, 3) for YXS: both become (h, w, 3).
-    return np.ascontiguousarray(np.moveaxis(out, 0, -2).reshape(h, w, -1))
+            part = segment[0, ya - sy : yb - sy, xa - sx : xb - sx]
+            out[ya - y0 : yb - y0, xa - x0 : xb - x0, s : s + part.shape[-1]] = part
+    return out
+
+
+def _halve_rows(a: np.ndarray) -> np.ndarray:
+    """2 × 2 block mean of uint8 (h, w, c), rounded half to even; an odd last row or column repeats."""
+    h2, w2 = (a.shape[0] + 1) // 2, (a.shape[1] + 1) // 2
+    s = np.zeros((h2, w2, a.shape[2]), np.uint16)
+    for dy in (0, 1):
+        for dx in (0, 1):
+            p = a[dy::2, dx::2]  # a view; odd sides leave it one short, filled by the edge
+            ph, pw = p.shape[:2]
+            s[:ph, :pw] += p
+            s[ph:, :pw] += a[-1:, dx::2]
+            s[:ph, pw:] += a[dy::2, -1:]
+            s[ph:, pw:] += a[-1:, -1:]
+    q = s >> 2
+    r = s & 3
+    q += (r == 3) | ((r == 2) & ((q & 1) == 1))  # half to even, as numpy's round()
+    return q.astype(np.uint8)
+
+
+def halve(a: np.ndarray, chunk_rows: int = 256) -> np.ndarray:
+    """The next pyramid level, built in row chunks: memory stays near the output's size."""
+    chunk_rows += chunk_rows % 2  # even chunks, so only the last can hold an odd row
+    out = np.empty(((a.shape[0] + 1) // 2, (a.shape[1] + 1) // 2, a.shape[2]), np.uint8)
+    for y in range(0, a.shape[0], chunk_rows):
+        out[y // 2 : (y + chunk_rows) // 2] = _halve_rows(a[y : y + chunk_rows])
+    return out
 
 
 def write_crop(path, rgb: np.ndarray, um: float) -> None:
     """Pyramidal OME-TIFF, YXS uint8, levels in SubIFDs halved down to PYRAMID_MAX_PX."""
     levels = [rgb]
     while max(levels[-1].shape[:2]) > PYRAMID_MAX_PX:
-        a = levels[-1]
-        a = np.pad(a, ((0, a.shape[0] % 2), (0, a.shape[1] % 2), (0, 0)), mode="edge")
-        levels.append(
-            a.reshape(a.shape[0] // 2, 2, a.shape[1] // 2, 2, 3).mean((1, 3)).round().astype(np.uint8)
-        )
-    kw = {"photometric": "rgb", "tile": (512, 512), "compression": "zlib"}
+        levels.append(halve(levels[-1]))
+    kw = {"photometric": "rgb", "tile": (TILE_PX, TILE_PX), "compression": "zlib"}
     meta = {
         "axes": "YXS",
         "PhysicalSizeX": um,
@@ -132,9 +157,23 @@ def write_crop(path, rgb: np.ndarray, um: float) -> None:
         "PhysicalSizeYUnit": "µm",
     }
     with tifffile.TiffWriter(path, ome=True, bigtiff=True) as tif:
-        tif.write(levels[0], subifds=len(levels) - 1, metadata=meta, **kw)
+        tif.write(
+            _tiles(levels[0]),
+            shape=levels[0].shape,
+            dtype=np.uint8,
+            subifds=len(levels) - 1,
+            metadata=meta,
+            **kw,
+        )
         for level in levels[1:]:
-            tif.write(level, subfiletype=1, **kw)
+            tif.write(_tiles(level), shape=level.shape, dtype=np.uint8, subfiletype=1, **kw)
+
+
+def _tiles(a: np.ndarray, size: int = TILE_PX):
+    # Fed a whole array, tifffile buffered half of it (measured); tiles keep that to a few MB.
+    for y in range(0, a.shape[0], size):
+        for x in range(0, a.shape[1], size):
+            yield a[y : y + size, x : x + size]
 
 
 def core_number(path) -> int:

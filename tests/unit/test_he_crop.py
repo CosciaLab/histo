@@ -10,6 +10,7 @@ from he_crop import (
     core_number,
     core_to_crop,
     crop_window,
+    halve,
     main,
     read_centroid,
     read_window,
@@ -156,6 +157,17 @@ def test_read_window(tmp_path, layout, tile):
         np.testing.assert_array_equal(window, rgb[y : y + h, x : x + w])
 
 
+@pytest.mark.parametrize("shape", [(7, 9, 3), (8, 6, 3), (2049, 5, 3), (1, 1, 3)])
+def test_halve_matches_mean_and_round(shape):
+    a = np.random.default_rng(4).integers(0, 256, shape, dtype=np.uint8)
+    a[0, 0] = [255, 0, 1]  # ties and extremes
+    a.flat[-3:] = 255
+    # The first implementation: edge-pad odd sides, mean of 2×2 blocks, round half to even.
+    p = np.pad(a, ((0, a.shape[0] % 2), (0, a.shape[1] % 2), (0, 0)), mode="edge")
+    expected = p.reshape(p.shape[0] // 2, 2, p.shape[1] // 2, 2, 3).mean((1, 3)).round().astype(np.uint8)
+    np.testing.assert_array_equal(halve(a, chunk_rows=1024), expected)
+
+
 def test_write_crop(tmp_path):
     rgb = np.random.default_rng(2).integers(0, 256, (700, 1100, 3), dtype=np.uint8)
     write_crop(tmp_path / "he_crop.ome.tif", rgb, 0.25)
@@ -163,6 +175,7 @@ def test_write_crop(tmp_path):
         series = tif.series[0]
         assert series.axes == "YXS" and len(series.levels) == 3
         np.testing.assert_array_equal(series.asarray(), rgb)
+        np.testing.assert_array_equal(series.levels[1].asarray(), halve(rgb))
         pixels = tifffile.xml2dict(tif.ome_metadata)["OME"]["Image"]["Pixels"]
     assert pixels["PhysicalSizeX"] == pixels["PhysicalSizeY"] == 0.25
 
