@@ -27,7 +27,8 @@ if ! command -v nf-core > /dev/null; then
     exit 0
 fi
 
-if ! out=$(nf-core pipelines lint --dir "$root" -k schema_lint -k schema_params 2>&1); then
+# nf-core runs prettier through a nested prek; its own PREK_HOME avoids deadlocking on the outer prek's lock.
+if ! out=$(PREK_HOME="${TMPDIR:-/tmp}/prek-nfcore-lint" nf-core pipelines lint --dir "$root" -k schema_lint -k schema_params 2>&1); then
     # Keep parse errors and the failed-tests box; drop the module tables nf-core appends.
     echo "$out" | awk '/^CRITICAL/ {crit=1} crit && !/^(CRITICAL| )/ {crit=0} crit {print}
         /\[✗\].*Failed/ {box=1} box {print} box && /╰/ {box=0}' >&2
