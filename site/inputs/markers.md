@@ -112,7 +112,7 @@ runs even without it; `exposure` and `remove` matter only with it.
 - **`background`**: on a marker, the `marker_name` of the channel to subtract from it. That channel
   must have the role `autofluorescence`, and the run stops otherwise.
 - **`remove`**: `true` drops the channel after subtraction, typically the autofluorescence
-  channels. Keep at least one `dna` channel, and do not name a removed channel in
+  channels. Any case works, e.g. `TRUE` as Excel writes it. Keep at least one `dna` channel, and do not name a removed channel in
   `cellpose_channels`, `instanseg_channels` or `nimbus_channels`. Without `use_backsub`, `remove` is ignored with a
   warning.
 
@@ -140,6 +140,7 @@ A full run with these columns: [WSI with background subtraction](../tutorials/ws
 % source: docs/usage.md#inputs
 % source: subworkflows/local/utils_nfcore_histo_pipeline/main.nf:325-380
 % source: site/tutorials/wsi-backsub.md
+% source: tests/exemplar_data/markers_exemplar002.csv (remove: TRUE, parsed by nf-schema)
 
 ## Before a long run
 
