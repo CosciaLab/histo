@@ -138,12 +138,13 @@ def write_crop(path, rgb: np.ndarray, um: float) -> None:
 
 
 def core_number(path) -> int:
-    match = re.search(r"_core(\d{3})\.", Path(path).name)
-    if not match:
+    # Last match: the core id ends in _core###; BACKSUB appends _backsub after it.
+    matches = re.findall(r"_core(\d{3})(?=[._])", Path(path).name)
+    if not matches:
         raise SystemExit(
             f"{Path(path).name}: not a Coreograph core ({{slide}}_core###); give no --centroids for a whole slide"
         )
-    return int(match.group(1))
+    return int(matches[-1])
 
 
 def image_wh(path) -> tuple[int, int]:

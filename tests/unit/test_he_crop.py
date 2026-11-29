@@ -5,8 +5,37 @@ import json
 import numpy as np
 import pytest
 import tifffile
-from he_crop import core_box, core_to_crop, crop_window, main, read_centroid, read_window, write_crop
+from he_crop import (
+    core_box,
+    core_number,
+    core_to_crop,
+    crop_window,
+    main,
+    read_centroid,
+    read_window,
+    write_crop,
+)
 from he_frames import affine_apply
+
+
+@pytest.mark.parametrize(
+    "name, number",
+    [
+        ("S_core012.ome.tif", 12),
+        ("S_core003.tif", 3),
+        # BACKSUB's ext.prefix appends _backsub to the core id.
+        ("S_core001_backsub.ome.tif", 1),
+        # The core id is {slide}_core###, so the last match is the core's.
+        ("tma_core001_x_core002_backsub.ome.tif", 2),
+    ],
+)
+def test_core_number(name, number):
+    assert core_number(name) == number
+
+
+def test_core_number_refuses_a_slide():
+    with pytest.raises(SystemExit, match="not a Coreograph core"):
+        core_number("S_corefile.ome.tif")
 
 
 def coreograph_cut(centroid_yx, diam, slide_hw):
