@@ -40,6 +40,13 @@ def map_box(box, matrix, mif_um, he_um, margin_um, he_hw):
     return [int(x0), int(y0), int(max(x1 - x0, 0)), int(max(y1 - y0, 0))]
 
 
+def map_point(xy_px, matrix, mif_um, he_um):
+    """(x, y) in slide px -> ((x, y) in mIF um, (x, y) in H&E um, (x, y) in H&E px)."""
+    mif = np.asarray(xy_px, float) * mif_um
+    he = (np.asarray(matrix, float) @ np.array([mif[0], mif[1], 1.0]))[:2]
+    return mif, he, he / he_um
+
+
 def grey8(a, dna):
     """(y, x, c) channel `dna` scaled to uint8 on its 1-99.5 percentiles, as RGB."""
     ch = a[:, :, dna].astype(np.float32)
@@ -83,7 +90,9 @@ def main(argv=None):
     centroids = np.loadtxt(a.centroids, ndmin=2)
 
     a.out.mkdir(parents=True, exist_ok=True)
-    rows, report = [], []
+    print("placement matrix (mIF um (x, y, 1) -> H&E um; x right, y down):")
+    print(np.array2string(matrix, precision=4, suppress_small=True))
+    rows, report, dropped = [], [], []
     for f in sorted(a.cores_dir.glob("*_core[0-9][0-9][0-9].*tif")):
         n = int(f.name.split("_core")[1][:3])
         zc, axc, _, _ = open_level0(f)
@@ -100,7 +109,14 @@ def main(argv=None):
         hb = map_box(box, matrix, mif_um, he_um, a.margin_um, he_hw)
         he = to_rgb8(yxc(zh, axh, hb[1], hb[1] + hb[3], hb[0], hb[0] + hb[2])) if hb[2] and hb[3] else None
         report.append({"core": n, "box_slide_px": box, "box_matches_core_pixels": same, "he_window_px": hb})
-        if he is not None:
+        if len(report) == 1:  # first core only
+            mif_c, he_c, he_px = map_point((x + w / 2, y + h / 2), matrix, mif_um, he_um)
+            print(
+                f"core {n} centre: mIF {mif_c.round(1)} um -> H&E {he_c.round(1)} um = H&E px {he_px.round(0)}"
+            )
+        if he is None:
+            dropped.append(n)
+        else:
             rows.append(
                 np.concatenate([fit_height(grey8(mif, a.dna_index), 300), fit_height(he, 300)], axis=1)
             )
@@ -110,6 +126,7 @@ def main(argv=None):
         Image.fromarray(sheet).save(a.out / "contact_sheet.png")
     (a.out / "core_boxes.json").write_text(json.dumps(report, indent=2) + "\n")
     bad = [r["core"] for r in report if not r["box_matches_core_pixels"]]
+    print(f"{len(dropped)} cores with an empty mapped H&E window (no crop): {dropped or 'none'}")
     print(f"{len(report)} cores; box does not reproduce the core pixels for: {bad or 'none'}")
 
 

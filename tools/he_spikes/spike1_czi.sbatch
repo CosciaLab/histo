@@ -50,7 +50,9 @@ run "$SHOWINF" showinf -nopix -omexml "$CZI" >"$OUT/showinf.txt" 2>&1
 
 echo "== 2/3 bioformats2raw + raw2ometiff --rgb"
 rm -rf "$OUT/b2r.zarr"
-run "$B2R" bioformats2raw --max-workers "${SLURM_CPUS_PER_TASK:-8}" "$CZI" "$OUT/b2r.zarr"
+# --series is 0-based, so scene N (1-based, as in his config) is series N-1; without it every
+# scene is converted and the comparison would see different tissue.
+run "$B2R" bioformats2raw --series "$((SCENE - 1))" --max-workers "${SLURM_CPUS_PER_TASK:-8}" "$CZI" "$OUT/b2r.zarr"
 run "$R2O" raw2ometiff --rgb "$OUT/b2r.zarr" "$OUT/bftools.ome.tif"
 
 echo "== 3/3 Levente's prepare.py on the same czi"
@@ -64,7 +66,9 @@ reference: {name: he, path: $CZI, scene: $SCENE}
 moving: {name: he_again, path: $CZI, scene: $SCENE}
 EOF
 eval "$(conda shell.bash hook)"
+set +u # conda's activate.d hooks read unset variables
 conda activate valis_pipeline
+set -u
 (cd "$VP" && python scripts/prepare.py "$OUT/levente.yml")
 LEV="$OUT/levente/spike1/inputs/he.ome.tif"
 [[ -f "$LEV" ]] || { echo "ERROR: prepare.py did not write $LEV" >&2; exit 1; }

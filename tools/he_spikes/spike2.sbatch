@@ -38,15 +38,22 @@ VP="${VALIS_PIPELINE:-/fast/AG_Coscia/Levente/valis_pipeline}"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 eval "$(conda shell.bash hook)"
+set +u # conda's activate.d hooks read unset variables
 conda activate valis_pipeline
+set -u
 
 # outdir/name from the config, where his steps write.
 RUN="$(python -c 'import sys, yaml; c = yaml.safe_load(open(sys.argv[1])); print(c["outdir"] + "/" + c["name"])' "$CONFIG")"
 
 echo "== prepare, place"
-(cd "$VP" && python scripts/prepare.py "$CONFIG" && python scripts/place.py "$CONFIG")
+(cd "$VP" && python scripts/prepare.py "$CONFIG")
+# place.py writes "ambiguous": true into placement.json and exits normally (register.py is what
+# refuses), so a non-zero exit here is a real failure, but the boxes still run if a file exists.
+if ! (cd "$VP" && python scripts/place.py "$CONFIG"); then
+    echo "WARNING: place.py exited non-zero; using $RUN/placement.json only if it exists" >&2
+fi
 [[ -f "$RUN/placement.json" ]] || { echo "ERROR: no $RUN/placement.json" >&2; exit 1; }
-grep -E '"(ambiguous|gap)"' "$RUN/placement.json" || true
+python -c 'import json, sys; p = json.load(open(sys.argv[1])); print("ambiguous:", p.get("ambiguous"), " gap:", p.get("gap"))' "$RUN/placement.json"
 
 echo "== core boxes -> contact sheet"
 python "$HERE/spike2_core_boxes.py" \

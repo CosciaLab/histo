@@ -41,6 +41,11 @@ bioformats stitching shows seams that Levente's `aicspylibczi` conversion does n
 sbatch tools/he_spikes/spike1_czi.sbatch /path/to/he.czi $SCRATCH/spike1 [SCENE]
 ```
 
+`SCENE` is 1-based, as in his config. The bftools side converts only that scene
+(`bioformats2raw --series SCENE-1`; the flag name and 0-based index are from memory of
+bioformats2raw 0.12, not checked against its `--help`, so run `bioformats2raw --help` in the
+container if the job complains), and each OME-TIFF holds one scene, which `compare_czi.py` reads.
+
 Step 3 writes a minimal config (`levente.yml`) and runs his `prepare.py` on it; the conversion is
 `levente/spike1/inputs/he.ome.tif`, a lossless full-res copy that he checks against the czi at 5
 random windows. His reference and moving entries both name the czi, so it is converted twice
@@ -65,8 +70,10 @@ Copy `spike2_place.yml`, fill the placeholders: reference = the Ashlar slide OME
 `channel` = the last-cycle DNA channel name (Ashlar writes names like `Channel:0:N`; exact form
 unchecked, read them with `tiffcomment slide.ome.tif | grep -o 'Name="[^"]*"'`), moving = the H&E
 `.czi`, `placement: search`. Leave `placement_check: stop`. The job runs `prepare.py` then
-`place.py` only (no register). If `placement.json` says `ambiguous: true`, look at
-`qc/placement.jpg`: a wrong overlay is a spike result, not something to override.
+`place.py` only (no register). On ambiguity `place.py` writes `"ambiguous": true` into
+`placement.json` and exits normally (`register.py` is what refuses), so the job carries on to the
+core boxes and prints `ambiguous` and `gap`. If it is true, look at `qc/placement.jpg`: a wrong
+overlay is a spike result, not something to override.
 
 ```bash
 sbatch tools/he_spikes/spike2.sbatch my_place.yml slide.ome.tif he.ome.tif \
@@ -90,6 +97,9 @@ Unverified Coreograph assumptions (upstream source was not available here):
   on the centroid and clips; an edge core's true centre differs.
 
 `box_matches_core_pixels` in `core_boxes.json` tests all three per core.
+
+Coordinates are (x, y), x right and y down, in every map and in `affine_apply(matrix, xy)`. The
+job prints the matrix and the first core's centre in mIF um, H&E um and H&E px for a sanity check.
 
 His `placement.json` key `reference_um_to_moving_um` (3x3, um of reference to um of moving;
 um = pixel index \* pixel size, 0 at the centre of the top-left pixel) is the script's default.

@@ -26,7 +26,6 @@ def test_map_box_with_rotation_and_margin():
         int((40 + 20) / 0.5),
         int((100 + 20) / 0.5),
     )
-    # clipped to the H&E bounds
     # a window wholly outside the H&E comes back empty
     _, _, w, h = map_box([100, 50, 100, 40], m, 1.0, 0.5, 10, (150, 150))
     assert w == 0 or h == 0
