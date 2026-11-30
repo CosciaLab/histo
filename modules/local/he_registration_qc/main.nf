@@ -37,7 +37,7 @@ process HE_REGISTRATION_QC {
     // Every key, so stubbed consumers can parse it; the values are placeholders.
     """
     mkdir -p registration_qc
-    echo '{"stage_used": "placement", "status": "failed", "error": "stub", "auto_landmark_median_um": {"placement": null}, "auto_landmark_n": {"placement": 0}, "folded_tissue_percent": null, "round_trip_p95_um": null}' > registration_qc/summary.json
+    echo '{"stage_used": "placement", "status": "failed", "error": "stub", "auto_landmark_median_um": {"placement": null}, "auto_landmark_n": {"placement": 0}, "auto_landmark_tried": {"placement": 0}, "folded_tissue_percent": null, "round_trip_p95_um": null}' > registration_qc/summary.json
     touch registration_qc/overview.jpg registration_qc/crops.jpg
 
     cat <<-END_VERSIONS > versions.yml

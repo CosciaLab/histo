@@ -45,6 +45,7 @@ def he_dir(tmp_path, stage="micro", status="ok", error=None, ambiguous=False, un
                     "error": error,
                     "auto_landmark_median_um": {"placement": 9.5, "rigid": 3.25, "micro": 1.125},
                     "auto_landmark_n": {"placement": 40, "rigid": 120, "micro": 131},
+                    "auto_landmark_tried": {"placement": 150, "rigid": 150, "micro": 150},
                     "folded_tissue_percent": 0.5,
                     "round_trip_p95_um": 0.75,
                 }
@@ -85,6 +86,7 @@ def test_he_section_ok(tmp_path):
     assert "micro" in page
     assert "placement only" not in page
     assert "1.12 µm" in page  # auto-landmark median at the stage used
+    assert "131 of 150 landmarks found" in page and "<td>40 of 150</td>" in page
     assert "fold" in page and "6.2%" in page  # GrandQC class table
     assert page.count("data:image/jpeg;base64,") == 3  # overlay, overview, crops
     assert "he_landmark_error.py" in page
@@ -130,5 +132,6 @@ def test_merge_report_he_table(tmp_path):
     assert rows == [
         (name, stage if stage != "placement" else "placement only") for name, stage in stages.items()
     ]
+    assert "1.12 µm (131 of 150)" in section
     assert section in build_slide("s", cores)
     assert he_cores_section([core("s_core001")]) == ""

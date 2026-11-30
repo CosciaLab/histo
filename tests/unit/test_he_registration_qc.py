@@ -206,6 +206,7 @@ def test_placement_only_summary(tmp_path):
     assert summary["error"] == "boom"
     assert list(summary["auto_landmark_median_um"]) == ["placement"]
     assert list(summary["auto_landmark_n"]) == ["placement"]
+    assert summary["auto_landmark_tried"]["placement"] >= summary["auto_landmark_n"]["placement"] > 0
     assert summary["folded_tissue_percent"] == 0
     assert summary["round_trip_p95_um"] < 0.01
 
@@ -236,6 +237,8 @@ def test_blank_he_gives_null_medians(tmp_path):
     summary = run(make_case(tmp_path, {"placement": m, "nonrigid": m}, he="blank"), tmp_path)
     assert summary["auto_landmark_median_um"] == {"placement": None, "nonrigid": None}
     assert summary["auto_landmark_n"] == {"placement": 0, "nonrigid": 0}
+    tried = summary["auto_landmark_tried"]
+    assert set(tried) == {"placement", "nonrigid"} and tried["placement"] == tried["nonrigid"] > 0
 
 
 def test_one_pixel_crop(tmp_path):

@@ -2,8 +2,9 @@
 # Adapted from Levente's valis_pipeline (scripts/qc.py and scripts/landmarks.py), commit 6df4c18.
 """Registration QC for one core, without manual landmarks: auto landmarks, folds, round trip, JPEGs.
 
-Writes registration_qc/: summary.json (stage_used, status, error, auto_landmark_median_um and
-auto_landmark_n per stage, folded_tissue_percent, round_trip_p95_um), overview.jpg and crops.jpg.
+Writes registration_qc/: summary.json (stage_used, status, error, auto_landmark_median_um,
+auto_landmark_n and auto_landmark_tried per stage, folded_tissue_percent, round_trip_p95_um),
+overview.jpg and crops.jpg.
 Folds and round trip are for stage_used, the finest stage (he_frames.choose_map), over the mIF
 tissue. Images show the mIF DNA (inverted grey), the H&E pulled onto the mIF grid through
 stage_used, and a checkerboard of the two.
@@ -364,14 +365,14 @@ def summarise(args) -> dict:
     mif_match = read_plane(args.mif, args.dna_index, args.mif_um, MATCH_UM)
     he_match = read_plane(args.he, None, he_um, MATCH_UM)
     landmarks = landmark_points(mask, step, extent)
-    medians, counts = {}, {}
+    medians, counts, tried = {}, {}, {}
     for stage in reversed(STAGES):
         mapping = load_stage(maps, stage, "mif", "he")
         if mapping is None:
             continue
         found = auto_landmarks(mif_match, lambda p, m=mapping: hematoxylin(he_match(m(p))), landmarks)
         medians[stage] = round(float(np.median(found)), 3) if found else None
-        counts[stage] = len(found)
+        counts[stage], tried[stage] = len(found), len(landmarks)
         print(f"{stage}: {len(found)} of {len(landmarks)} landmarks, median {medians[stage]} µm", flush=True)
 
     summary = {
@@ -380,6 +381,7 @@ def summarise(args) -> dict:
         "error": record.get("error"),
         "auto_landmark_median_um": medians,
         "auto_landmark_n": counts,
+        "auto_landmark_tried": tried,
         "folded_tissue_percent": folds(forward, tissue),
         "round_trip_p95_um": round_trip(forward, backward, tissue) if backward else None,
     }

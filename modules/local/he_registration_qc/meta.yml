@@ -64,8 +64,8 @@ output:
           type: directory
           description: |
             summary.json: stage_used (finest stage), status and error (registration.json),
-            auto_landmark_median_um and auto_landmark_n per stage (null and 0 when nothing
-            matched), folded_tissue_percent and round_trip_p95_um for stage_used (null without
+            auto_landmark_median_um, auto_landmark_n (null and 0 when nothing matched) and
+            auto_landmark_tried (landmarks tried) per stage, folded_tissue_percent and round_trip_p95_um for stage_used (null without
             tissue). overview.jpg (up to 640 px per panel) and crops.jpg (up to 4 crops, 160 µm
             wide): mIF DNA (inverted grey) | H&E pulled through stage_used | checkerboard.
           pattern: "registration_qc"

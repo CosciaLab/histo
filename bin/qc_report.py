@@ -1283,13 +1283,20 @@ def he_status(he: dict[str, Any]) -> tuple[str, str | None]:
     return (he.get("warp") or {}).get("registration") or reg.get("status") or "unknown", reg.get("error")
 
 
-def he_landmarks(he: dict[str, Any]) -> tuple[float | None, int | None]:
-    """Auto-landmark median (µm) and count at the stage used."""
+def he_landmarks(he: dict[str, Any]) -> tuple[float | None, str | None]:
+    """Auto-landmark median (µm) and "n of N" landmarks found at the stage used."""
     reg = he.get("registration_qc") or {}
     stage = reg.get("stage_used")
-    return (reg.get("auto_landmark_median_um") or {}).get(stage), (reg.get("auto_landmark_n") or {}).get(
-        stage
-    )
+    return (reg.get("auto_landmark_median_um") or {}).get(stage), landmarks_found(reg, stage)
+
+
+def landmarks_found(reg: dict[str, Any], stage: str | None) -> str | None:
+    """Landmarks found of those tried at one stage, as "n of N"; None if not measured."""
+    n = (reg.get("auto_landmark_n") or {}).get(stage)
+    tried = (reg.get("auto_landmark_tried") or {}).get(stage)
+    if n is None:
+        return None
+    return f"{n} of {tried}" if tried is not None else str(n)
 
 
 def or_dash(v: float | None, spec: str = ".2f", unit: str = "") -> str:
@@ -1341,7 +1348,7 @@ def he_section(he: dict[str, Any] | None) -> str:
         tile(
             "Auto-landmark median",
             or_dash(median, unit=" µm"),
-            f"{n} landmarks" if n is not None else "not measured",
+            f"{n} landmarks found" if n is not None else "not measured",
         ),
         tile("Round trip p95", or_dash(reg.get("round_trip_p95_um"), unit=" µm"), "mIF → H&E → mIF"),
         tile(
@@ -1349,7 +1356,7 @@ def he_section(he: dict[str, Any] | None) -> str:
         ),
     ]
     landmark_rows = [
-        [esc(s), or_dash(v, unit=" µm"), str((reg.get("auto_landmark_n") or {}).get(s, "–"))]
+        [esc(s), or_dash(v, unit=" µm"), landmarks_found(reg, s) or "–"]
         for s, v in (reg.get("auto_landmark_median_um") or {}).items()
     ]
     landmark_table = (
