@@ -39,7 +39,10 @@ process HE_REGISTER {
 
     stub:
     // The placement fallback only, with every registration.json key, so stubbed consumers can parse it.
+    // Test only: ext.stub_exit (tests/he_killed.config) fails the stub as a kill would.
+    def kill = task.ext.stub_exit ? "exit ${task.ext.stub_exit}" : ''
     """
+    ${kill}
     mkdir -p registration/maps/placement
     echo '{"matrix_um": [[1, 0, 0], [0, 1, 0], [0, 0, 1]]}' > registration/maps/placement/mif_to_he.json
     echo '{"matrix_um": [[1, 0, 0], [0, 1, 0], [0, 0, 1]]}' > registration/maps/placement/he_to_mif.json

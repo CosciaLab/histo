@@ -19,9 +19,11 @@ include { SEGMENTATION            } from '../subworkflows/local/segmentation'
 include { LEARNED_FEATURES        } from '../subworkflows/local/learned_features'
 include { QC                      } from '../subworkflows/local/qc'
 include { COMPARE_SEGMENTATIONS   } from '../modules/local/compare_segmentations'
+include { HE_REGISTRATION         } from '../subworkflows/local/he_registration'
+include { ADD_HE                  } from '../modules/local/add_he'
 
 
-include { argsCLI; featureSpecs; segmentationSpecs } from '../modules/local/utils'
+include { argsCLI; featureSpecs; pixelSize; segmentationSpecs } from '../modules/local/utils'
 /*
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
     RUN MAIN WORKFLOW
@@ -41,6 +43,7 @@ workflow HISTO {
     take:
     ch_samplesheet // channel: samplesheet read in from --input
     ch_markersheet // channel: [ val(meta), path(csv) ] one marker sheet per sample
+    ch_he          // channel: [ val(meta), path(he) ] one H&E per sample with use_he, else empty
     outdir
 
     main:
@@ -120,6 +123,45 @@ workflow HISTO {
             ch_featured = ch_segmented
         }
 
+        // The H&E track needs only preprocessing's outputs, so it runs beside segmentation; the
+        // two meet here, before QC. use_he requires use_preprocessing (validateParams).
+        if (params.use_he) {
+            HE_REGISTRATION(
+                ch_he,
+                PREPROCESS_IMAGES.out.stitched,
+                ch_markersheet,
+                PREPROCESS_IMAGES.out.centroids,
+                PREPROCESS_IMAGES.out.images,
+                PREPROCESS_IMAGES.out.markers,
+                pixelSize(params),
+                params.he_margin_um,
+                params.he_micro_um,
+            )
+            ch_versions = ch_versions.mix(HE_REGISTRATION.out.versions)
+
+            // Each store with its warped H&E, matched on meta.id (sample, or TMA core).
+            // [id, meta, sdata] join [id, zarr] -> [meta, sdata, zarr]. remainder: true, so a store
+            // without an H&E stops the run instead of silently dropping out of QC and publishing.
+            def ch_store_he = ch_featured
+                .map { meta, sdata -> [meta.id, meta, sdata] }
+                .join(HE_REGISTRATION.out.warped.map { meta, zarr -> [meta.id, zarr] }, remainder: true)
+                // Indexed, not destructured: a remainder row with no store is only [id, null, zarr].
+                .filter { row -> row[1] != null }
+                .map { row ->
+                    if (row[3] == null) {
+                        error("${row[0]}: no warped H&E for this store; every store gets one with use_he.")
+                    }
+                    [row[1], row[2], row[3]]
+                }
+            ADD_HE(ch_store_he)
+            ch_versions = ch_versions.mix(ADD_HE.out.versions)
+            // From here on, readers take the store after ADD_HE wrote into it.
+            ch_final = ADD_HE.out.sdata
+        }
+        else {
+            ch_final = ch_featured
+        }
+
         // Ashlar's QC directory, keyed by its own meta.id (sample, or slide on a TMA).
         def ch_registration_qc = params.use_preprocessing
             ? PREPROCESS_IMAGES.out.registration_qc
@@ -133,14 +175,14 @@ workflow HISTO {
                 ? PREPROCESS_IMAGES.out.unsubtracted.map { meta, tif -> [addSampleKeys(meta), tif] }
                 : channel.empty()
 
-            QC(ch_featured, ch_markers, ch_unsubtracted, ch_registration_qc, specs*.method.unique())
+            QC(ch_final, ch_markers, ch_unsubtracted, ch_registration_qc, specs*.method.unique())
             ch_versions = ch_versions.mix(QC.out.versions)
 
             // A second opinion when both methods segmented cells; reads the written store beside QC.
             // From the specs, so it follows segmentationTargets' truthiness (a bare flag is "true").
             def cell_methods = specs.findAll { spec -> spec.target == 'cells' }*.method as Set
             if (cell_methods == ['cellpose', 'instanseg'] as Set) {
-                COMPARE_SEGMENTATIONS(ch_featured)
+                COMPARE_SEGMENTATIONS(ch_final)
                 ch_versions = ch_versions.mix(COMPARE_SEGMENTATIONS.out.versions)
             }
         }
@@ -148,7 +190,7 @@ workflow HISTO {
         // TMA cores are merged last so each core is segmented and QCed on its own.
         // `sample` is set because downstream processes tag on meta.sample.
         if (params.use_tma_dearray) {
-            ch_cores_by_slide = ch_featured
+            ch_cores_by_slide = ch_final
                 .map { meta, sdata -> [[id: meta.slide, sample: meta.slide], sdata] }
                 .groupTuple()
 
@@ -182,7 +224,7 @@ workflow HISTO {
             }
         }
         else {
-            ch_publish = ch_featured
+            ch_publish = ch_final
         }
 
         PUBLISH_SPATIALDATA(ch_publish)
