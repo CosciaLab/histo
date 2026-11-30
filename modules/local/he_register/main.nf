@@ -1,8 +1,8 @@
 process HE_REGISTER {
     label "process_high"
     tag "${meta.id}"
-    // Retry once on conf/base.config's retry exits, with process_high doubling memory; any other
-    // failure (or a second one) is ignored and the warp falls back to the placement.
+    // Retry once on conf/base.config's retry exits (more memory, except a whole slide on slurm); any
+    // other failure (or a second one) is ignored and the warp falls back to the placement.
     errorStrategy { task.exitStatus in ((130..145) + 104 + (175..177)) && task.attempt == 1 ? 'retry' : 'ignore' }
 
     conda "${moduleDir}/environment.yml"
