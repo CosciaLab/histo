@@ -6,8 +6,9 @@ process HE_CROP {
     container "docker.io/josenimo/valis:1.2.0-1"
 
     input:
-    // Staged apart: the mIF and the H&E may share a file name. No centroids ([]): a whole slide.
-    tuple val(meta), path(mif_core_tif, stageAs: "mif/*"), val(mif_slide_shape), val(mif_um), path(centroids_txt), path(placement_json), path(he_ome_tif, stageAs: "he/*"), path(he_frame_json), val(margin_um)
+    // Staged apart: the images may share a file name (a whole slide is its own core). Only the
+    // slide's size is read. No centroids ([]): a whole slide.
+    tuple val(meta), path(mif_core_tif, stageAs: "mif/*"), path(mif_slide_tif, stageAs: "slide/*"), val(mif_um), path(centroids_txt), path(placement_json), path(he_ome_tif, stageAs: "he/*"), path(he_frame_json), val(margin_um)
 
     output:
     tuple val(meta), path("he_crop.ome.tif"), path("crop.json"), emit: crop
@@ -18,7 +19,7 @@ process HE_CROP {
     """
     he_crop.py \\
         --core ${mif_core_tif} \\
-        --slide-wh ${mif_slide_shape[0]} ${mif_slide_shape[1]} \\
+        --slide ${mif_slide_tif} \\
         --mif-um ${mif_um} \\
         ${centroids} \\
         --placement ${placement_json} \\

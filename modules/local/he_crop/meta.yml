@@ -28,9 +28,10 @@ input:
         type: file
         description: mIF core OME-TIFF from Coreograph ({slide}_core###), or the stitched slide
         pattern: "*.{ome.tif,ome.tiff,tif,tiff}"
-    - mif_slide_shape:
-        type: list
-        description: Stitched slide size in pixels, [width, height]
+    - mif_slide_tif:
+        type: file
+        description: Stitched mIF slide (Ashlar's), before dearray; only its size is read
+        pattern: "*.{ome.tif,ome.tiff,tif,tiff}"
     - mif_um:
         type: float
         description: mIF pixel size, µm

@@ -197,9 +197,7 @@ def main(argv=None):
     ap.add_argument(
         "--core", required=True, help="mIF core OME-TIFF ({slide}_core###), or the stitched slide"
     )
-    ap.add_argument(
-        "--slide-wh", type=int, nargs=2, required=True, metavar=("W", "H"), help="stitched slide, px"
-    )
+    ap.add_argument("--slide", required=True, help="stitched mIF slide OME-TIFF (only its size is read)")
     ap.add_argument("--mif-um", type=float, required=True, help="mIF pixel size, µm")
     ap.add_argument("--centroids", help="Coreograph's {slide}_centroids.txt; omit for a whole slide")
     ap.add_argument("--placement", required=True, help="placement.json from he_place.py")
@@ -213,7 +211,7 @@ def main(argv=None):
     placement = np.array(json.loads(Path(args.placement).read_text())["reference_um_to_moving_um"], float)
     he_um = frame["um_per_px"]
     centroid = read_centroid(args.centroids, core_number(args.core)) if args.centroids else None
-    box = core_box(centroid, image_wh(args.core), args.slide_wh)
+    box = core_box(centroid, image_wh(args.core), image_wh(args.slide))
     he_wh = (frame["width_px"], frame["height_px"])
     origin, size = crop_window(box, placement, args.mif_um, he_um, args.margin_um, he_wh)
     outside = size == [0, 0]

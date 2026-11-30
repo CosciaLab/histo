@@ -205,11 +205,12 @@ def test_main_tma_core(tmp_path, layout):
     ys, xs = coreograph_cut(centroids[1], 96, slide.shape)
     core = np.stack([slide[ys, xs], slide[ys, xs]])
     tifffile.imwrite(tmp_path / "S_core002.ome.tif", core, ome=True, metadata={"axes": "CYX"})
+    tifffile.imwrite(tmp_path / "S.ome.tif", np.stack([slide, slide]), ome=True, metadata={"axes": "CYX"})
 
     out = tmp_path / "out"
     main(
         [
-            "--core", str(tmp_path / "S_core002.ome.tif"), "--slide-wh", "400", "300",
+            "--core", str(tmp_path / "S_core002.ome.tif"), "--slide", str(tmp_path / "S.ome.tif"),
             "--mif-um", str(mif_um), "--centroids", str(tmp_path / "S_centroids.txt"),
             "--placement", str(tmp_path / "placement.json"), "--he", str(tmp_path / "he.ome.tif"),
             "--frame", str(tmp_path / "he_frame.json"), "--margin-um", "20", "--out", str(out),
@@ -237,7 +238,7 @@ def test_main_whole_slide(tmp_path):
     tifffile.imwrite(tmp_path / "slide.ome.tif", np.zeros((2, 50, 80), np.uint16), ome=True)
     main(
         [
-            "--core", str(tmp_path / "slide.ome.tif"), "--slide-wh", "80", "50", "--mif-um", "1.0",
+            "--core", str(tmp_path / "slide.ome.tif"), "--slide", str(tmp_path / "slide.ome.tif"), "--mif-um", "1.0",
             "--placement", str(tmp_path / "placement.json"), "--he", str(tmp_path / "he.ome.tif"),
             "--frame", str(tmp_path / "he_frame.json"), "--margin-um", "10", "--out", str(tmp_path),
         ]
