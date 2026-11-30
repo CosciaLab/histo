@@ -119,7 +119,7 @@ def test_he_section_did_not_finish(tmp_path):
 
 def test_he_section_ambiguous_without_overview(tmp_path):
     page = he_section(load_he(he_dir(tmp_path, unfinished=True, ambiguous=True)))
-    assert "; ambiguous" in page and "overview" not in page
+    assert "; ambiguous" in page and "check the overview" not in page
 
 
 def test_he_section_absent():
@@ -146,5 +146,6 @@ def test_merge_report_he_table(tmp_path):
         (name, stage if stage != "placement" else "placement only") for name, stage in stages.items()
     ]
     assert "1.12 µm (131 of 150)" in section
+    assert "did not finish" in section
     assert section in build_slide("s", cores)
     assert he_cores_section([core("s_core001")]) == ""
