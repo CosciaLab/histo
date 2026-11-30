@@ -140,6 +140,20 @@ def test_no_meta_no_conda_uses_dir_name_and_image_tag():
     assert cells[:3] == ["COREOGRAPH_DETECT", "coreograph_detect", "2.4.6"]
 
 
+def test_nested_nf_core_module_gets_its_process_name_and_container():
+    md = render_module_facts([REPO / "modules/nf-core/bftools/showinf"], REPO / "containers.tsv")
+    cells = [c.strip() for c in md.splitlines()[2].split("|")[1:-1]]
+    assert cells[0] == "BFTOOLS_SHOWINF"
+    assert cells[2] == "8.0.0"  # bioconda::bftools=8.0.0
+    assert "bftools" in cells[3]
+
+
+def test_pin_stops_at_the_next_spec_of_a_shared_image():
+    from site_reference import _pin
+
+    assert _pin("tifffile", "numpy=1.26.4,tifffile=2026.3.3;python=3.11") == "2026.3.3"
+
+
 def test_hash_image_tag_is_not_a_version():
     from site_reference import _version
 
