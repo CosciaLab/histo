@@ -101,7 +101,8 @@ def test_he_section_placement_only(tmp_path):
     page = he_section(he)
     assert "placement only" in page
     assert "ValueError: no overlap" in page
-    assert "ambiguous" in page
+    assert "ambiguous, check the overview below" in page
+    assert "the next distinct pose scored 4% below the best" in page
     # A warning row, not a pass: the warning glyph is drawn.
     assert "&#9888;" in page
 
@@ -110,9 +111,15 @@ def test_he_section_did_not_finish(tmp_path):
     page = he_section(load_he(he_dir(tmp_path, unfinished=True)))
     assert "did not finish (killed or crashed; see the HE_REGISTER task log)" in page
     assert "twice" not in page
+    assert "nothing to measure" not in page
     assert "placement only" in page
     # No registration QC, so no overview or crops; the GrandQC overlay is still shown.
     assert page.count("data:image/jpeg;base64,") == 1
+
+
+def test_he_section_ambiguous_without_overview(tmp_path):
+    page = he_section(load_he(he_dir(tmp_path, unfinished=True, ambiguous=True)))
+    assert "; ambiguous" in page and "overview" not in page
 
 
 def test_he_section_absent():

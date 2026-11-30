@@ -1336,8 +1336,9 @@ def he_section(he: dict[str, Any] | None) -> str:
             status_row(
                 "Coarse placement is unambiguous",
                 not ambiguous,
-                f"gap {place['gap']:.2f}: the best pose scored {place['gap']:.0%} above the next distinct one"
-                + ("; ambiguous, check the overview below" if ambiguous else ""),
+                f"gap {place['gap']:.2f}: the next distinct pose scored {place['gap']:.0%} below the best"
+                + ("; ambiguous" if ambiguous else "")
+                + (", check the overview below" if ambiguous and "overview" in images else ""),
                 warn=True,
             )
         )
