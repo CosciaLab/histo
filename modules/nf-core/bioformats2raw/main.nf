@@ -15,9 +15,9 @@ process BIOFORMATS2RAW {
 
     output:
     tuple val(meta), path("*ome.zarr"),         emit: omezarr
-    tuple val("${task.process}"), val('bioformats2raw'), eval('bioformats2raw --version |& sed -n "1s/Version = //p"')         , emit: versions_bioformats2raw, topic: versions
-    tuple val("${task.process}"), val('bio-formats'), eval('bioformats2raw --version |& sed -n "2s/Bio-Formats version = //p"'), emit: versions_bioformats, topic: versions
-    tuple val("${task.process}"), val('ngff'), eval('bioformats2raw --version |& sed -n "3s/NGFF specification version = //p"'), emit: versions_ngff, topic: versions
+    tuple val("${task.process}"), val('bioformats2raw'), eval(workflow.stubRun ? 'echo stub' : 'bioformats2raw --version |& sed -n "1s/Version = //p"')         , emit: versions_bioformats2raw, topic: versions
+    tuple val("${task.process}"), val('bio-formats'), eval(workflow.stubRun ? 'echo stub' : 'bioformats2raw --version |& sed -n "2s/Bio-Formats version = //p"'), emit: versions_bioformats, topic: versions
+    tuple val("${task.process}"), val('ngff'), eval(workflow.stubRun ? 'echo stub' : 'bioformats2raw --version |& sed -n "3s/NGFF specification version = //p"'), emit: versions_ngff, topic: versions
 
     when:
     task.ext.when == null || task.ext.when

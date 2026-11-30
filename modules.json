@@ -31,7 +31,8 @@
                     "bioformats2raw": {
                         "branch": "master",
                         "git_sha": "7b3452a23773f687ededb4befd037920e5a51341",
-                        "installed_by": ["modules"]
+                        "installed_by": ["modules"],
+                        "patch": "modules/nf-core/bioformats2raw/bioformats2raw.diff"
                     },
                     "coreograph": {
                         "branch": "master",
@@ -42,7 +43,8 @@
                     "raw2ometiff": {
                         "branch": "master",
                         "git_sha": "7b3452a23773f687ededb4befd037920e5a51341",
-                        "installed_by": ["modules"]
+                        "installed_by": ["modules"],
+                        "patch": "modules/nf-core/raw2ometiff/raw2ometiff.diff"
                     }
                 }
             },
