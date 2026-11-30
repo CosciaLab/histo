@@ -1,4 +1,5 @@
-# Verbatim copy of Levente's valis_pipeline scripts/valis_fixes.py (commit 6df4c18); only check_image.py uses it.
+# Verbatim copy of Levente's valis_pipeline scripts/valis_fixes.py (commit 6df4c18); check_image.py uses it here.
+# The pipeline's copy is bin/he_valis_fixes.py.
 """Everything this workflow changes inside VALIS 1.2.0 (the newest release, June 2025), in one place.
 
 Source fixes rewrite one line of a VALIS function and stop if that line is not found exactly once, so another VALIS
