@@ -3,7 +3,7 @@
 """Register one H&E crop to its mIF core with VALIS: rigid (the placement), non-rigid, optional micro.
 
 The rigid stage is not refined: VALIS is given the placement (valis_fixes.given_rigid) and the
-rigid map is that placement as VALIS applies it, checked to within RIGID_TOL_UM.
+rigid map is that placement as VALIS applies it, checked to within rigid_tol_um().
 
 Writes registration/: maps/<stage>/{mif_to_he,he_to_mif}.json (3 × 3, rigid and placement) or .npz
 (he_frames.PointMap, non-rigid and micro) and registration.json. The placement map is written first,
@@ -35,7 +35,7 @@ NONRIGID_PX = 2048  # VALIS max_non_rigid_registration_dim_px (its default)
 MIN_SIDE_PX = 32
 PYRAMID_MAX_PX = 1024
 ROWS_PER_CHUNK = 200
-RIGID_TOL_UM = 1.0  # the rigid stage must reproduce the placement within this, at the core corners
+RIGID_FLOOR_UM = 1.0  # the rigid stage must reproduce the placement within this, or a processed pixel
 MIF, HE = "mif", "he"
 
 
@@ -58,7 +58,17 @@ def affine_fit(src, dst, tol_um: float = 0.01) -> np.ndarray:
     return np.vstack([solution.T, [0, 0, 1]])
 
 
-def check_rigid(rigid, placement, mif_wh, mif_um: float, tol_um: float = RIGID_TOL_UM) -> None:
+def rigid_tol_um(mif_wh, mif_um: float, he_wh, he_um: float) -> float:
+    """max(RIGID_FLOOR_UM, the coarser VALIS processed pixel in µm).
+
+    given_rigid scales both axes by the width ratio while VALIS rounds each axis of the processed
+    image, so the rigid map may drift from the placement by about half a processed pixel.
+    """
+    processed_um = [um * max(1.0, max(wh) / PROCESSED_PX) for wh, um in ((mif_wh, mif_um), (he_wh, he_um))]
+    return max(RIGID_FLOOR_UM, *processed_um)
+
+
+def check_rigid(rigid, placement, mif_wh, mif_um: float, tol_um: float) -> None:
     """The rigid stage is the given placement: refuse it if it moved more than tol_um at a core corner."""
     w, h = (np.asarray(mif_wh, float) - 0.5) * mif_um
     lo = -0.5 * mif_um
@@ -241,7 +251,9 @@ def register(args, crop: dict, maps: Path, record: dict, work: Path) -> None:
         points = origin + nodes * NODE_UM
         moved = mif_slide.warp_xy_from_to(points / args.mif_um, he_slide, non_rigid=False) * args.he_um
         rigid_um = affine_fit(points, moved)
-        check_rigid(rigid_um, placement, mif_wh, args.mif_um)
+        check_rigid(
+            rigid_um, placement, mif_wh, args.mif_um, rigid_tol_um(mif_wh, args.mif_um, he_wh, args.he_um)
+        )
         write_stage(maps, "rigid", lambda d: write_matrices(d, rigid_um))
         record["stages"].append("rigid")
         print(f"rigid: {rigid_um.round(4).tolist()}", flush=True)
