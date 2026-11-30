@@ -551,6 +551,10 @@ def lastDnaChannel(rows) {
     if (!dna) {
         error("The marker sheet has no dna channel, which H&E registration needs.")
     }
+    def uncycled = dna.findAll { !(it.cycle_number as String)?.trim() }.collect { it.marker_name }
+    if (uncycled) {
+        error("H&E registration needs the cycle_number of every dna channel; missing for: ${uncycled.join(', ')}")
+    }
     def lastCycle = dna.collect { it.cycle_number as Integer }.max()
     return sorted.findIndexOf { it.channel_role == 'dna' && (it.cycle_number as Integer) == lastCycle }
 }

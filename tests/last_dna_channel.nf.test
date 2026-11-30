@@ -77,4 +77,22 @@ nextflow_function {
             assert function.stdout.any { it.contains('no dna channel') }
         }
     }
+
+    test("a dna channel without cycle_number stops with a message naming it") {
+        when {
+            function {
+                """
+                input[0] = [
+                    [ channel_number: 1, cycle_number: 1,    marker_name: 'DAPI_1', channel_role: 'dna' ],
+                    [ channel_number: 2, cycle_number: null, marker_name: 'DAPI_7', channel_role: 'dna' ],
+                    [ channel_number: 3, cycle_number: '',   marker_name: 'DAPI_8', channel_role: 'dna' ]
+                ]
+                """
+            }
+        }
+        then {
+            assert function.failed
+            assert function.stdout.any { it.contains('cycle_number of every dna channel; missing for: DAPI_7, DAPI_8') }
+        }
+    }
 }
