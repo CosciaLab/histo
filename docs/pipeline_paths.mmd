@@ -2,12 +2,14 @@
 %%metro style: light
 %%metro line: wsi | Whole slide | #0072B2
 %%metro line: tma | Tissue microarray | #D55E00
+%%metro line: he | H&E (use_he) | #009E73
 %%metro marker: BACKSUB | circle, #cccccc
 %%metro marker: PROJECT_CHANNELS | circle, #cccccc
 %%metro marker: LINK_COMPARTMENTS | circle, #cccccc
 %%metro marker: COMPARE_SEGMENTATIONS | circle, #cccccc
 %%metro marker: NIMBUS | circle, #cccccc
 %%metro marker: VIRTUES | circle, #cccccc
+%%metro marker: ADD_HE | circle, #cccccc
 %%metro marker_legend: circle, #cccccc | Optional step
 %%metro grid: preprocessing | 0,0,1,2
 %%metro grid: store | 2,0
@@ -15,6 +17,7 @@
 %%metro grid: segmentation | 1,1,1,2
 %%metro grid: output | 0,2
 %%metro grid: qc | 1,2,1,2
+%%metro grid: he | 0,3,1,3
 %%metro legend: 60,290
 
 graph LR
@@ -55,9 +58,12 @@ graph LR
     end
 
     subgraph output [Output]
+        ADD_HE([Add H&E to store])
         MERGE_SPATIALDATA([Merge cores per slide])
         PUBLISH_SPATIALDATA([Publish SpatialData])
 
+        ADD_HE -->|wsi| PUBLISH_SPATIALDATA
+        ADD_HE -->|tma| MERGE_SPATIALDATA
         MERGE_SPATIALDATA -->|tma| PUBLISH_SPATIALDATA
     end
 
@@ -72,18 +78,34 @@ graph LR
         COMPARE_SEGMENTATIONS -->|tma| MERGE_REPORT
     end
 
+    subgraph he [H&E registration]
+        %%metro direction: RL
+        HE_DESCRIBE([Convert H&E])
+        HE_QC([H&E QC (GrandQC)])
+        HE_PLACE([Place on mIF slide])
+        HE_CROP([Crop per core])
+        HE_REGISTER([Register (VALIS)])
+        HE_REGISTRATION_QC([Registration QC])
+        HE_WARP([Warp to mIF grid])
+
+        HE_DESCRIBE -->|he| HE_QC
+        HE_QC -->|he| HE_PLACE
+        HE_PLACE -->|he| HE_CROP
+        HE_CROP -->|he| HE_REGISTER
+        HE_REGISTER -->|he| HE_REGISTRATION_QC
+        HE_REGISTRATION_QC -->|he| HE_WARP
+    end
+
     BACKSUB -->|wsi, tma| TO_SPATIALDATA
     TO_SPATIALDATA -->|wsi, tma| PROJECT_CHANNELS
     TO_SPATIALDATA -->|wsi, tma| SEGMENT_PATCH_INSTANSEG
     LINK_COMPARTMENTS -->|wsi, tma| AGGREGATE
     LINK_COMPARTMENTS -->|wsi, tma| NIMBUS
     LINK_COMPARTMENTS -->|wsi, tma| VIRTUES
-    AGGREGATE -->|wsi| PUBLISH_SPATIALDATA
-    NIMBUS -->|wsi| PUBLISH_SPATIALDATA
-    VIRTUES -->|wsi| PUBLISH_SPATIALDATA
-    AGGREGATE -->|tma| MERGE_SPATIALDATA
-    NIMBUS -->|tma| MERGE_SPATIALDATA
-    VIRTUES -->|tma| MERGE_SPATIALDATA
+    AGGREGATE -->|wsi, tma| ADD_HE
+    NIMBUS -->|wsi, tma| ADD_HE
+    VIRTUES -->|wsi, tma| ADD_HE
+    HE_WARP -->|he| ADD_HE
     PUBLISH_SPATIALDATA -->|wsi, tma| QC_METRICS
 
     %% Two lines, three rows: left to right, back right to left, then left to right again.
@@ -94,6 +116,9 @@ graph LR
     %%   NIMBUS           NIMBUS
     %%   VIRTUES          VIRTUES_HISTOGRAM, VIRTUES_STATS, VIRTUES, WRITE_FEATURES (one write for both models)
     %%   QC_METRICS       QC_METRICS, QC_IMAGES
+    %%   HE_DESCRIBE      BFTOOLS_SHOWINF, BIOFORMATS2RAW, RAW2OMETIFF, HE_DESCRIBE
     %% Schematic, not wiring: QC reads the store alongside publishing, not after it.
     %% Schematic: Nimbus and VirTues run after AGGREGATE; drawn beside it as per-cell outputs.
+    %% Schematic: the H&E line starts at the H&E row; placement and crops also read ASHLAR's slide,
+    %% COREOGRAPH's centroids and the images after BACKSUB. The line runs beside segmentation.
     %% Edges left out are described in docs/CONTRIBUTING.md#what-the-map-leaves-out.
