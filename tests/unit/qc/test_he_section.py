@@ -127,6 +127,12 @@ def test_he_section_absent():
     assert "H&amp;E" not in build(minimal_metrics())
 
 
+def test_no_he_leaves_the_pages_as_before():
+    # Byte-identical to the pre-H&E reports (775daeb): the empty H&E placeholders add no blank lines.
+    assert re.search(r"(\n*)<section>\n  <h2>Cell area", build(minimal_metrics())).group(1) == "\n" * 5
+    assert re.search(r"(\n*)<footer>", build_slide("s", [core("a"), core("b")])).group(1) == "\n" * 9
+
+
 def test_merge_report_he_table(tmp_path):
     """One row per core, each with the stage its warp used; cores read from their metrics JSON."""
     stages = {"s_core001": "micro", "s_core002": "rigid", "s_core003": "placement"}

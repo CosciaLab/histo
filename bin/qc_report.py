@@ -2015,9 +2015,7 @@ def build(
 
 {cycle_ratio_section(metrics["cycle_ratio"]) if metrics.get("cycle_ratio") else ""}
 
-{registration_section(registration)}
-
-{he_section(he)}
+{registration_section(registration)}{he_section(he)}
 
 <section>
   <h2>Cell area distribution</h2>

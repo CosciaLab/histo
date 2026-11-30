@@ -467,9 +467,7 @@ def build(slide: str, cores: list[dict[str, Any]], registration: dict[str, Any] 
 
 {backsub_section(cores)}
 
-{registration_section(registration)}
-
-{he_cores_section(cores)}
+{registration_section(registration)}{he_cores_section(cores)}
 
 <footer>Rendered by <code>bin/merge_report.py</code> from {totals["n_cores"]} per-core
 metrics files. Core-specific detail &mdash; segmentation crops, clusters, per-channel
