@@ -216,8 +216,10 @@ def register(args, crop: dict, maps: Path, record: dict, work: Path) -> None:
             reference_img_f=str(mif_f),
             align_to_reference=True,
             do_rigid=False,  # rigid_register_partial, which given_rigid seeds with the placement
-            # given_rigid replaces the feature matches. Sorting with the default matcher skips a rematch
-            # that crashes when nothing matches (an H&E and a DNA image may share no features).
+            # given_rigid replaces the feature matches, but VALIS crashes when nothing matches (an H&E
+            # and a DNA image may share no features): in sorting, which two ordered images skip, and in
+            # a rematch, which one matcher for both skips.
+            imgs_ordered=True,
             feature_detector_cls=feature_detectors.DiskFD,
             matcher_for_sorting=registration.DEFAULT_MATCHER,
             crop_for_rigid_reg=False,  # given_rigid takes processed pixels as the whole image, scaled

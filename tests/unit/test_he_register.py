@@ -17,8 +17,10 @@ from he_register import NODE_UM, affine_fit, check_rigid, halve, node_grid, writ
 from scipy.ndimage import gaussian_filter, map_coordinates
 
 SCRIPT = Path(__file__).resolve().parents[2] / "bin" / "he_register.py"
-MIF_UM, HE_UM = 0.65, 0.5
-MIF_WH = (492, 369)  # px: about 320 x 240 µm, non-square
+CORE_UM = np.array([320.0, 240.0])  # mIF core, non-square
+# mIF µm/px, H&E µm/px, mIF core px. "large" puts both images above VALIS's 2000 px processed and
+# 2048 px non-rigid sizes, so every full <-> processed scaling is exercised.
+SIZES = {"small": (0.65, 0.5, (492, 369)), "large": (0.125, 0.1, (2560, 1920))}
 WORLD_UM, WORLD_PAD_UM = 0.25, 100.0  # synthetic tissue raster in mIF core µm
 
 
@@ -28,25 +30,25 @@ def linear(angle_deg, mirror):
     return rot @ np.diag([-1.0, 1.0]) if mirror else rot
 
 
-def truth_and_crop(margin_um=40.0):
+def truth_and_crop(mif_um, he_um, mif_wh, margin_um=40.0):
     """True mIF core µm -> H&E crop µm (mirrored, rotated 5°) and the crop size in px."""
-    wh_um = (np.array(MIF_WH) - 1) * MIF_UM
+    wh_um = (np.array(mif_wh) - 1) * mif_um
     true = np.eye(3)
     true[:2, :2] = linear(5.0, True)
     corners = np.array([[0, 0], [wh_um[0], 0], [0, wh_um[1]], wh_um]) @ true[:2, :2].T
     true[:2, 2] = margin_um - corners.min(0)
-    he_wh = np.ceil((corners.max(0) - corners.min(0) + 2 * margin_um) / HE_UM).astype(int) + 1
+    he_wh = np.ceil((corners.max(0) - corners.min(0) + 2 * margin_um) / he_um).astype(int) + 1
     return true, he_wh
 
 
 def world(seed=0):
     """Tissue (0..1), nuclei (0..1) and texture rasters over the mIF core µm, WORLD_UM per px."""
     rng = np.random.default_rng(seed)
-    wh_um = np.array(MIF_WH) * MIF_UM + 2 * WORLD_PAD_UM
+    wh_um = CORE_UM + 2 * WORLD_PAD_UM
     nx, ny = (wh_um / WORLD_UM).astype(int)
     yy, xx = np.mgrid[:ny, :nx] * WORLD_UM - WORLD_PAD_UM
     # A lobed tissue piece over most of the core, with glass in the corners.
-    cx, cy = MIF_WH[0] * MIF_UM / 2, MIF_WH[1] * MIF_UM / 2
+    cx, cy = CORE_UM / 2
     r, theta = np.hypot(xx - cx, yy - cy), np.arctan2(yy - cy, xx - cx)
     tissue = gaussian_filter((r < 150 + 25 * np.sin(3 * theta) + 15 * np.cos(5 * theta)).astype(float), 8)
     nuclei = np.zeros((ny, nx))
@@ -72,41 +74,42 @@ def pixel_um(wh, um):
     return np.c_[xs.ravel(), ys.ravel()] * um
 
 
-def make_case(tmp_path, blank_he=False, he_wh=None, outside=False):
+def make_case(tmp_path, blank_he=False, he_wh=None, outside=False, size="small"):
     """mIF core (CYX, DNA in channel 1), H&E crop and crop.json; returns (args, true, placement)."""
-    true, crop_wh = truth_and_crop()
+    mif_um, he_um, mif_wh = SIZES[size]
+    true, crop_wh = truth_and_crop(mif_um, he_um, mif_wh)
     crop_wh = np.array(he_wh) if he_wh is not None else crop_wh
     tissue, nuclei, texture = world()
-    mif_xy = pixel_um(MIF_WH, MIF_UM)
+    mif_xy = pixel_um(mif_wh, mif_um)
     dna = 800 + 30000 * sample(nuclei, mif_xy) + 3000 * sample(tissue, mif_xy)
-    dna = dna.reshape(MIF_WH[1], MIF_WH[0]).astype(np.uint16)
+    dna = dna.reshape(mif_wh[1], mif_wh[0]).astype(np.uint16)
     other = np.full_like(dna, 500)
     tifffile.imwrite(tmp_path / "core.ome.tif", np.stack([other, dna, other]), metadata={"axes": "CYX"})
 
     if blank_he:
         rgb = np.full((crop_wh[1], crop_wh[0], 3), 255, np.uint8)
     else:
-        in_mif = affine_apply(np.linalg.inv(true), pixel_um(crop_wh, HE_UM))
+        in_mif = affine_apply(np.linalg.inv(true), pixel_um(crop_wh, he_um))
         od = np.outer(1.3 * sample(nuclei, in_mif), [0.65, 0.70, 0.29])
         od += np.outer(0.25 * sample(tissue, in_mif) + 0.35 * sample(texture, in_mif), [0.07, 0.99, 0.11])
         rgb = np.clip(255 * np.exp(-od), 0, 255).reshape(crop_wh[1], crop_wh[0], 3).astype(np.uint8)
-    write_crop(tmp_path / "he_crop.ome.tif", rgb, HE_UM)
+    write_crop(tmp_path / "he_crop.ome.tif", rgb, he_um)
 
     # The coarse placement is off by 20 µm (non-axial), as a whole-slide search can be.
     placement = true.copy()
     placement[:2, 2] += [16.0, -12.0]
     crop = {
-        "core_box_slide_px": [100, 200, *MIF_WH],
+        "core_box_slide_px": [100, 200, *mif_wh],
         "he_origin_px": [10, 20],
         "he_size_px": crop_wh.tolist(),
         "mif_core_to_he_crop_um": placement.tolist(),
-        "mif_um": MIF_UM,
-        "he_um": HE_UM,
+        "mif_um": mif_um,
+        "he_um": he_um,
         "margin_um": 40.0,
         "outside_he": outside,
     }
     (tmp_path / "crop.json").write_text(json.dumps(crop))
-    args = ["--mif", tmp_path / "core.ome.tif", "--dna-index", "1", "--mif-um", str(MIF_UM)]
+    args = ["--mif", tmp_path / "core.ome.tif", "--dna-index", "1", "--mif-um", str(mif_um)]
     args += ["--he", tmp_path / "he_crop.ome.tif", "--crop-json", tmp_path / "crop.json", "--out", tmp_path]
     return [str(a) for a in args], true, placement
 
@@ -121,9 +124,10 @@ def stage_dirs(tmp_path):
     return sorted(p.name for p in (tmp_path / "registration" / "maps").iterdir())
 
 
-def test_register_synthetic(tmp_path):
+@pytest.mark.parametrize("size", SIZES)
+def test_register_synthetic(tmp_path, size):
     pytest.importorskip("valis")
-    args, true, placement = make_case(tmp_path)
+    args, true, placement = make_case(tmp_path, size=size)
     out = run(args)
     assert out.returncode == 0
     record = json.loads((tmp_path / "registration" / "registration.json").read_text())
@@ -137,7 +141,7 @@ def test_register_synthetic(tmp_path):
 
     # Points in the tissue, away from the core edge, where the image says where things are.
     rng = np.random.default_rng(3)
-    wh_um = (np.array(MIF_WH) - 1) * MIF_UM
+    wh_um = (np.array(SIZES[size][2]) - 1) * SIZES[size][0]
     pts = rng.uniform(wh_um / 2 - [90, 60], wh_um / 2 + [90, 60], (10, 2))
     stage, mif_to_he = choose_map(maps, "mif", "he")
     assert stage == "nonrigid"
