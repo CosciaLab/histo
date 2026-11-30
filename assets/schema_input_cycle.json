@@ -64,11 +64,14 @@
         },
         "required": ["sample", "image_tiles"],
         "if": {
-            "properties": { "IF_or_HE": { "const": "HE" } },
-            "required": ["IF_or_HE"]
+            "not": {
+                "properties": { "IF_or_HE": { "const": "HE" } },
+                "required": ["IF_or_HE"]
+            }
         },
-        "else": {
-            "required": ["cycle_number", "marker_sheet"]
+        "then": {
+            "required": ["cycle_number", "marker_sheet"],
+            "errorMessage": "cycle_number and marker_sheet are required unless IF_or_HE is HE"
         },
         "additionalProperties": false
     }
