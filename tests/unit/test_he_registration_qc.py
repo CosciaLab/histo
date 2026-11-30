@@ -298,8 +298,19 @@ def test_read_points_qupath_geojson(tmp_path):
         "geometry": {"type": "MultiPoint", "coordinates": [[1.0, 2.0], [3.0, 4.0]]},
         "properties": {"name": "M"},
     }
+    centre = {
+        "type": "Feature",
+        "geometry": {"type": "Point", "coordinates": [0.5, 0.5]},
+        "properties": {"name": "C"},
+    }
     path = tmp_path / "points.geojson"
-    path.write_text(json.dumps({"type": "FeatureCollection", "features": [feature, multi]}))
-    assert read_points(path, 0.5) == {"L1": (6.0, 17.0), "M.1": (0.5, 1.0), "M.2": (1.5, 2.0)}
+    path.write_text(json.dumps({"type": "FeatureCollection", "features": [feature, multi, centre]}))
+    # QuPath puts 0 at the top-left pixel's corner, he_frames at its centre: (0.5, 0.5) is 0 µm.
+    assert read_points(path, 0.5) == {
+        "L1": (5.75, 16.75),
+        "M.1": (0.25, 0.75),
+        "M.2": (1.25, 1.75),
+        "C": (0.0, 0.0),
+    }
     path.write_text(json.dumps([feature]))  # QuPath may export a bare list of features
-    assert read_points(path, 1.0) == {"L1": (12.0, 34.0)}
+    assert read_points(path, 1.0) == {"L1": (11.5, 33.5)}

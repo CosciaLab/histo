@@ -4,7 +4,8 @@
 Draw point annotations at the same structures in the published mIF core and the published
 he_crop.ome.tif, with matching names (L1, L2, ...; a multi-point annotation pairs by order as
 NAME.1, NAME.2, ...). Export each image's annotations with File > Export objects as GeoJSON
-(coordinates in full-resolution pixels). The error is |mif_to_he(mIF point) - H&E point| in µm.
+(coordinates in full-resolution pixels). The points must be QuPath pixel coordinates of the
+published images, as exported; the error is |mif_to_he(mIF point) - H&E point| in µm.
 
 Usage: he_landmark_error.py REGISTRATION_DIR MIF.geojson MIF_UM HE.geojson HE_UM
 """
@@ -20,17 +21,18 @@ from he_frames import STAGES, PointMap, affine_apply  # noqa: E402
 
 
 def read_points(path, um: float) -> dict[str, tuple[float, float]]:
-    """Named points (µm) from a QuPath GeoJSON export: a FeatureCollection or a list of features."""
+    """Named points (µm, he_frames convention) from a QuPath GeoJSON export: a FeatureCollection or a list of features."""
     data = json.loads(Path(path).read_text())
     features = data["features"] if isinstance(data, dict) else data
     points = {}
+    # QuPath puts 0 at the top-left pixel's corner, he_frames at its centre: shift by half a pixel.
     for f in features:
         name, geometry = f.get("properties", {}).get("name"), f["geometry"]
         if geometry["type"] == "Point":
-            points[name] = tuple(np.array(geometry["coordinates"][:2], float) * um)
+            points[name] = tuple((np.array(geometry["coordinates"][:2], float) - 0.5) * um)
         elif geometry["type"] == "MultiPoint":
             for i, xy in enumerate(geometry["coordinates"], 1):
-                points[f"{name}.{i}"] = tuple(np.array(xy[:2], float) * um)
+                points[f"{name}.{i}"] = tuple((np.array(xy[:2], float) - 0.5) * um)
     return points
 
 
