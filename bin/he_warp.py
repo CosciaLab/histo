@@ -20,6 +20,8 @@ import json
 import multiprocessing
 import os
 import shutil
+from concurrent.futures import ProcessPoolExecutor, as_completed
+from concurrent.futures.process import BrokenProcessPool
 from functools import partial
 from pathlib import Path
 
@@ -167,12 +169,18 @@ def warp(hw, mif_um: float, he_path, he_um: float, mapping, tmp: Path, workers: 
         zarr.open_array(tmp, mode="w", shape=shape, chunks=(3, tile, tile), dtype="uint8", fill_value=WHITE)
 
     if workers > 1 and len(tiles) > 1:
-        # Fork before Zarr starts its I/O thread here; workers inherit _state (the map is never
-        # pickled). Tiles are chunk-aligned, so no two workers write one chunk.
-        with multiprocessing.get_context("fork").Pool(workers) as pool:
+        # Workers inherit _state (the map is never pickled); tiles are chunk-aligned, so no two
+        # workers write one chunk. A dead worker breaks the executor at once (Pool would hang).
+        ctx = multiprocessing.get_context("fork")
+        with ProcessPoolExecutor(workers, mp_context=ctx) as pool:
+            # With fork, the first submit forks every worker: do it before Zarr starts its I/O thread.
+            pool.submit(os.getpid).result()
             create()
-            for _ in pool.imap_unordered(pull_tile, tiles):
-                pass
+            try:
+                for future in as_completed([pool.submit(pull_tile, t) for t in tiles]):
+                    future.result()
+            except BrokenProcessPool as e:
+                raise SystemExit(f"a warp worker died (killed, likely out of memory): {e}") from e
     else:
         create()
         for origin in tiles:

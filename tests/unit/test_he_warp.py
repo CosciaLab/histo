@@ -1,6 +1,9 @@
 """Tests for he_warp.py: the H&E pulled through the mIF -> H&E map onto the N× mIF grid."""
 
 import json
+import subprocess
+import sys
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -144,6 +147,36 @@ def test_transform_is_scale(tmp_path):
     assert isinstance(t, Scale)
     matrix = t.to_affine_matrix(input_axes=("y", "x"), output_axes=("y", "x"))
     np.testing.assert_allclose(matrix, np.diag([0.5, 0.5, 1.0]))
+
+
+KILL_ONE_WORKER = """
+import os, signal, sys
+sys.path.insert(0, sys.argv[1])
+import he_warp
+real = he_warp.pull_tile
+def dying(origin):
+    if origin != (0, 0):
+        os.kill(os.getpid(), signal.SIGKILL)  # as a cgroup OOM kill does
+    real(origin)
+he_warp.pull_tile, he_warp.TILE_PX = dying, 16
+he_warp.main(sys.argv[2:])
+"""
+
+
+def test_killed_worker_fails_promptly(tmp_path):
+    # multiprocessing.Pool loses a killed worker's task and waits forever; the run must fail instead.
+    args = make_inputs(tmp_path, (21, 37), 0.5, linear_he(42, 74), 0.25, np.eye(3))
+    bin_dir = str(Path(he_warp.__file__).parent)
+    out = ["--zarr", str(tmp_path / "x.zarr"), "--json", str(tmp_path / "x.json"), "--workers", "2"]
+    run_ = subprocess.run(  # noqa: S603  our script, test args
+        [sys.executable, "-c", KILL_ONE_WORKER, bin_dir, *args, *out],
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+    assert run_.returncode != 0
+    assert "a warp worker died" in run_.stderr
+    assert not (tmp_path / ".x.zarr.tiles.zarr").exists()
 
 
 def test_outside_is_white(tmp_path):
