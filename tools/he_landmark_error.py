@@ -2,7 +2,8 @@
 """Error of the published registration maps at landmarks drawn by hand in QuPath, per stage; run by hand.
 
 Draw point annotations at the same structures, with matching names (L1, L2, ...; a multi-point
-annotation pairs by order as NAME.1, NAME.2, ...), on two published images:
+annotation pairs by order as NAME.1, NAME.2, ...; every point named, no name twice), on two
+published images:
   mIF: the image registered, preprocessing/dearray/{slide}_coreNNN.ome.tif on a TMA, else
        preprocessing/registration/{sample}.ome.tif (a _backsub image has the same pixels);
   H&E: he/{sample}.ome.tif, the native H&E (its scene, not the label or macro image).
@@ -26,7 +27,7 @@ from he_frames import STAGES, PointMap, affine_apply  # noqa: E402
 
 
 def read_points(path, um: float, origin_px=(0, 0)) -> dict[str, tuple[float, float]]:
-    """Named points (µm, he_frames convention) from a QuPath GeoJSON export: a FeatureCollection or a list of features.
+    """Named points (µm, he_frames convention) from a QuPath GeoJSON (FeatureCollection or feature list).
 
     origin_px (x, y) is the crop's top-left pixel in the annotated image; points become crop pixels first.
     """
@@ -34,21 +35,33 @@ def read_points(path, um: float, origin_px=(0, 0)) -> dict[str, tuple[float, flo
     features = data["features"] if isinstance(data, dict) else data
     shift = 0.5 + np.asarray(origin_px, float)
     points = {}
-    # QuPath puts 0 at the top-left pixel's corner, he_frames at its centre: shift by half a pixel.
+
+    def add(key, xy):
+        if key in points:
+            sys.exit(
+                f"{path}: two points are named {key}; name each landmark pair once, alike in both images"
+            )
+        # QuPath puts 0 at the top-left pixel's corner, he_frames at its centre: shift by half a pixel.
+        points[key] = tuple((np.array(xy[:2], float) - shift) * um)
+
     for f in features:
-        name, geometry = f.get("properties", {}).get("name"), f["geometry"]
+        name, geometry = (f.get("properties") or {}).get("name"), f["geometry"]
+        if geometry["type"] not in ("Point", "MultiPoint"):
+            continue
+        if not name:
+            sys.exit(f"{path}: a point has no name; name each landmark pair alike in both images (L1, ...)")
         if geometry["type"] == "Point":
-            points[name] = tuple((np.array(geometry["coordinates"][:2], float) - shift) * um)
-        elif geometry["type"] == "MultiPoint":
+            add(name, geometry["coordinates"])
+        else:
             for i, xy in enumerate(geometry["coordinates"], 1):
-                points[f"{name}.{i}"] = tuple((np.array(xy[:2], float) - shift) * um)
+                add(f"{name}.{i}", xy)
     return points
 
 
 def landmark_errors(maps_dir, mif_um_points: dict, he_um_points: dict, placement=None) -> list[dict]:
     """Per stage present (coarse to fine): landmarks used, median, p90 and max error in µm.
 
-    placement (3 × 3, µm) stands in for maps/placement when that map is missing (a registration that did not finish).
+    placement (3 × 3, µm) stands in for maps/placement when missing (registration did not finish).
     """
     names = sorted(set(mif_um_points) & set(he_um_points))
     unpaired = sorted(set(mif_um_points) ^ set(he_um_points))

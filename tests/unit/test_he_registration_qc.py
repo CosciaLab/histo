@@ -304,7 +304,7 @@ def test_main_reads_crop_json_and_native_he_points(tmp_path, capsys):
 
     m, _ = truth()
     origin, he_um = (300, 120), HE_UM
-    # Killed registration: no registration/ folder, so the placement comes from crop.json.
+    # Registration did not finish: no registration/ folder, so the placement comes from crop.json.
     crop = {
         "mif_um": MIF_UM,
         "he_um": he_um,
@@ -361,3 +361,27 @@ def test_read_points_qupath_geojson(tmp_path):
     }
     path.write_text(json.dumps([feature]))  # QuPath may export a bare list of features
     assert read_points(path, 1.0) == {"L1": (11.5, 33.5)}
+
+
+def point(name, xy=(1.0, 1.0), kind="Point"):
+    coords = list(xy) if kind == "Point" else [list(xy), list(xy)]
+    geometry = {"type": kind, "coordinates": coords}
+    return {"type": "Feature", "geometry": geometry, "properties": {"name": name}}
+
+
+@pytest.mark.parametrize(
+    "features, message",
+    [
+        ([point("L1"), point(None)], "a point has no name"),
+        ([point("L1"), {"type": "Feature", "geometry": {"type": "Point", "coordinates": [1, 1]}}], "no name"),
+        ([point(""), point("")], "no name"),
+        ([point("L1"), point("L1")], "two points are named L1"),
+        ([point("M", kind="MultiPoint"), point("M.1")], "two points are named M.1"),
+    ],
+)
+def test_read_points_stops_on_unnamed_or_duplicate(tmp_path, features, message):
+    path = tmp_path / "pts.geojson"
+    path.write_text(json.dumps(features))
+    with pytest.raises(SystemExit, match=message) as e:
+        read_points(path, 1.0)
+    assert str(path) in str(e.value)
