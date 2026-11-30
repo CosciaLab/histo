@@ -354,8 +354,8 @@ image and every shape in `global`. N is the smallest integer with mIF µm/px ÷ 
 | Outside the H&E | white (255), as are unscanned (pure black) areas of the H&E                       |
 | Map used        | the finest registration stage there is; `registration/{id}/he_warp.json` names it |
 
-On a TMA the merged store holds `{core_id}__he`. Pyramid levels are rounded down to uint8, so
-they can be up to a grey level darker than the exact mean.
+On a TMA the merged store holds `{core_id}__he`. Each pyramid level is rounded down to uint8,
+and the rounding adds up level by level, so coarse levels can be a few grey levels darker.
 
 Downstream pitfalls:
 
