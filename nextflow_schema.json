@@ -520,12 +520,12 @@
                 "use_he": {
                     "type": "boolean",
                     "description": "Register each sample's H&E image (a samplesheet row with IF_or_HE = HE) to the mIF and add it to the SpatialData store.",
-                    "help_text": "**Requires:** `use_preprocessing`, and an `IF_or_HE = HE` row for at least one sample."
+                    "help_text": "**Requires:** `use_preprocessing`, `pixel_size`, and an `IF_or_HE = HE` row for at least one sample."
                 },
                 "he_micro_um": {
                     "type": "number",
                     "exclusiveMinimum": 0,
-                    "description": "Pixel size in µm of the H&E image kept in the store. Unset keeps no micro image.",
+                    "description": "Resolution in µm of the optional VALIS micro registration. Unset (default) skips it; it worsened H&E to mIF in VALIS #253.",
                     "help_text": "**Ignored unless:** `use_he`."
                 },
                 "he_margin_um": {

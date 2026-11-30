@@ -27,6 +27,7 @@ nextflow_pipeline {
                 input = sheet.path
                 preprocessing_only = true
                 use_he = true
+                pixel_size = 0.5
             }
         }
 

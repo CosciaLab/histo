@@ -732,8 +732,8 @@
 ## -----------------------------------------------------------------------------
 ## he_micro_um
 ## -----------------------------------------------------------------------------
-##     Pixel size in µm of the H&E image kept in the store. Unset keeps no
-##     micro image.
+##     Resolution in µm of the optional VALIS micro registration. Unset
+##     (default) skips it; it worsened H&E to mIF in VALIS #253.
 ##     Type: number
 ## -----------------------------------------------------------------------------
 # he_micro_um: null

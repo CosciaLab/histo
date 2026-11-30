@@ -35,6 +35,20 @@ nextflow_function {
         }
     }
 
+    test("use_he without pixel_size is rejected") {
+        when {
+            function {
+                """
+                input[0] = [ use_cellpose: true, use_preprocessing: true, use_he: true ]
+                """
+            }
+        }
+        then {
+            assert function.failed
+            assert function.stdout.any { it.contains("use_he requires pixel_size") }
+        }
+    }
+
     test("projection on pre-stitched input is rejected") {
         when {
             function {

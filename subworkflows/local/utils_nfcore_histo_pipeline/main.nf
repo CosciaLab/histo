@@ -793,6 +793,12 @@ def validateParams(params) {
     if (params.use_he && !params.use_preprocessing) {
         error("use_he requires use_preprocessing: the H&E row is read from the cycle samplesheet.")
     }
+    if (params.use_he && pixelSize(params) == null) {
+        error("use_he requires pixel_size (microns per pixel of the image): placement, crops and the H&E grid are in microns.")
+    }
+    if (params.use_he && params.preprocessing_only) {
+        log.warn("use_he with preprocessing_only: the H&E is not registered, since there are no stores to add it to.")
+    }
 
     if (params.preprocessing_only) {
         assert params.use_preprocessing : "preprocessing_only requires use_preprocessing: with " +
