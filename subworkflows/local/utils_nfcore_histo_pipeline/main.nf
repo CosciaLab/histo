@@ -266,6 +266,11 @@ def validateHeRows(rows) {
             error("Sample '${sample}': an HE row needs the sample's IF cycles; none have IF_or_HE = IF or empty.")
         }
     }
+    // Every store gets an H&E; a sample without one would otherwise stop the run after segmentation.
+    def withoutHe = (ifSamples - (heRows.collect { it[0].id } as Set)).sort()
+    if (params.use_he && withoutHe) {
+        error("use_he needs one HE row per sample; none for: ${withoutHe.join(', ')}.")
+    }
     return rows
 }
 

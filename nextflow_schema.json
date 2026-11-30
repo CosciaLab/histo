@@ -520,7 +520,7 @@
                 "use_he": {
                     "type": "boolean",
                     "description": "Register each sample's H&E image (a samplesheet row with IF_or_HE = HE) to the mIF and add it to the SpatialData store.",
-                    "help_text": "**Requires:** `use_preprocessing`, `pixel_size`, and an `IF_or_HE = HE` row for at least one sample."
+                    "help_text": "**Requires:** `use_preprocessing`, `pixel_size`, and one `IF_or_HE = HE` row for every sample."
                 },
                 "he_micro_um": {
                     "type": "number",

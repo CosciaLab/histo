@@ -114,4 +114,24 @@ nextflow_function {
             assert function.stdout.any { it.contains('use_he is set but no samplesheet row has IF_or_HE = HE') }
         }
     }
+
+    test("with use_he, samples without an HE row are rejected together") {
+        when {
+            params { use_he = true; use_preprocessing = true }
+            function {
+                """
+                input[0] = [
+                    [ [ id: 's1', cycle_number: 1, modality: 'IF' ], 'c1.tif', [], [], 'm.csv' ],
+                    [ [ id: 's1', modality: 'HE' ], 'he1.tif', [], [], [] ],
+                    [ [ id: 's2', cycle_number: 1, modality: 'IF' ], 'c2.tif', [], [], 'm.csv' ],
+                    [ [ id: 's3', cycle_number: 1, modality: null ], 'c3.tif', [], [], 'm.csv' ]
+                ]
+                """
+            }
+        }
+        then {
+            assert function.failed
+            assert function.stdout.any { it.contains("use_he needs one HE row per sample; none for: s2, s3") }
+        }
+    }
 }
