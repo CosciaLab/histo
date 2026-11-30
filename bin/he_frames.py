@@ -124,6 +124,18 @@ class PointMap:
         return out
 
 
+def black_to_white(rgb: np.ndarray, rows: int = 1024) -> np.ndarray:
+    """In place, in row chunks: pure-black (0, 0, 0) pixels of a YXS image become white.
+
+    Bio-Formats fills unscanned slide areas with 0, which colour deconvolution reads as maximal
+    stain; stained tissue is never pure black at 8 bits.
+    """
+    for y in range(0, rgb.shape[0], rows):
+        part = rgb[y : y + rows]
+        part[(part == 0).all(-1)] = 255
+    return rgb
+
+
 def affine_apply(matrix: np.ndarray, xy: np.ndarray) -> np.ndarray:
     """Apply a 3 x 3 affine (µm -> µm) to (n, 2) points."""
     matrix = np.asarray(matrix, float)

@@ -20,7 +20,7 @@ from pathlib import Path
 
 import numpy as np
 import tifffile
-from he_frames import affine_apply
+from he_frames import affine_apply, black_to_white
 
 PYRAMID_MAX_PX = 512  # halve until the smallest level fits this
 TILE_PX = 512
@@ -101,7 +101,7 @@ def read_window(path, frame: dict, origin, size) -> np.ndarray:
             raise SystemExit(f"{path.name}: expected uint8 RGB, got {page.dtype}")
         # Written straight into YXS, so SYX needs no second copy. A segment's samples start at
         # its separate-sample index s (0 when samples are contiguous).
-        out = np.zeros((h, w, page.shaped[0] * page.shaped[4]), np.uint8)
+        out = np.full((h, w, page.shaped[0] * page.shaped[4]), 255, np.uint8)  # sparse tiles: background
         fh = tif.filehandle
         for i, (offset, count) in enumerate(zip(page.dataoffsets, page.databytecounts, strict=True)):
             _, (s, _, sy, sx, _), shape = page.decode(None, i)  # position only, nothing decoded
@@ -219,7 +219,8 @@ def main(argv=None):
         # Registration then fails and is recorded; the warp falls back to the placement (white).
         print(f"WARNING: {Path(args.core).name} maps outside the H&E; writing one H&E pixel", flush=True)
         size = [1, 1]
-    rgb = read_window(args.he, frame, origin, size)
+    # Unscanned (pure black) areas become background, for VALIS, the QC and the warp alike.
+    rgb = black_to_white(read_window(args.he, frame, origin, size))
 
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)

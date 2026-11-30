@@ -19,7 +19,7 @@ from pathlib import Path
 
 import numpy as np
 import tifffile
-from he_frames import AFFINE_STAGES, STAGES, PointMap, affine_apply, choose_map
+from he_frames import AFFINE_STAGES, STAGES, PointMap, affine_apply, black_to_white, choose_map
 from PIL import Image
 from scipy.ndimage import distance_transform_edt, gaussian_filter, map_coordinates
 from skimage.color import rgb2hed
@@ -68,9 +68,12 @@ def level_scale(w0: int, w: int) -> float:
     return 2.0**k if w in (w0 // 2**k, -(-w0 // 2**k)) else w0 / w
 
 
-def read_window(tif, page, x0: int, y0: int, w: int, h: int) -> np.ndarray:
-    """Pixels [y0:y0+h, x0:x0+w] of a page, YX or YXS; only the tiles or strips that touch it are read."""
-    out = np.zeros((h, w, page.shaped[0] * page.shaped[4]), page.dtype)
+def read_window(tif, page, x0: int, y0: int, w: int, h: int, fill: int = 0) -> np.ndarray:
+    """Pixels [y0:y0+h, x0:x0+w] of a page, YX or YXS; only the tiles or strips that touch it are read.
+
+    Sparse (zero-byte) tiles read as fill.
+    """
+    out = np.full((h, w, page.shaped[0] * page.shaped[4]), fill, page.dtype)
     for i, (offset, count) in enumerate(zip(page.dataoffsets, page.databytecounts, strict=True)):
         _, (s, _, sy, sx, _), shape = page.decode(None, i)  # position only, nothing decoded
         ya, yb = max(sy, y0), min(sy + shape[1], y0 + h, page.imagelength)
@@ -113,7 +116,10 @@ def read_plane(path, channel, um: float, step_um: float, box_um=None) -> Plane:
             # At least one pixel, inside the image: points beyond it then sample NaN, not a black pad.
             x0, y0 = np.clip(lo, 0, [x1 - 1, y1 - 1])
             x1, y1 = np.maximum(np.minimum(hi, [x1, y1]), [x0 + 1, y0 + 1])
-        array = read_window(tif, page, x0, y0, x1 - x0, y1 - y0)
+        if channel is None:  # H&E: sparse tiles and unscanned (pure black) areas are background
+            array = black_to_white(read_window(tif, page, x0, y0, x1 - x0, y1 - y0, fill=255))
+        else:
+            array = read_window(tif, page, x0, y0, x1 - x0, y1 - y0)
     b = max(1, min(int(step_um / level_um + 1e-6), *array.shape[:2]))
     if b > 1:
         h, w = array.shape[0] // b * b, array.shape[1] // b * b

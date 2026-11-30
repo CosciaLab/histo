@@ -157,6 +157,22 @@ def test_read_window(tmp_path, layout, tile):
         np.testing.assert_array_equal(window, rgb[y : y + h, x : x + w])
 
 
+def drop_first_tile(path):
+    """Make the H&E's first level-0 tile sparse (zero bytes), as an unscanned area can be."""
+    with tifffile.TiffFile(path, mode="r+b") as tif:
+        tag = tif.series[1].levels[0].pages[0].tags["TileByteCounts"]
+        tag.overwrite((0, *tag.value[1:]))
+
+
+def test_read_window_fills_sparse_tiles_white(tmp_path):
+    rgb = np.full((128, 128, 3), 100, np.uint8)
+    write_he(tmp_path / "he.ome.tif", rgb, "YXS")
+    drop_first_tile(tmp_path / "he.ome.tif")
+    window = read_window(tmp_path / "he.ome.tif", frame_for(rgb, 0.5), [32, 32], [64, 64])
+    assert (window[:32, :32] == 255).all()  # the sparse tile
+    assert (window[32:, 32:] == 100).all()
+
+
 @pytest.mark.parametrize("shape", [(7, 9, 3), (8, 6, 3), (2049, 5, 3), (1, 1, 3)])
 def test_halve_matches_mean_and_round(shape):
     a = np.random.default_rng(4).integers(0, 256, shape, dtype=np.uint8)
@@ -232,6 +248,8 @@ def test_main_tma_core(tmp_path, layout):
 
 def test_main_whole_slide(tmp_path):
     rgb = np.full((200, 300, 3), 200, np.uint8)
+    rgb[:20, :30] = 0  # unscanned: white in the crop
+    rgb[20:30, :30] = [0, 0, 1]  # not pure black: kept
     write_he(tmp_path / "he.ome.tif", rgb, "YXS")
     (tmp_path / "he_frame.json").write_text(json.dumps(frame_for(rgb, 1.0)))
     (tmp_path / "placement.json").write_text(json.dumps({"reference_um_to_moving_um": np.eye(3).tolist()}))
@@ -246,3 +264,7 @@ def test_main_whole_slide(tmp_path):
     crop_json = json.loads((tmp_path / "crop.json").read_text())
     assert crop_json["core_box_slide_px"] == [0, 0, 80, 50]
     assert crop_json["he_origin_px"] == [0, 0] and crop_json["he_size_px"] == [90, 60]
+    crop = tifffile.imread(tmp_path / "he_crop.ome.tif")
+    assert (crop[:20, :30] == 255).all()
+    assert (crop[20:30, :30] == [0, 0, 1]).all()
+    assert (crop[30:, 30:] == 200).all()

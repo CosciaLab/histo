@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 import tifffile
 from he_frames import affine_apply
-from he_place import linear, main, search
+from he_place import hematoxylin, linear, main, search
 from skimage.color import hed2rgb
 
 REF_UM, MOV_UM = 2.0, 1.5
@@ -120,3 +120,11 @@ def test_main_reads_dna_channel_and_he_series(tmp_path, planar, name):
     assert {"reference_um_to_moving_um", "gap", "ambiguous", "method"} <= placement.keys()
     check_matrix(placement["reference_um_to_moving_um"], c)
     assert (out / "placement.jpg").stat().st_size > 0
+
+
+def test_hematoxylin_reads_unscanned_black_as_background():
+    rgb = np.array([[[0, 0, 0], [255, 255, 255], [60, 30, 120]]], np.uint8)
+    h = hematoxylin(rgb)
+    assert h[0, 0] == h[0, 1]  # black as white, not as maximal stain
+    assert h[0, 2] > h[0, 1]
+    assert (rgb[0, 0] == 0).all()  # the caller's array is untouched

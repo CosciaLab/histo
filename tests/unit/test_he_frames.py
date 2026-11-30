@@ -4,7 +4,7 @@ import json
 
 import numpy as np
 import pytest
-from he_frames import PointMap, affine_apply, choose_map, fine_to_mif_index, oversample
+from he_frames import PointMap, affine_apply, black_to_white, choose_map, fine_to_mif_index, oversample
 
 # Rotation by 3°, scale 1.01, shift (12, -7) µm.
 _C, _S = 1.01 * np.cos(np.radians(3)), 1.01 * np.sin(np.radians(3))
@@ -81,3 +81,12 @@ def test_choose_map_falls_back(tmp_path):
 
     with pytest.raises(FileNotFoundError):
         choose_map(tmp_path, "B", "A")
+
+
+def test_black_to_white_only_pure_black_in_place():
+    rgb = np.array([[[0, 0, 0], [0, 0, 1]], [[1, 0, 0], [0, 0, 0]], [[0, 0, 0], [40, 20, 60]]], np.uint8)
+    out = black_to_white(rgb, rows=2)  # chunks of 2 rows: the last chunk is one row
+    assert out is rgb
+    np.testing.assert_array_equal(
+        rgb, [[[255, 255, 255], [0, 0, 1]], [[1, 0, 0], [255, 255, 255]], [[255, 255, 255], [40, 20, 60]]]
+    )

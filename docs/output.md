@@ -351,7 +351,7 @@ image and every shape in `global`. N is the smallest integer with mIF µm/px ÷ 
 | Channels        | `r`, `g`, `b`                                                                     |
 | To `global`     | `Scale([1/N, 1/N])` on y, x: the mIF pixel grid                                   |
 | Pyramid         | `scale_factors` [N, 2, 2, …]: level 1 is on the mIF pixels, an N × N block mean   |
-| Outside the H&E | white (255)                                                                       |
+| Outside the H&E | white (255), as are unscanned (pure black) areas of the H&E                       |
 | Map used        | the finest registration stage there is; `registration/{id}/he_warp.json` names it |
 
 On a TMA the merged store holds `{core_id}__he`. Pyramid levels are rounded down to uint8, so

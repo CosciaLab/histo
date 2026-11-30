@@ -274,6 +274,24 @@ def test_read_plane_window_matches_whole(tmp_path):
     assert np.isnan(beyond(np.array([[5050.0, 5050.0]]))).all()
 
 
+def test_read_plane_unscanned_he_is_white_mif_sparse_is_zero(tmp_path):
+    def write_sparse(path, a):
+        tifffile.imwrite(path, a, ome=True, tile=(16, 16), photometric="rgb" if a.ndim == 3 else None)
+        with tifffile.TiffFile(path, mode="r+b") as tif:
+            tag = tif.pages[0].tags["TileByteCounts"]
+            tag.overwrite((0, *tag.value[1:]))  # the top-left tile is sparse
+
+    he = np.full((32, 32, 3), 120, np.uint8)
+    he[16:, 16:] = 0  # unscanned
+    write_sparse(tmp_path / "he.ome.tif", he)
+    got = read_plane(tmp_path / "he.ome.tif", None, 1.0, 1.0).array
+    assert (got[:16, :16] == 255).all() and (got[16:, 16:] == 255).all()
+    assert (got[:16, 16:] == 120).all()
+    write_sparse(tmp_path / "mif.ome.tif", np.full((32, 32), 7, np.uint16))
+    got = read_plane(tmp_path / "mif.ome.tif", 0, 1.0, 1.0).array
+    assert (got[:16, :16] == 0).all() and (got[16:, 16:] == 7).all()
+
+
 def test_landmark_errors(tmp_path):
     m, _ = truth()
     make_case(tmp_path, {"placement": shifted(m, 3.0, 4.0), "rigid": m})

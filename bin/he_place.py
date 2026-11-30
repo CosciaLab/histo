@@ -19,7 +19,7 @@ from pathlib import Path
 
 import numpy as np
 import tifffile
-from he_frames import affine_apply
+from he_frames import affine_apply, black_to_white
 from PIL import Image, ImageDraw
 from scipy import ndimage
 from scipy.fft import irfft2, next_fast_len, rfft2
@@ -251,7 +251,7 @@ def reduce(plane: np.ndarray, px_um: float, offset_um: float, fn):
 
 
 def hematoxylin(rgb: np.ndarray) -> np.ndarray:
-    return rgb2hed(rgb)[..., 0]
+    return rgb2hed(black_to_white(np.array(rgb)))[..., 0]  # a copy: the caller's H&E stays as read
 
 
 def _level_offset(level_um: float, base_um: float) -> float:
