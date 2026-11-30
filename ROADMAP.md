@@ -38,6 +38,19 @@ bioconda, so expect a private image. Check weight licences first.
    size, so no `VIRTUES` starts until every store is histogrammed. `groupKey(slide, n_cores)`
    would pipeline multi-slide runs.
 
+### H&E follow-ups
+
+1. **Validate on the TMA dataset.** Run with `use_he`, check tile seams in `he/{sample}.ome.tif`
+   and that each core gets its own H&E, then score QuPath landmarks with
+   `tools/he_landmark_error.py`. Does the non-rigid warp change H&E model results enough to matter?
+2. **VALIS micro registration** ([#253](https://github.com/MathOnco/valis/issues/253)) worsened
+   H&E to mIF in 1.2.0, so `he_micro_um` is unset. Re-test on and off on the same landmarks.
+3. **Compare with Levente's `valis_pipeline` (commit 6df4c18)** once the share is back: the
+   internals of `he_place`, `he_register`, `he_registration_qc` and `he_warp` were redesigned
+   without it.
+4. **Whole-slide `HE_REGISTER` memory.** Levente's whole-slide runs needed about 256 GB; the
+   `slurm` cap is 172 GB, so a whole slide falls back to the placement today.
+
 ### Carried over, not yet scheduled
 
 Left from 3.0 and 3.1.
@@ -124,8 +137,8 @@ Not scheduled. The marker sheet already has the columns these need (`channel_rol
 4. **Dearray across every nuclear channel** to detect cores lost between cycles. One Coreograph
    call per `dna` channel; each writes every core again, so disk grows with cycles. Decide first
    what a missing core means (drop it, fewer channels, or fail): QC or control flow. 1–1.5 weeks.
-5. **H&E input.** Separate path: no preprocessing, an H&E nuclear model, morphology features,
-   no QC at first. May need a new image for a WSI reader. 3–5 weeks.
+5. **HistoQC** beside or instead of GrandQC for H&E QC: stain and brightness drift, which
+   matter after mIF cycling. BSD, classical, no weights. Decide once GrandQC is seen on real data.
 6. **Segmentation preview**, so users pick settings by eye instead of worrying about optimising
    them. A mode that stops after segmenting ~5 crops chosen to span the slide (dense, sparse,
    tissue edge, brightest cell marker) over a small grid: `cellprob_threshold`, `flow_threshold`,

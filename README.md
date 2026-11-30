@@ -5,7 +5,7 @@
 [![run with singularity](https://img.shields.io/badge/run%20with-singularity-1d355c.svg?labelColor=000000)](https://sylabs.io/docs/)
 
 Processing, segmentation and quantification of multiplex immunofluorescence (mIF) and H&E images from the same tissue.
-H&E is planned and not yet supported.
+With `use_he`, an H&E of the same section is registered to the mIF and stored on its pixel grid.
 
 > [!WARNING]
 > Pipeline is still in heavy development: features, inputs, and outputs will change.
@@ -29,6 +29,9 @@ Downstream:
 4. Nuclei are linked to their cells and the cytoplasm derived
 5. Aggregation of channel intensity per cell, and per nucleus and cytoplasm
 6. QC report per sample and method
+
+H&E, optional: conversion (Bio-Formats), artefact QC (GrandQC), registration to the mIF per core
+(VALIS), and the warped H&E added to each store.
 
 ## Usage
 

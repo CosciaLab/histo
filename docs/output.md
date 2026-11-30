@@ -54,6 +54,10 @@ Variations not in the table:
 - `preprocessing_only` ends every path at the preprocessing outputs.
 - `use_projection` adds `PROJECT_CHANNELS` before `MAKE_IMAGE_PATCHES`; Cellpose segments the
   projection, and `WRITE_SEGMENTATIONS` removes it unless `keep_projection`.
+- `use_he` adds an H&E track beside the mIF one: `BFTOOLS_SHOWINF`, `BIOFORMATS2RAW`,
+  `RAW2OMETIFF`, `HE_DESCRIBE`, `HE_QC` and `HE_PLACE` per slide, then `HE_CROP`, `HE_REGISTER`,
+  `HE_REGISTRATION_QC` and `HE_WARP` per core (or once for a whole slide). `ADD_HE` adds the
+  result to each store just before QC.
 
 ## Pipeline overview
 
@@ -62,6 +66,7 @@ The directories listed below will be created in the results directory after the 
 The pipeline is built using [Nextflow](https://www.nextflow.io/) and outputs the following information:
 
 - [Preprocessing](#preprocessing) - Illumination profiles, the stitched image, and the optional background-subtracted and dearrayed images.
+- [Hematoxylin and eosin](#hematoxylin-and-eosin) - With `use_he`: the converted H&E, its QC, and the registration to the mIF.
 - [SpatialData directory](#spatialdata-directory) - Full [SpatialData](https://spatialdata.scverse.org/en/stable/) object with the segmented and aggregated data.
 - [QC report](#qc-report) - Per-sample HTML summary of segmentation and aggregation
 - [Pipeline information](#pipeline-information) - Report metrics generated during the workflow execution
@@ -115,6 +120,55 @@ processed with and without background subtraction produces cores with matching n
 With `preprocessing_only`, these files and `pipeline_info/` are the whole output. There is no
 HTML report then, so `{sample}_ashlar_qc/{sample}_ashlar_report.pdf` is where to check stitching.
 
+### Hematoxylin and eosin
+
+<details markdown="1">
+<summary>Output files</summary>
+
+- `he/`, per sample (the slide on a TMA):
+  - `{sample}.ome.tif`: the native H&E, pyramidal RGB, unregistered. Tiles sit at the stage
+    positions the `.czi` records; they are not registered to each other.
+  - `{sample}.xml.gz`: the `.czi` metadata (`showinf -omexml`): scenes, pixel size, compression.
+  - `{sample}_he_qc/`: GrandQC on the whole slide. `he_qc.json` has the tissue fraction and, per
+    artefact class, its share of the tissue area; `mask.png` is the class per pixel at 1.5 µm/px;
+    `overlay.jpg` draws the classes over the H&E.
+- `registration/{slide}/placement.json` and `placement.jpg`: the coarse placement of the whole
+  mIF slide on the whole H&E. `ambiguous: true` when a distinct pose scored nearly as well
+  (`gap`); the run goes on.
+- `registration/{id}/`, per core (`{id}` the core), or once for a whole slide (the sample):
+  - `crop.json`: the H&E window registered, the mIF area plus `he_margin_um`; `he_origin_px` is
+    its top-left corner in the native H&E.
+  - `registration/registration.json`: `status` (`ok` or `failed`), `error`, the `stages`
+    written, VALIS version, minutes and peak memory.
+  - `registration/maps/{stage}/mif_to_he` and `he_to_mif`: one map per stage in both
+    directions, `.json` (3 × 3 matrix) for `placement` and `rigid`, `.npz` (point map on a 5 µm
+    grid) for `nonrigid` and `micro`.
+  - `registration_qc/`: `summary.json`, `overview.jpg` and `crops.jpg`.
+  - `he_warp.json`: the stage the store's `he` went through, N, its pixel size and shape.
+
+</details>
+
+Stages, coarse to fine: `placement`; `rigid`, the same placement as VALIS applies it, not
+refined; `nonrigid`; and `micro`, only with `he_micro_um`. The warp uses the finest that exists.
+A failed registration keeps the stages it finished; a registration killed twice (memory or time)
+publishes no `registration/` or `registration_qc/`, and its core falls back to the placement.
+Either way the store gets `he`, and the QC report names the stage used.
+
+Maps are in µm, (x, y), with 0 at the centre of the top-left pixel: mIF pixel index ×
+`pixel_size`, and H&E crop pixel index × the H&E pixel size.
+
+GrandQC ([Weng et al. 2024](https://doi.org/10.1038/s41467-024-54769-y)) is a deep-learning
+model that finds tissue on an H&E slide and marks artefacts: folds, dark spots and foreign
+objects, pen, air bubbles and slide edges, and out-of-focus areas. It was validated on Leica and
+Hamamatsu scans, not on Zeiss scans or on H&E stained after mIF, so read its numbers as a guide.
+Its licence, CC BY-NC-SA 4.0, allows non-commercial use only.
+
+Registration QC is automatic and descriptive: landmarks found by matching mIF nuclei to
+hematoxylin (the median error per stage), where the map folds over (`folded_tissue_percent`),
+and the 95th percentile of the mIF → H&E → mIF round trip. Landmarks miss errors larger than
+their search window, so these are indicators. Accuracy needs landmarks drawn by hand in QuPath,
+scored with `tools/he_landmark_error.py`.
+
 ### SpatialData directory
 
 <details markdown="1">
@@ -132,6 +186,7 @@ HTML report then, so `{sample}_ashlar_qc/{sample}_ashlar_report.pdf` is where to
   - `tables/{m}_nimbus` (`use_nimbus`): Nimbus scores, one row per cell. See [Nimbus scores](#nimbus-scores).
   - `tables/{m}_virtues` (`use_virtues`): VirTues embeddings, one row per cell. See [VirTues embeddings](#virtues-embeddings).
   - `shapes/virtues_niches`, `tables/virtues_niches_table`, `tables/virtues_tissue` (`use_virtues`): 128 µm tissue squares and their embeddings, and one embedding per store.
+  - `images/he` (`use_he`): the H&E registered onto the mIF. See [The `he` image](#the-he-image).
 - `{slide}_merged.zarr/` and `{slide}_merge_manifest.json`
   - **Dearrayed slides only**, instead of per-core stores: every core's elements in one store,
     and the manifest of what was merged.
@@ -141,8 +196,8 @@ HTML report then, so `{sample}_ashlar_qc/{sample}_ashlar_report.pdf` is where to
 The `{sample}.zarr` directory contains a [SpatialData](https://spatialdata.scverse.org/en/stable/) object, where the `sample` name is either (i) specified by the samplesheet, or (ii) based on the name of the corresponding input directory.
 
 Shapes and tables named `{cellpose,instanseg}_{cells,nuclei,cytoplasm,table}` belong to the
-pipeline: each run replaces those it writes and removes the rest, logging each. Do not give your
-own elements these names.
+pipeline: each run replaces those it writes and removes the rest, logging each. With `use_he`,
+so does the image `he`. Do not give your own elements these names.
 
 Cell ids are `{image}_{m}_cells_{n}` (`{image}_{m}_nuclei_{n}` for nuclei), unique within a
 store: the shapes' index and the table's `obs_names` and `obs['cell_id']` are the same ids.
@@ -280,6 +335,37 @@ sdata["cellpose_virtues"].X  # cells x 512, float16
 Also published to `learned_features/`: `{sample}_virtues.json` with these keys, and, unless
 `virtues_stats` is given, `{slide}_virtues_stats.json` with the statistics computed, one per slide.
 
+#### The `he` image
+
+`use_he` adds `images/he`: the H&E warped onto the mIF pixel grid, so it lines up with the mIF
+image and every shape in `global`. N is the smallest integer with mIF µm/px ÷ N ≤ H&E µm/px
+(0.325 µm mIF against 0.22 µm H&E gives N = 2), so the H&E keeps its resolution.
+
+| Property        | Value                                                                             |
+| --------------- | --------------------------------------------------------------------------------- |
+| Shape and dtype | (3, N·H, N·W), uint8, for an H × W mIF image                                      |
+| Channels        | `r`, `g`, `b`                                                                     |
+| To `global`     | `Scale([1/N, 1/N])` on y, x: the mIF pixel grid                                   |
+| Pyramid         | `scale_factors` [N, 2, 2, …]: level 1 is on the mIF pixels, an N × N block mean   |
+| Outside the H&E | white (255)                                                                       |
+| Map used        | the finest registration stage there is; `registration/{id}/he_warp.json` names it |
+
+On a TMA the merged store holds `{core_id}__he`. Pyramid levels are rounded down to uint8, so
+they can be up to a grey level darker than the exact mean.
+
+Downstream pitfalls:
+
+- `rasterize`, `transform` and `spatialdata.aggregate` point-sample, so they are off by
+  (N−1)/(2N) mIF px. Use pyramid level 1 or a block mean.
+- `aggregate` on a store read back from disk raises on `Scale(c,y,x)` vs `(y,x)`
+  (spatialdata #1205, open).
+- Pixel parameters for H&E models (diameter, patch width) scale by N.
+- Shapes from H&E models should be written in `global` with `Identity`.
+
+```python
+he_on_mif = sdata["he"]["scale1"]["image"]  # (3, H, W), on the mIF pixels; N > 1 only
+```
+
 #### From 1.x
 
 | 1.x                                                  | 2.0                                          |
@@ -318,7 +404,8 @@ shifted mask in 1.x, so their intensities change ([CHANGELOG](https://github.com
     too: `COREOGRAPH` runs before `BACKSUB`, so every core is subtracted on its own and keeps
     an unsubtracted twin of matching shape. With both targets, `linking`: cells by number of
     nuclei (0, 1, 2+), unlinked nuclei and cells without cytoplasm. With `use_he`, `he`: the
-    H&E's GrandQC, placement, registration status and automatic registration QC. It sets no thresholds and
+    H&E's GrandQC artefact shares, placement, registration status and automatic registration QC
+    (see [H&E](#hematoxylin-and-eosin)). It sets no thresholds and
     returns no exit code: the numbers that would justify a threshold need more than one dataset
     behind them.
 - `qc/{sample}_{method}_qc_report.html`
@@ -348,8 +435,9 @@ shifted mask in 1.x, so their intensities change ([CHANGELOG](https://github.com
   - **Dearrayed slides only.** One page for the whole slide, from the per-core metrics: cells
     per core against the slide total, the integrity checks rolled up so a check passes only
     when every core passes and the ones that failed are named, mean intensity per channel with
-    one column per core, and the slide's stitching and registration QC. The per-core intensity
-    table is the comparison a single core's report cannot make: its own page shows a channel
+    one column per core, the slide's stitching and registration QC, and with `use_he` the H&E
+    registration of every core in one table, naming those left at the placement. The per-core
+    intensity table is the comparison a single core's report cannot make: its own page shows a channel
     against its own histogram, which says whether the channel has signal, not whether it has the
     same signal as the rest of the slide. Core
     detail that is only actionable on one core, the crops, the clusters, the per-channel
