@@ -41,8 +41,8 @@ bioconda, so expect a private image. Check weight licences first.
 ### H&E follow-ups
 
 1. **Validate on the TMA dataset.** Run with `use_he`, check tile seams in `he/{sample}.ome.tif`
-   and that each core gets its own H&E, then score QuPath landmarks with
-   `tools/he_landmark_error.py`. Does the non-rigid warp change H&E model results enough to matter?
+   and that each core gets its own H&E, then score QuPath landmarks (dearrayed core and
+   `he/{sample}.ome.tif`) with `tools/he_landmark_error.py`. Does the non-rigid warp change H&E model results enough to matter?
 2. **VALIS micro registration** ([#253](https://github.com/MathOnco/valis/issues/253)) worsened
    H&E to mIF in 1.2.0, so `he_micro_um` is unset. Re-test on and off on the same landmarks.
 3. **Compare with Levente's `valis_pipeline` (commit 6df4c18)** once the share is back: the

@@ -110,8 +110,8 @@ image, and what the H&E itself looks like.
 
 - **Good:** map `nonrigid`; little folded tissue; checkerboard edges continuous.
 - **Bad:** `placement only`, an ambiguous placement, or edges that jump at the squares. Draw a few
-  matching points by hand in QuPath to measure the error; see
-  [H&E registration](../modules/he-registration.md#checking-the-alignment).
+  matching points by hand in QuPath, on the core and `he/{sample}.ome.tif`, to measure the error;
+  see [H&E registration](../modules/he-registration.md#checking-the-alignment).
 
 % source: bin/qc_report.py:1299-1415
 % source: docs/output.md#hematoxylin-and-eosin

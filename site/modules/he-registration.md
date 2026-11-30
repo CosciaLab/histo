@@ -79,9 +79,14 @@ File by file: [output.md](../reference/output.md).
 
 ## Checking the alignment
 
-The automatic checks are hints. The real measure is matching points placed by hand in QuPath on
-the mIF core and the H&E, scored per alignment stage, in µm, with `tools/he_landmark_error.py`
-(its help says how).
+The automatic checks are hints. The real measure is matching points placed by hand in QuPath:
+
+1. Open the core, `preprocessing/dearray/{slide}_coreNNN.ome.tif` (a whole slide:
+   `preprocessing/registration/{sample}.ome.tif`), and the H&E as scanned, `he/{sample}.ome.tif`.
+2. Place points on the same structures in both, with the same names: `L1`, `L2`, …
+3. Export each image's points with File > Export objects as GeoJSON.
+4. Run `tools/he_landmark_error.py <outdir>/registration/<core> mif.geojson he.geojson`. It prints
+   the error in µm for each alignment stage.
 
 % source: tools/he_landmark_error.py
 

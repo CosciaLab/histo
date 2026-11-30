@@ -287,6 +287,53 @@ def test_landmark_errors(tmp_path):
     assert by_stage["rigid"]["median_um"] < 1e-6
 
 
+def test_read_points_on_the_native_he_subtract_the_crop_origin(tmp_path):
+    # Native pixel (110, 57) with the crop at (100, 50) is crop pixel (10, 7), a centre: QuPath 110.5, 57.5.
+    point = {
+        "type": "Feature",
+        "geometry": {"type": "Point", "coordinates": [110.5, 57.5]},
+        "properties": {"name": "L1"},
+    }
+    path = tmp_path / "he.geojson"
+    path.write_text(json.dumps([point]))
+    assert read_points(path, 0.8, (100, 50)) == {"L1": pytest.approx((8.0, 5.6))}
+
+
+def test_main_reads_crop_json_and_native_he_points(tmp_path, capsys):
+    from he_landmark_error import main as landmark_main
+
+    m, _ = truth()
+    origin, he_um = (300, 120), HE_UM
+    # Killed registration: no registration/ folder, so the placement comes from crop.json.
+    crop = {
+        "mif_um": MIF_UM,
+        "he_um": he_um,
+        "he_origin_px": list(origin),
+        "mif_core_to_he_crop_um": m.tolist(),
+    }
+    (tmp_path / "crop.json").write_text(json.dumps(crop))
+    mif_px = {"a": (10.0, 20.0), "b": (400.0, 300.0), "c": (200.0, 100.0)}
+
+    def feature(name, xy):  # QuPath pixel coordinates: 0 at the corner
+        return {
+            "type": "Feature",
+            "geometry": {"type": "Point", "coordinates": list(xy)},
+            "properties": {"name": name},
+        }
+
+    he_native = {}
+    for k, (x, y) in mif_px.items():
+        crop_um = affine_apply(m, np.array([[x * MIF_UM, y * MIF_UM]]))[0]
+        he_native[k] = tuple(crop_um / he_um + np.array(origin) + 0.5)
+    (tmp_path / "mif.geojson").write_text(
+        json.dumps([feature(k, (x + 0.5, y + 0.5)) for k, (x, y) in mif_px.items()])
+    )
+    (tmp_path / "he.geojson").write_text(json.dumps([feature(k, xy) for k, xy in he_native.items()]))
+    landmark_main([str(tmp_path), str(tmp_path / "mif.geojson"), str(tmp_path / "he.geojson")])
+    out = capsys.readouterr().out.splitlines()
+    assert out[1].split("\t")[:3] == ["placement", "3", "0.00"]
+
+
 def test_read_points_qupath_geojson(tmp_path):
     feature = {
         "type": "Feature",

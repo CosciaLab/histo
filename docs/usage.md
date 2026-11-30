@@ -390,7 +390,9 @@ the mIF and adds it to the store as image `he`, on the mIF pixel grid. Output is
   needed about 256 GB, above the `slurm` profile's 172 GB cap, so one falls back to the placement
   unless you raise the memory in a `-c` config for a large-memory partition.
 - QC only reports: GrandQC artefacts and registration indicators never stop a run. Only landmarks
-  drawn by hand measure accuracy: `tools/he_landmark_error.py`.
+  drawn by hand measure accuracy: `tools/he_landmark_error.py`, on the published mIF image and
+  `he/{sample}.ome.tif` (see
+  [output.md](https://github.com/CosciaLab/histo/blob/dev/docs/output.md#hematoxylin-and-eosin)).
 - Needs the VALIS and GrandQC images; see
   [Staging images](#staging-images-into-the-shared-cache).
 

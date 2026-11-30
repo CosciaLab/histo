@@ -166,8 +166,11 @@ Its licence, CC BY-NC-SA 4.0, allows non-commercial use only.
 Registration QC is automatic and descriptive: landmarks found by matching mIF nuclei to
 hematoxylin (the median error per stage), where the map folds over (`folded_tissue_percent`),
 and the 95th percentile of the mIF → H&E → mIF round trip. Landmarks miss errors larger than
-their search window, so these are indicators. Accuracy needs landmarks drawn by hand in QuPath,
-scored with `tools/he_landmark_error.py`.
+their search window, so these are indicators. Accuracy needs landmarks drawn by hand in QuPath
+on the mIF image registered (`preprocessing/dearray/{slide}_coreNNN.ome.tif` on a TMA, else
+`preprocessing/registration/{sample}.ome.tif`; a `_backsub` image has the same pixels) and on the
+native `he/{sample}.ome.tif`, then `tools/he_landmark_error.py registration/{id} mif.geojson
+he.geojson`. It reads both pixel sizes and the crop's origin in the native H&E from `crop.json`.
 
 ### SpatialData directory
 
