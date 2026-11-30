@@ -4,7 +4,7 @@ description: |
   grid N times finer than the mIF (N: smallest integer with mIF µm / N <= H&E µm), bilinearly, and
   write it as a SpatialData store with one image, "he": (3, N·H, N·W) uint8, channels r, g, b,
   Scale(1/N) to "global". Outside the H&E: white. Without a registration directory (HE_REGISTER
-  killed), it uses crop.json's placement.
+  did not finish), it uses crop.json's placement.
 keywords:
   - h&e
   - registration
@@ -47,7 +47,7 @@ input:
         pattern: "crop.json"
     - registration_dir:
         type: directory
-        description: registration/ from HE_REGISTER, or [] when that task was killed and ignored
+        description: registration/ from HE_REGISTER, or [] when that task did not finish and was ignored
         pattern: "registration"
 output:
   zarr:
@@ -69,7 +69,7 @@ output:
       - he_warp.json:
           type: file
           description: |
-            stage_used (micro | nonrigid | rigid | placement), registration (ok | failed | killed),
+            stage_used (micro | nonrigid | rigid | placement), registration (ok | failed | did_not_finish),
             n, output_um, shape [3, N·H, N·W]
           pattern: "he_warp.json"
   versions:

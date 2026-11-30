@@ -1250,7 +1250,7 @@ def registration_section(reg: dict[str, Any] | None) -> str:
 
 
 def load_he(he_dir: Path) -> dict[str, Any]:
-    """Read one store's H&E QC as the QC subworkflow stages it; registration_qc/ is absent when killed."""
+    """Read one store's H&E QC as the QC subworkflow stages it; registration_qc/ is absent when HE_REGISTER did not finish."""
 
     def read(name: str) -> dict[str, Any] | None:
         p = he_dir / name
@@ -1278,7 +1278,7 @@ def he_stage(he: dict[str, Any]) -> str:
 
 
 def he_status(he: dict[str, Any]) -> tuple[str, str | None]:
-    """Registration status (ok, failed or killed) and its error."""
+    """Registration status (ok, failed or did_not_finish) and its error."""
     reg = he.get("registration_qc") or {}
     return (he.get("warp") or {}).get("registration") or reg.get("status") or "unknown", reg.get("error")
 
@@ -1310,7 +1310,7 @@ def he_section(he: dict[str, Any] | None) -> str:
     status_detail = {
         "ok": "finished",
         "failed": f"failed: {error or 'no error recorded'}; the stages that finished are kept",
-        "killed": "killed twice (out of memory or time) and skipped; nothing to measure below",
+        "did_not_finish": "did not finish (killed or crashed; see the HE_REGISTER task log)",
     }.get(status, status)
     rows = [
         status_row("Registration finished", status == "ok", status_detail),
@@ -2057,7 +2057,7 @@ def main() -> int:
     ap.add_argument(
         "--he",
         type=Path,
-        help="the store's H&E QC: he_qc/, registration_qc/ (absent when killed), he_warp.json, placement.json.",
+        help="the store's H&E QC: he_qc/, registration_qc/ (absent when HE_REGISTER did not finish), he_warp.json, placement.json.",
     )
     args = ap.parse_args()
 

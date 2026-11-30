@@ -1,6 +1,6 @@
 // H&E track: convert, QC, place on the slide, crop per core, register, QC, warp onto the N× mIF
 // grid. Runs beside the mIF track; workflows/histo.nf adds the warped H&E to each store before QC.
-// Every core (or whole slide) gets a warped H&E: a killed registration falls back to placement.
+// Every core (or whole slide) gets a warped H&E: a registration that does not finish falls back to placement.
 
 include { BFTOOLS_SHOWINF    } from '../../../modules/nf-core/bftools/showinf/main'
 include { BIOFORMATS2RAW     } from '../../../modules/nf-core/bioformats2raw/main'
@@ -96,7 +96,7 @@ workflow HE_REGISTRATION {
     )
     ch_versions = ch_versions.mix(HE_REGISTER.out.versions)
 
-    // Only cores whose registration task finished; a killed one has nothing to QC.
+    // Only cores whose registration task finished; one that did not finish has nothing to QC.
     // [id, meta, image, frame, dna, crop, json] join [id, registration]
     HE_REGISTRATION_QC(
         ch_registration_input
@@ -121,7 +121,7 @@ workflow HE_REGISTRATION {
     )
     ch_versions = ch_versions.mix(HE_WARP.out.versions)
 
-    // QC per core: the slide's GrandQC, its own registration QC ([] when killed, via remainder as
+    // QC per core: the slide's GrandQC, its own registration QC ([] when it did not finish, via remainder as
     // above), the warp summary and the slide's placement.
     // [id, meta, he_warp_json] join [id, reg_qc] -> [slide, meta, he_warp_json, reg_qc or []]
     def ch_he_qc_by_slide = HE_QC.out.qc.map { meta, dir -> [meta.id, dir] }

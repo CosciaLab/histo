@@ -7,8 +7,8 @@ process HE_WARP {
     container "docker.io/josenimo/sopa:2.3.0-1"
 
     input:
-    // Staged apart: the mIF and the H&E may share a file name. No registration ([]): HE_REGISTER was
-    // killed and ignored, so the warp uses crop.json's placement.
+    // Staged apart: the mIF and the H&E may share a file name. No registration ([]): HE_REGISTER did
+    // not finish and was ignored, so the warp uses crop.json's placement.
     tuple val(meta), path(mif_core_tif, stageAs: "mif/*"), val(mif_um), path(he_crop_tif, stageAs: "he/*"), path(he_frame_json), path(crop_json), path(registration_dir)
 
     output:
@@ -43,7 +43,7 @@ process HE_WARP {
     """
     mkdir -p ${meta.id}_he.zarr
     echo '{"zarr_format": 3, "node_type": "group", "attributes": {}}' > ${meta.id}_he.zarr/zarr.json
-    echo '{"stage_used": "placement", "registration": "killed", "n": 1, "output_um": 1.0, "shape": [3, 1, 1]}' > he_warp.json
+    echo '{"stage_used": "placement", "registration": "did_not_finish", "n": 1, "output_um": 1.0, "shape": [3, 1, 1]}' > he_warp.json
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":

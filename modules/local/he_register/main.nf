@@ -1,10 +1,9 @@
 process HE_REGISTER {
     label "process_high"
     tag "${meta.id}"
-    // Memory doubles on the retry through process_high (72.GB * task.attempt in conf/base.config);
-    // a memory directive here would be overridden by that label. Killed twice: ignored, and the
-    // warp falls back to the placement.
-    errorStrategy { task.exitStatus in [137, 140] && task.attempt == 1 ? 'retry' : 'ignore' }
+    // Retry once on conf/base.config's retry exits, with process_high doubling memory; any other
+    // failure (or a second one) is ignored and the warp falls back to the placement.
+    errorStrategy { task.exitStatus in ((130..145) + 104 + (175..177)) && task.attempt == 1 ? 'retry' : 'ignore' }
 
     conda "${moduleDir}/environment.yml"
     container "docker.io/josenimo/valis:1.2.0-1"
@@ -39,7 +38,7 @@ process HE_REGISTER {
 
     stub:
     // The placement fallback only, with every registration.json key, so stubbed consumers can parse it.
-    // Test only: ext.stub_exit (tests/he_killed.config) fails the stub as a kill would.
+    // Test only: ext.stub_exit (tests/he_killed.config) fails the stub with that exit status.
     def kill = task.ext.stub_exit ? "exit ${task.ext.stub_exit}" : ''
     """
     ${kill}

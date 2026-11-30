@@ -152,7 +152,7 @@ nextflow_pipeline {
         }
     }
 
-    test("a registration killed twice falls back to placement and the run succeeds") {
+    test("a registration that does not finish falls back to placement and the run succeeds") {
 
         config "./he_killed.config"
 
@@ -183,8 +183,52 @@ nextflow_pipeline {
 
             assertAll(
                 { assert workflow.success },
-                // Killed, retried once, killed again, then ignored.
+                // 143 is a retry exit: retried once, failed again, then ignored.
                 { assert failed.findAll { it.contains("HE_REGISTER") }.size() == 2 },
+                { assert names("HE_REGISTER").isEmpty() },
+                { assert names("HE_REGISTRATION_QC").isEmpty() },
+                { assert names("HE_WARP").size() == 1 },
+                { assert names("ADD_HE").size() == 1 },
+                { assert names("QC_REPORT").size() == 1 },
+                { assert path("$outputDir/registration/testsample/he_warp.json").exists() },
+                { assert !path("$outputDir/registration/testsample/registration").exists() }
+            )
+        }
+    }
+
+    test("a registration that crashes is not retried and falls back to placement") {
+
+        config "./he_crashed.config"
+
+        when {
+            def data = "$baseDir/tests/stub_data"
+            def sheet = new File("$outputDir", "samplesheet.csv")
+            sheet.parentFile.mkdirs()
+            sheet.text = "sample,IF_or_HE,cycle_number,image_tiles,marker_sheet\n" +
+                "testsample,,1,${data}/cycle01.ome.tiff,${data}/markers.csv\n" +
+                "testsample,,2,${data}/cycle02.ome.tiff,${data}/markers.csv\n" +
+                "testsample,HE,,${data}/cycle01.ome.tiff,\n"
+
+            params {
+                outdir = "$outputDir"
+                input = sheet.path
+                use_preprocessing = true
+                cellpose_channels = "DNA_6"
+                pixel_size = 0.5
+                use_qc = true
+                use_he = true
+            }
+        }
+
+        then {
+            def ran = workflow.trace.succeeded().collect { it.name }
+            def failed = workflow.trace.failed().collect { it.name }
+            def names = { proc -> ran.findAll { it.contains(proc) } }
+
+            assertAll(
+                { assert workflow.success },
+                // Exit 1 is not a retry exit: ignored at once.
+                { assert failed.findAll { it.contains("HE_REGISTER") }.size() == 1 },
                 { assert names("HE_REGISTER").isEmpty() },
                 { assert names("HE_REGISTRATION_QC").isEmpty() },
                 { assert names("HE_WARP").size() == 1 },

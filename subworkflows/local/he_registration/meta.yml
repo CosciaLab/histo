@@ -2,8 +2,8 @@ name: "he_registration"
 description: |
   The H&E track. Converts each sample's H&E, runs GrandQC, places the stitched mIF slide on it,
   crops the H&E per core (or once for a whole slide), registers with VALIS, checks the
-  registration and warps the H&E onto the N× mIF grid. A registration killed twice falls back
-  to the placement, so every image still gets a warped H&E.
+  registration and warps the H&E onto the N× mIF grid. A registration that does not finish falls
+  back to the placement, so every image still gets a warped H&E.
 keywords:
   - h&e
   - registration
@@ -45,7 +45,7 @@ output:
   - qc:
       description: |
         [ val(meta), path(he_qc), path(registration_qc) or [], path(he_warp.json), path(placement.json) ]
-        per image: the slide's GrandQC, the image's registration QC ([] when killed), the warp
+        per image: the slide's GrandQC, the image's registration QC ([] when it did not finish), the warp
         summary and the slide's placement
   - versions:
       description: "[ path(versions.yml) ] of the local modules; the nf-core ones use the versions topic"

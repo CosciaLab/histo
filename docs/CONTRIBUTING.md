@@ -80,7 +80,7 @@ nf-test test --tag stub
 - `tests/tma.nf.test` runs a dearrayed slide end to end: cores merge into one store, and
   `MERGE_REPORT` runs with `use_qc` and not without.
 - `tests/he.nf.test` runs the H&E track on a whole slide and a TMA, checks that no H&E process
-  runs without `use_he`, and that a registration killed twice falls back to the placement.
+  runs without `use_he`, and that a registration that does not finish falls back to the placement.
 
 ### Pre-release tests (cluster, by hand)
 

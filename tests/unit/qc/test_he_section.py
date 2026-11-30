@@ -1,7 +1,7 @@
 """The H&E section of the per-store report and the per-core H&E table of the slide report.
 
 The he/ directory mirrors what QC_REPORT stages: he_qc/, registration_qc/ (absent when
-HE_REGISTER was killed), he_warp.json and placement.json, as Tasks 5, 6, 9 and 10 write them.
+HE_REGISTER did not finish), he_warp.json and placement.json, as Tasks 5, 6, 9 and 10 write them.
 """
 
 import json
@@ -16,7 +16,7 @@ from test_qc_report import minimal_metrics
 JPEG = b"\xff\xd8\xff\xe0" + b"\0" * 16  # inline_png only base64-encodes the bytes
 
 
-def he_dir(tmp_path, stage="micro", status="ok", error=None, ambiguous=False, killed=False):
+def he_dir(tmp_path, stage="micro", status="ok", error=None, ambiguous=False, unfinished=False):
     d = tmp_path / "he"
     (d / "he_qc").mkdir(parents=True)
     (d / "he_qc" / "he_qc.json").write_text(
@@ -35,7 +35,7 @@ def he_dir(tmp_path, stage="micro", status="ok", error=None, ambiguous=False, ki
         )
     )
     (d / "he_qc" / "overlay.jpg").write_bytes(JPEG)
-    if not killed:
+    if not unfinished:
         (d / "registration_qc").mkdir()
         (d / "registration_qc" / "summary.json").write_text(
             json.dumps(
@@ -55,8 +55,8 @@ def he_dir(tmp_path, stage="micro", status="ok", error=None, ambiguous=False, ki
     (d / "he_warp.json").write_text(
         json.dumps(
             {
-                "stage_used": "placement" if killed else stage,
-                "registration": "killed" if killed else status,
+                "stage_used": "placement" if unfinished else stage,
+                "registration": "did_not_finish" if unfinished else status,
                 "n": 2,
                 "output_um": 0.25,
                 "shape": [3, 100, 100],
@@ -104,9 +104,10 @@ def test_he_section_placement_only(tmp_path):
     assert "&#9888;" in page
 
 
-def test_he_section_killed(tmp_path):
-    page = he_section(load_he(he_dir(tmp_path, killed=True)))
-    assert "killed" in page
+def test_he_section_did_not_finish(tmp_path):
+    page = he_section(load_he(he_dir(tmp_path, unfinished=True)))
+    assert "did not finish (killed or crashed; see the HE_REGISTER task log)" in page
+    assert "twice" not in page
     assert "placement only" in page
     # No registration QC, so no overview or crops; the GrandQC overlay is still shown.
     assert page.count("data:image/jpeg;base64,") == 1
@@ -122,7 +123,7 @@ def test_merge_report_he_table(tmp_path):
     stages = {"s_core001": "micro", "s_core002": "rigid", "s_core003": "placement"}
     cores = []
     for name, stage in stages.items():
-        he = load_he(he_dir(tmp_path / name, stage=stage, killed=stage == "placement"))
+        he = load_he(he_dir(tmp_path / name, stage=stage, unfinished=stage == "placement"))
         cores.append(core(name, he={k: v for k, v in he.items() if k != "images"}))
     section = he_cores_section(cores)
     rows = re.findall(r"<tr><td>(.*?)</td><td>(.*?)</td>", section)

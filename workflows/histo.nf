@@ -167,7 +167,7 @@ workflow HISTO {
             ? PREPROCESS_IMAGES.out.registration_qc
             : channel.empty()
 
-        // Each store's H&E QC as one file list, which QC stages into he/; no registration_qc when killed.
+        // Each store's H&E QC as one file list, which QC stages into he/; no registration_qc when HE_REGISTER did not finish.
         def ch_he_qc = params.use_he
             ? HE_REGISTRATION.out.qc.map { meta, he_qc, reg_qc, warp, placement ->
                 [meta, reg_qc ? [he_qc, reg_qc, warp, placement] : [he_qc, warp, placement]]

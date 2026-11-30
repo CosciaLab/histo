@@ -150,8 +150,9 @@ HTML report then, so `{sample}_ashlar_qc/{sample}_ashlar_report.pdf` is where to
 
 Stages, coarse to fine: `placement`; `rigid`, the same placement as VALIS applies it, not
 refined; `nonrigid`; and `micro`, only with `he_micro_um`. The warp uses the finest that exists.
-A failed registration keeps the stages it finished; a registration killed twice (memory or time)
-publishes no `registration/` or `registration_qc/`, and its core falls back to the placement.
+A failed registration keeps the stages it finished; one that did not finish (killed or crashed;
+see the `HE_REGISTER` task log) publishes no `registration/` or `registration_qc/`, and its core
+falls back to the placement.
 Either way the store gets `he`, and the QC report names the stage used.
 
 Maps are in µm, (x, y), with 0 at the centre of the top-left pixel: mIF pixel index ×

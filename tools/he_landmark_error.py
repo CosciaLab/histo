@@ -9,7 +9,7 @@ annotation pairs by order as NAME.1, NAME.2, ...), on two published images:
 Export each with File > Export objects as GeoJSON (full-resolution pixels, as exported).
 REGISTRATION_ID_DIR is registration/{id}/ of the outdir: crop.json gives both pixel sizes and the
 crop's origin in the native H&E, which the maps' H&E frame starts at. A core whose registration
-was killed has no maps; its placement comes from crop.json. The error is
+did not finish has no maps; its placement comes from crop.json. The error is
 |mif_to_he(mIF point) - H&E point| in µm.
 
 Usage: he_landmark_error.py REGISTRATION_ID_DIR MIF.geojson HE.geojson
@@ -48,7 +48,7 @@ def read_points(path, um: float, origin_px=(0, 0)) -> dict[str, tuple[float, flo
 def landmark_errors(maps_dir, mif_um_points: dict, he_um_points: dict, placement=None) -> list[dict]:
     """Per stage present (coarse to fine): landmarks used, median, p90 and max error in µm.
 
-    placement (3 × 3, µm) stands in for maps/placement when that map is missing (a killed registration).
+    placement (3 × 3, µm) stands in for maps/placement when that map is missing (a registration that did not finish).
     """
     names = sorted(set(mif_um_points) & set(he_um_points))
     unpaired = sorted(set(mif_um_points) ^ set(he_um_points))

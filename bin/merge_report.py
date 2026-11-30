@@ -355,7 +355,7 @@ def he_cores_section(cores: list[dict[str, Any]]) -> str:
             [
                 esc(core_label(c)),
                 esc(he_stage(he)),
-                esc(status if not error else f"{status}: {error}"),
+                esc(status.replace("_", " ") + (f": {error}" if error else "")),
                 or_dash(median, unit=" µm") + (f" ({n})" if n is not None else ""),
                 or_dash(reg.get("round_trip_p95_um"), unit=" µm"),
                 or_dash(reg.get("folded_tissue_percent"), unit="%"),

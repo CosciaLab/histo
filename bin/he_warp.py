@@ -216,7 +216,7 @@ def main(argv=None):
     ap.add_argument("--he", required=True, help="he_crop.ome.tif from he_crop.py")
     ap.add_argument("--frame", required=True, help="he_frame.json from he_describe.py")
     ap.add_argument("--crop-json", required=True, help="crop.json from he_crop.py")
-    ap.add_argument("--registration", help="registration/ from he_register.py; omit when it was killed")
+    ap.add_argument("--registration", help="registration/ from he_register.py; omit when it did not finish")
     ap.add_argument("--workers", type=int, default=1)
     ap.add_argument("--zarr", required=True, help="output SpatialData store")
     ap.add_argument("--json", default="he_warp.json", help="output summary")
@@ -235,7 +235,7 @@ def main(argv=None):
         status = json.loads((registration / "registration.json").read_text())["status"]
         stage, mapping = choose_map(registration / "maps", "mif", "he")
     else:
-        status, stage = "killed", "placement"
+        status, stage = "did_not_finish", "placement"
         mapping = partial(affine_apply, np.array(crop["mif_core_to_he_crop_um"], float))
     print(f"[he_warp] registration {status}: warping with stage {stage}", flush=True)
 

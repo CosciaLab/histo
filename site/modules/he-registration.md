@@ -46,8 +46,8 @@ The pipeline stops at startup if one of these is missing.
 On a tissue microarray each core is aligned on its own, in parallel; a whole slide is aligned in
 one piece. The H&E track runs beside segmentation and joins it just before the QC report.
 
-**A failed alignment never stops the run.** If VALIS fails, or is stopped for memory or time
-twice, that core's H&E follows the rough placement instead, and the QC report says so. Every
+**A failed alignment never stops the run.** If VALIS fails, or does not finish (stopped or
+crashed), that core's H&E follows the rough placement instead, and the QC report says so. Every
 store gets an `he`. A whole slide can need more memory than the cluster profile allows, and
 then gets the rough placement.
 

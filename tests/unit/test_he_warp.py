@@ -194,7 +194,7 @@ def test_no_registration_uses_placement(tmp_path):
     sdata, report = run(tmp_path, make_inputs(tmp_path, mif_hw, mif_um, linear_he(*he_hw), he_um, placement))
     assert report == {
         "stage_used": "placement",
-        "registration": "killed",
+        "registration": "did_not_finish",
         "n": 2,
         "output_um": 0.25,
         "shape": [3, 40, 68],
