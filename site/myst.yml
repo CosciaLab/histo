@@ -51,6 +51,7 @@ project:
         - file: modules/projection.md
         - file: modules/linking.md
         - file: modules/quantification.md
+        - file: modules/he-registration.md
         - file: modules/qc-report.md
     - file: benchmark.md
     - file: mdc.md

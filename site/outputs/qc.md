@@ -36,6 +36,8 @@ every pixel of the full-resolution image, the cell-area distribution and the cou
 whether the image, the table and the marker sheet agree on channel names, cells per patch, and
 with `use_backsub` the channel statistics from before subtraction. With cells and nuclei, a
 `linking` block counts cells by number of nuclei, unlinked nuclei, and cells without cytoplasm.
+With `use_he`, an `he` block holds the H&E artefact shares, the rough placement, and the
+registration's status and automatic checks.
 
 Read this file, not the HTML, when a script checks many runs. It sets no thresholds: deciding what
 is bad is up to you.
