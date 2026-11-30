@@ -167,6 +167,13 @@ workflow HISTO {
             ? PREPROCESS_IMAGES.out.registration_qc
             : channel.empty()
 
+        // Each store's H&E QC as one file list, which QC stages into he/; no registration_qc when killed.
+        def ch_he_qc = params.use_he
+            ? HE_REGISTRATION.out.qc.map { meta, he_qc, reg_qc, warp, placement ->
+                [meta, reg_qc ? [he_qc, reg_qc, warp, placement] : [he_qc, warp, placement]]
+            }
+            : channel.empty()
+
         // QC needs the aggregated tables. Nothing writes to the store after the last write,
         // so QC and the merge can read it concurrently.
         if (params.use_qc) {
@@ -175,7 +182,7 @@ workflow HISTO {
                 ? PREPROCESS_IMAGES.out.unsubtracted.map { meta, tif -> [addSampleKeys(meta), tif] }
                 : channel.empty()
 
-            QC(ch_final, ch_markers, ch_unsubtracted, ch_registration_qc, specs*.method.unique())
+            QC(ch_final, ch_markers, ch_unsubtracted, ch_registration_qc, ch_he_qc, specs*.method.unique())
             ch_versions = ch_versions.mix(QC.out.versions)
 
             // A second opinion when both methods segmented cells; reads the written store beside QC.

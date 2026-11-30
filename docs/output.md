@@ -317,7 +317,8 @@ shifted mask in 1.x, so their intensities change ([CHANGELOG](https://github.com
     subtraction, so the two can be compared. That comparison is available on dearrayed slides
     too: `COREOGRAPH` runs before `BACKSUB`, so every core is subtracted on its own and keeps
     an unsubtracted twin of matching shape. With both targets, `linking`: cells by number of
-    nuclei (0, 1, 2+), unlinked nuclei and cells without cytoplasm. It sets no thresholds and
+    nuclei (0, 1, 2+), unlinked nuclei and cells without cytoplasm. With `use_he`, `he`: the
+    H&E's GrandQC, placement, registration status and automatic registration QC. It sets no thresholds and
     returns no exit code: the numbers that would justify a threshold need more than one dataset
     behind them.
 - `qc/{sample}_{method}_qc_report.html`
@@ -325,7 +326,7 @@ shifted mask in 1.x, so their intensities change ([CHANGELOG](https://github.com
     scripts, fonts or network access, so it can be copied anywhere and opened offline.
     Includes segmentation overlays at full resolution across the density range, a cross-cycle
     nuclear-stain comparison, Ashlar's stitching and registration QC (not on TMA cores; it is
-    on the slide report), a Leiden clustering tree over a resolution sweep, the
+    on the slide report), the H&E registration with `use_he`, a Leiden clustering tree over a resolution sweep, the
     cluster-by-marker profile, and representative cells per cluster. Every chart has a table
     view beneath it.
 - Stitching and registration QC
