@@ -181,7 +181,7 @@ def core_number(path) -> int:
     matches = re.findall(r"_core(\d{3})(?=[._])", Path(path).name)
     if not matches:
         raise SystemExit(
-            f"{Path(path).name}: not a Coreograph core ({{slide}}_core###); give no --centroids for a whole slide"
+            f"{Path(path).name}: not a Coreograph core (<slide>_core###); give no --centroids for a whole slide"
         )
     return int(matches[-1])
 
