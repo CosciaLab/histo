@@ -3,7 +3,8 @@ process HE_CROP {
     tag "${meta.id}"
 
     conda "${moduleDir}/environment.yml"
-    container "docker.io/josenimo/valis:1.2.0-1"
+    // josenimo/valis 1.2.1, CPU image (github.com/josenimo/valis)
+    container "ghcr.io/josenimo/valis@sha256:d919e0736f6c802480cce8589790d8e3e872268e554a98b7449a307e279ae293"
 
     input:
     // Staged apart: the images may share a file name (a whole slide is its own core). Only the

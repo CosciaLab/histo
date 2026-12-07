@@ -45,7 +45,8 @@ bioconda, so expect a private image. Check weight licences first.
    `he/{sample}.ome.tif`) with `tools/he_landmark_error.py`. Does the non-rigid warp change H&E
    model results enough to matter?
 2. **VALIS micro registration** ([#253](https://github.com/MathOnco/valis/issues/253)) worsened
-   H&E to mIF in 1.2.0, so `he_micro_um` is unset. Re-test on and off on the same landmarks.
+   H&E to mIF in 1.2.0, so `he_micro_um` is unset. Re-test on 1.2.1 (its fixes 1, 2 and 4 touch
+   tiled micro registration), on and off on the same landmarks.
 3. **Compare with Levente's `valis_pipeline` (commit 6df4c18)** once the share is back: the
    internals of `he_place`, `he_register`, `he_registration_qc` and `he_warp` were redesigned
    without it.
@@ -56,8 +57,7 @@ bioconda, so expect a private image. Check weight licences first.
    compression, N, `output_um`), as the spec asked.
 6. **`HE_WARP` guards.** Cap per-tile read windows from a degenerate map; cancel queued tiles
    when one fails.
-7. **VALIS image cleanup.** Drop the unused DeDoDe and DINOv2 weights; pin packages and digest.
-8. **Test gaps.** VALIS's `(None, None, None)` path, an anisotropic truth map, and `he_crop`
+7. **Test gaps.** VALIS's `(None, None, None)` path, an anisotropic truth map, and `he_crop`
    with `outside_he`, SYX strips and JPEG tiles.
 
 ### Carried over, not yet scheduled

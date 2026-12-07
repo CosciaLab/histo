@@ -106,7 +106,8 @@ The automatic checks are hints. The real measure is matching points placed by ha
   [VALIS on GitHub](https://github.com/MathOnco/valis). MIT.
 - GrandQC: [doi:10.1038/s41467-024-54769-y](https://doi.org/10.1038/s41467-024-54769-y).
   [GrandQC on GitHub](https://github.com/cpath-ukk/grandqc). CC BY-NC-SA 4.0: non-commercial use only.
-- Adapted from `valis_pipeline` by Levente, a master's student in the lab.
+- Runs the lab's [VALIS fork](https://github.com/josenimo/valis), with fixes for H&E against mIF.
+- Adapted from `valis_pipeline` by Levente Temesvári-Nagy, a master's student in the lab.
 
 Version used:
 

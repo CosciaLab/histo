@@ -133,9 +133,12 @@ Both are MIT licensed. This pipeline would not exist without them.
 
   > Linkert M, Rueden CT, Allan C, et al. Metadata matters: access to image data in the real world. J Cell Biol 189(5), 777–782 (2010). https://doi.org/10.1083/jcb.201004104
 
+- [josenimo/valis](https://github.com/josenimo/valis) — the lab's VALIS 1.2.1 fork and image: fixes
+  and `valis.histo`, partly from valis_pipeline
+
 - valis_pipeline — the placement, registration, QC and warp scripts are adapted from it
 
-  > Levente, master's student in the Coscia Lab. valis_pipeline, commit 6df4c18. Unpublished, internal.
+  > Levente Temesvári-Nagy, master's student in the Coscia Lab. valis_pipeline, commit 6df4c18. Unpublished, internal.
 
 ## Software packaging and containerisation
 

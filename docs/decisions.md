@@ -336,6 +336,10 @@ image, with attribution.
 header. His share was unavailable for much of the build, so the internals of placement,
 registration, its QC and the warp were redesigned from the spec; comparing them is on the ROADMAP.
 
+**VALIS from the lab's fork.** `josenimo/valis` carries our VALIS fixes in its source and builds
+the image (pinned by digest) that this pipeline and Levente's both use, instead of each patching
+VALIS at run time. Its `README.histo.md` lists the fixes.
+
 ## Containers
 
 **Nothing is pulled at run time.** A pull failing hours in wastes the run and the queue slot.

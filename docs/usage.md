@@ -436,7 +436,7 @@ rsync -av --ignore-existing ~/histo-download/singularity-images/ "$NXF_SINGULARI
 ```
 
 Our own images (`docker.io/josenimo/sopa:2.3.0-1`, `docker.io/josenimo/nimbus:0.0.5`,
-`docker.io/josenimo/virtues:d2c25e1-2`, `docker.io/josenimo/valis:1.2.0-1`,
+`docker.io/josenimo/virtues:d2c25e1-2`, `ghcr.io/josenimo/valis` (1.2.1, by digest; see `containers.tsv`),
 `docker.io/josenimo/grandqc:002688d-1`) are staged the same way. The Nimbus image is needed for
 `use_nimbus`, the VirTues image for `use_virtues`, and the VALIS and GrandQC images for `use_he`;
 the model images have their weights inside.

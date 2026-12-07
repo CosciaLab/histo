@@ -19,7 +19,6 @@ from he_register import (
     check_rigid,
     halve,
     node_grid,
-    rigid_tol_um,
     write_grey,
     write_stage,
 )
@@ -142,7 +141,7 @@ def test_register_synthetic(tmp_path, size):
     record = json.loads((tmp_path / "registration" / "registration.json").read_text())
     assert record["status"] == "ok", record["error"]
     assert record["stages"] == ["placement", "rigid", "nonrigid"]
-    assert record["valis_version"] == "1.2.0"
+    assert record["valis_version"] == "1.2.1"
     assert record["micro_um"] is None
     assert record["rigid"] == "given"
     assert stage_dirs(tmp_path) == ["nonrigid", "placement", "rigid"]
@@ -262,15 +261,3 @@ def test_check_rigid_tolerance():
     check_rigid(close, placement, (300, 200), 1.0, tol_um=1.0)
     with pytest.raises(RuntimeError, match="differs from the placement"):
         check_rigid(far, placement, (300, 200), 1.0, tol_um=1.0)
-
-
-@pytest.mark.parametrize(
-    "mif, he, tol",
-    [
-        (((492, 369), 0.65), ((840, 700), 0.5), 1.0),  # both under 2000 px: the 1 µm floor
-        (((2000, 1900), 0.65), ((9200, 9000), 0.25), 1.15),  # core: H&E processed px 9200 × 0.25 / 2000
-        (((80000, 50000), 0.65), ((200000, 120000), 0.25), 26.0),  # whole slide: mIF 80000 × 0.65 / 2000
-    ],
-)
-def test_rigid_tolerance(mif, he, tol):
-    assert rigid_tol_um(*mif, *he) == pytest.approx(tol)

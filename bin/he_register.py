@@ -2,8 +2,10 @@
 # Adapted from Levente's valis_pipeline (scripts/register.py), commit 6df4c18.
 """Register one H&E crop to its mIF core with VALIS: rigid (the placement), non-rigid, optional micro.
 
-The rigid stage is not refined: VALIS is given the placement (valis_fixes.given_rigid) and the
-rigid map is that placement as VALIS applies it, checked to within rigid_tol_um().
+The rigid stage is not refined: VALIS is given the placement (valis.histo.given_rigid) and the
+rigid map is that placement as VALIS applies it, checked to within RIGID_TOL_UM.
+
+Needs the lab's VALIS fork (josenimo/valis 1.2.1+), which carries the fixes and valis.histo.
 
 Writes registration/: maps/<stage>/{mif_to_he,he_to_mif}.json (3 × 3, rigid and placement) or .npz
 (he_frames.PointMap, non-rigid and micro) and registration.json. The placement map is written first,
@@ -35,7 +37,7 @@ NONRIGID_PX = 2048  # VALIS max_non_rigid_registration_dim_px (its default)
 MIN_SIDE_PX = 32
 PYRAMID_MAX_PX = 1024
 ROWS_PER_CHUNK = 200
-RIGID_FLOOR_UM = 1.0  # the rigid stage must reproduce the placement within this, or a processed pixel
+RIGID_TOL_UM = 1.0  # the rigid stage must reproduce the placement within this
 MIF, HE = "mif", "he"
 
 
@@ -56,16 +58,6 @@ def affine_fit(src, dst, tol_um: float = 0.01) -> np.ndarray:
     if residual > tol_um:
         raise RuntimeError(f"VALIS rigid points are not affine: residual {residual:.3g} µm")
     return np.vstack([solution.T, [0, 0, 1]])
-
-
-def rigid_tol_um(mif_wh, mif_um: float, he_wh, he_um: float) -> float:
-    """max(RIGID_FLOOR_UM, the coarser VALIS processed pixel in µm).
-
-    given_rigid scales both axes by the width ratio while VALIS rounds each axis of the processed
-    image, so the rigid map may drift from the placement by about half a processed pixel.
-    """
-    processed_um = [um * max(1.0, max(wh) / PROCESSED_PX) for wh, um in ((mif_wh, mif_um), (he_wh, he_um))]
-    return max(RIGID_FLOOR_UM, *processed_um)
 
 
 def check_rigid(rigid, placement, mif_wh, mif_um: float, tol_um: float) -> None:
@@ -203,17 +195,12 @@ def register(args, crop: dict, maps: Path, record: dict, work: Path) -> None:
     he_f.symlink_to(Path(args.he).resolve())
 
     os.environ.setdefault("MPLCONFIGDIR", str(work / "matplotlib"))  # HOME may be unwritable in a container
-    import he_valis_fixes
     from skimage import transform
-    from valis import feature_detectors, registration, slide_io
+    from valis import feature_detectors, histo, registration
 
-    he_valis_fixes.install()
-    slide_io.BF_FORMAT_F = str(
-        work / "bf_formats.txt"
-    )  # init_jvm writes it; the .sif package dir is read-only
-    he_valis_fixes.given_rigid(
+    histo.given_rigid(
         px_to_um={MIF: np.diag([args.mif_um, args.mif_um, 1.0]), HE: np.diag([args.he_um, args.he_um, 1.0])},
-        width_px={MIF: mif_wh[0], HE: he_wh[0]},
+        size_px={MIF: mif_wh, HE: he_wh},
         fixed_um_to_other_um=placement,
         fixed=MIF,
         other=HE,
@@ -251,16 +238,14 @@ def register(args, crop: dict, maps: Path, record: dict, work: Path) -> None:
         points = origin + nodes * NODE_UM
         moved = mif_slide.warp_xy_from_to(points / args.mif_um, he_slide, non_rigid=False) * args.he_um
         rigid_um = affine_fit(points, moved)
-        check_rigid(
-            rigid_um, placement, mif_wh, args.mif_um, rigid_tol_um(mif_wh, args.mif_um, he_wh, args.he_um)
-        )
+        check_rigid(rigid_um, placement, mif_wh, args.mif_um, RIGID_TOL_UM)
         write_stage(maps, "rigid", lambda d: write_matrices(d, rigid_um))
         record["stages"].append("rigid")
         print(f"rigid: {rigid_um.round(4).tolist()}", flush=True)
 
         def stage(name):
             pm = mif_to_he_pointmap(
-                mif_slide, he_slide, mif_wh, args.mif_um, args.he_um, he_valis_fixes.bilinear_points
+                mif_slide, he_slide, mif_wh, args.mif_um, args.he_um, histo.bilinear_points
             )
             write_stage(maps, name, lambda d: write_pointmaps(d, pm, he_wh, args.he_um))
             record["stages"].append(name)

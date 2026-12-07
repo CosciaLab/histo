@@ -6,7 +6,8 @@ process HE_REGISTER {
     errorStrategy { task.exitStatus in ((130..145) + 104 + (175..177)) && task.attempt == 1 ? 'retry' : 'ignore' }
 
     conda "${moduleDir}/environment.yml"
-    container "docker.io/josenimo/valis:1.2.0-1"
+    // josenimo/valis 1.2.1, CPU image (github.com/josenimo/valis)
+    container "ghcr.io/josenimo/valis@sha256:d919e0736f6c802480cce8589790d8e3e872268e554a98b7449a307e279ae293"
 
     input:
     // Staged apart: the mIF and the H&E may share a file name. micro_um null or '': no micro stage.
