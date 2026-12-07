@@ -141,7 +141,7 @@ def test_register_synthetic(tmp_path, size):
     record = json.loads((tmp_path / "registration" / "registration.json").read_text())
     assert record["status"] == "ok", record["error"]
     assert record["stages"] == ["placement", "rigid", "nonrigid"]
-    assert record["valis_version"] == "1.2.1"
+    assert record["valis_version"] == "1.2.2"
     assert record["micro_um"] is None
     assert record["rigid"] == "given"
     assert stage_dirs(tmp_path) == ["nonrigid", "placement", "rigid"]

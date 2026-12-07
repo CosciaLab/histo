@@ -6,9 +6,9 @@ dependencies:
   - pyvips=3.2.0
   - openjdk=17
   - pip
-  # valis-wsi 1.2.1 is the lab's fork, not on PyPI.
+  # valis-wsi 1.2.2 is the lab's fork, not on PyPI.
   - pip:
-      - git+https://github.com/josenimo/valis@v1.2.1
+      - git+https://github.com/josenimo/valis@v1.2.2
       - numpy==1.26.4
       - scikit-image==0.26.0
       - tifffile==2026.3.3

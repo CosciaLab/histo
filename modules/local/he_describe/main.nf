@@ -3,8 +3,8 @@ process HE_DESCRIBE {
     tag "${meta.id}"
 
     conda "${moduleDir}/environment.yml"
-    // josenimo/valis 1.2.1, CPU image (github.com/josenimo/valis)
-    container "ghcr.io/josenimo/valis@sha256:d919e0736f6c802480cce8589790d8e3e872268e554a98b7449a307e279ae293"
+    // josenimo/valis 1.2.2, CPU image (github.com/josenimo/valis)
+    container "ghcr.io/josenimo/valis@sha256:44c57e3dac93d1006058027a6b5ce03d3957928b89dcbd19b6bd72aa40a9c036"
 
     input:
     // showinf_xml describes the source file (.czi), ome_tif its conversion.
