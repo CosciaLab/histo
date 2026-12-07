@@ -58,7 +58,8 @@ bioconda, so expect a private image. Check weight licences first.
 6. **`HE_WARP` guards.** Cap per-tile read windows from a degenerate map; cancel queued tiles
    when one fails.
 7. **Test gaps.** VALIS's `(None, None, None)` path, an anisotropic truth map, and `he_crop`
-   with `outside_he`, SYX strips and JPEG tiles.
+   with `outside_he`, SYX strips and JPEG tiles. No stub runs `use_he` with `use_backsub`: the
+   nf-core `BACKSUB` stub writes an empty marker CSV, which `HE_REGISTRATION` cannot parse.
 
 ### Carried over, not yet scheduled
 
