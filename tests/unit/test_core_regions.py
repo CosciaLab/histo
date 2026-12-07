@@ -68,20 +68,27 @@ def test_crop_needed_px_empty():
 
 # --- CLI: map regions into Coreograph's crops -------------------------------------------
 
-K = 2
+K = 3
 S = 2**K
-SLIDE_HW = (402, 483)
+SLIDE_HW = (805, 966)
 LABEL_HW = (SLIDE_HW[0] >> K, SLIDE_HW[1] >> K)
-# Core 1 is larger and touches the top-left edge; core 4 touches the bottom-right edge.
-CORES = [((12, 12), 12), ((12, 45), 10), ((45, 30), 10), ((89, 109), 10)]
+# (centre, radius) in label pixels. Core 1 is larger and at the top-left edge, core 3 is
+# isolated, core 4 is at the bottom-right edge.
+CORES = [((12, 12), 12), ((12, 45), 10), ((60, 60), 10), ((89, 109), 10)]
+
+
+def full_res_cores():
+    """Core ids drawn at full resolution, discs centred on label pixel centres (i * S)."""
+    yy, xx = np.mgrid[: SLIDE_HW[0], : SLIDE_HW[1]]
+    full = np.zeros(SLIDE_HW, dtype=np.uint16)
+    for i, ((cy, cx), r) in enumerate(CORES, start=1):
+        full[(yy - cy * S) ** 2 + (xx - cx * S) ** 2 <= (r * S) ** 2] = i
+    return full
 
 
 def core_labels():
-    yy, xx = np.mgrid[: LABEL_HW[0], : LABEL_HW[1]]
-    labels = np.zeros(LABEL_HW, dtype=np.uint16)
-    for i, ((cy, cx), r) in enumerate(CORES, start=1):
-        labels[(yy - cy) ** 2 + (xx - cx) ** 2 <= r**2] = i
-    return labels
+    """Coreograph's labels: nearest-neighbour halvings, so label pixel i is full-res pixel i * S."""
+    return full_res_cores()[::S, ::S][: LABEL_HW[0], : LABEL_HW[1]]
 
 
 def coreograph_slices(c, d, dims):
@@ -98,18 +105,17 @@ def coreograph_slices(c, d, dims):
     return out
 
 
-def write_tma(tmp_path, d=160, labels_dtype=np.uint16):
-    """Slide pyramid, k=2 labels, Coreograph's centroids and core crops; returns CLI argv."""
-    labels = core_labels()
-    full = np.kron(labels > 0, np.ones((S, S))).astype(np.uint16) * 1000
-    full = np.pad(full, ((0, SLIDE_HW[0] - full.shape[0]), (0, SLIDE_HW[1] - full.shape[1])))
-    full = np.stack([np.zeros_like(full), full])
+def write_tma(tmp_path, d=320, labels_dtype=np.uint16):
+    """Slide pyramid (channel 0: core ids, 1: tissue), k=3 labels, centroids, crops; CLI argv."""
+    ids = full_res_cores()
+    full = np.stack([ids, (ids > 0).astype(np.uint16) * 1000])
     slide = tmp_path / "S.ome.tif"
     with tifffile.TiffWriter(slide, ome=True) as tw:
         meta = {"axes": "CYX", "PhysicalSizeX": 0.65, "PhysicalSizeY": 0.65}
-        tw.write(full, subifds=2, metadata=meta)
-        tw.write(full[:, ::2, ::2], subfiletype=1)
-        tw.write(full[:, ::4, ::4][:, : LABEL_HW[0], : LABEL_HW[1]], subfiletype=1)
+        tw.write(full, subifds=3, metadata=meta)
+        for j in (1, 2, 3):
+            tw.write(full[:, :: 2**j, :: 2**j][:, : SLIDE_HW[0] >> j, : SLIDE_HW[1] >> j], subfiletype=1)
+    labels = core_labels()
     tifffile.imwrite(tmp_path / "L.tif", labels.astype(labels_dtype))
     centroids = np.array([p.centroid for p in regionprops(labels)]) / (1 / 2**K)
     np.savetxt(tmp_path / "C.txt", centroids, fmt="%10.5f")
@@ -137,7 +143,7 @@ def run(tmp_path, monkeypatch, argv):
     return regions, json.loads((tmp_path / "S_core_regions.json").read_text())
 
 
-@pytest.mark.parametrize("d", [160, 110])
+@pytest.mark.parametrize("d", [320, 220])
 def test_origins_reproduce_coreograph(tmp_path, monkeypatch, d):
     regions, _ = run(tmp_path, monkeypatch, write_tma(tmp_path, d))
     centroids = np.loadtxt(tmp_path / "C.txt")
@@ -150,28 +156,40 @@ def test_origins_reproduce_coreograph(tmp_path, monkeypatch, d):
     assert regions[4]["origin_yx"][0] + regions[4]["crop_hw"][0] == SLIDE_HW[0]
 
 
-def test_polygon_contains_label_and_excludes_neighbours(tmp_path, monkeypatch):
+def test_polygon_holds_its_tissue_and_no_neighbours(tmp_path, monkeypatch):
+    """Tissue read from each core TIFF (channel 0 = core id) lies in that core's polygon only."""
     regions, _ = run(tmp_path, monkeypatch, write_tma(tmp_path))
-    labels = core_labels()
-    polys = {
-        n: [np.array(p) + np.array(r["origin_yx"][::-1]) for p in r["polygons"]] for n, r in regions.items()
-    }
     for n in regions:
-        # Label pixel centres in full-res (x, y).
-        yy, xx = np.nonzero(labels == n)
-        pts = np.column_stack([(xx + 0.5) * S, (yy + 0.5) * S])
-        for m, ps in polys.items():
-            inside = np.any([points_in_poly(pts, p) for p in ps], axis=0)
+        with tifffile.TiffFile(tmp_path / f"S_core{n:03d}.ome.tif") as tif:
+            ids = tif.asarray()[0]
+        for m in np.unique(ids[ids > 0]):
+            yy, xx = np.nonzero(ids == m)
+            pts = np.column_stack([xx, yy])
+            inside = np.any([points_in_poly(pts, p) for p in regions[n]["polygons"]], axis=0)
             assert inside.all() if m == n else not inside.any(), (n, m)
 
 
+def test_polygon_centred_on_tissue(tmp_path, monkeypatch):
+    """Isolated core 3: polygon mean vertex is the tissue's centre; +s/2 would miss by 4 px."""
+    regions, _ = run(tmp_path, monkeypatch, write_tma(tmp_path))
+    r = regions[3]
+    with tifffile.TiffFile(tmp_path / "S_core003.ome.tif") as tif:
+        ids = tif.asarray()[0]
+    yy, xx = np.nonzero(ids == 3)
+    (poly,) = r["polygons"]
+    mean_xy = np.mean(np.array(poly)[:-1], axis=0)  # closed contour: last vertex repeats the first
+    assert mean_xy == pytest.approx([xx.mean(), yy.mean()], abs=1)
+    centroid_yx = np.loadtxt(tmp_path / "C.txt")[2]
+    assert mean_xy[::-1] == pytest.approx(centroid_yx - r["origin_yx"], abs=1)
+
+
 def test_clipped_only_when_label_cut(tmp_path, monkeypatch, capsys):
-    # d=110 cuts every grown margin (~80 px from the centre) but no label.
-    _, slide = run(tmp_path, monkeypatch, write_tma(tmp_path, 110))
+    # d=220 cuts every grown margin (~160 px from the centre) but no label.
+    _, slide = run(tmp_path, monkeypatch, write_tma(tmp_path, 220))
     assert slide["clipped"] == []
     assert "WARNING" not in capsys.readouterr().err
-    # d=96 cuts core 1 (radius 12 at k, 52 px at full res from its centre); the rest still fit.
-    regions, slide = run(tmp_path, monkeypatch, write_tma(tmp_path, 96))
+    # d=184 cuts core 1 (radius 12 at k, reaches 100 px from its centre); the rest still fit.
+    regions, slide = run(tmp_path, monkeypatch, write_tma(tmp_path, 184))
     assert slide["clipped"] == [1]
     assert [n for n, r in regions.items() if r["clipped"]] == [1]
     assert "WARNING S: cores [1] are clipped by their crop" in capsys.readouterr().err
@@ -219,7 +237,7 @@ def test_outputs_written(tmp_path, monkeypatch):
         assert r["core"] == n
         assert len(r["polygons"]) == 1 and len(r["polygons"][0][0]) == 2
     assert slide["scale"] == S
-    assert slide["crop_px"] == 160
+    assert slide["crop_px"] == 320
     assert slide["n_cores"] == len(CORES)
     # Median of three radius-10 discs (317 px) and one radius-12 disc, in full-res px.
     assert slide["median_diameter_px"] == pytest.approx(2 * np.sqrt(317 / np.pi) * S)

@@ -86,8 +86,13 @@ def image_hw(path: Path) -> tuple[int, int]:
     return int(h), int(w)
 
 
+def to_full_res(rc: np.ndarray, s: int) -> np.ndarray:
+    """Label (row, col) to full-res pixels: Coreograph downsamples by nearest, so label i is pixel i*s."""
+    return np.asarray(rc) * s
+
+
 def outlines(mask: np.ndarray, offset: tuple[int, int]) -> list[np.ndarray]:
-    """Contours of a boolean mask as (row, col) in label pixels, pixel edges at i + 0.5."""
+    """Contours of a boolean mask as (row, col) in label pixels, pixel edges at i +/- 0.5."""
     return [c - 1 + np.array(offset) for c in find_contours(np.pad(mask, 1).astype(float), 0.5)]
 
 
@@ -112,8 +117,9 @@ def write_overlay(path, bg, slide_hw, labels, grown, scale, centroids, cores, ti
     ax = fig.add_axes((0, 0, 1, 1))
     top = np.percentile(bg, 99.9) or 1.0
     # Pyramid levels are floor(full / 2^j), so scale by the power of 2, not to the slide's size.
+    # Drawn in the labels' frame (pixel i centred on i*f); for averaged levels the error is f/2.
     f = 2 ** round(math.log2(w / bg.shape[1]))
-    extent = (0, bg.shape[1] * f, bg.shape[0] * f, 0)
+    extent = (-f / 2, (bg.shape[1] - 0.5) * f, (bg.shape[0] - 0.5) * f, -f / 2)
     ax.imshow(np.clip(bg / top, 0, 1), cmap="gray", extent=extent, interpolation="nearest")
     boxes = ndimage.find_objects(grown)
     for c in cores:
@@ -122,7 +128,8 @@ def write_overlay(path, bg, slide_hw, labels, grown, scale, centroids, cores, ti
         offset = (ys.start, xs.start)
         for mask, colour in ((labels[ys, xs] == n, "red"), (grown[ys, xs] == n, "cyan")):
             for line in outlines(mask, offset):
-                ax.plot((line[:, 1] + 0.5) * scale, (line[:, 0] + 0.5) * scale, color=colour, lw=0.8)
+                y, x = to_full_res(line, scale).T
+                ax.plot(x, y, color=colour, lw=0.8)
         (oy, ox), (ch, cw) = c["origin_yx"], c["crop_hw"]
         ax.add_patch(Rectangle((ox, oy), cw, ch, fill=False, edgecolor="yellow", lw=0.8))
         cy, cx = centroids[n - 1]
@@ -188,13 +195,14 @@ def main(argv: list[str] | None = None) -> None:
         crop_hw = list(shapes[i])
         if any(abs(e - a) > 2 for e, a in zip(expected, crop_hw, strict=True)):
             mismatched.append(f"core {i}: file {crop_hw}, expected {expected}")
+        # Label pixel i covers full-res [i*s - s/2, i*s + s/2), cut to the slide.
         box = label_boxes[i - 1]
-        clipped = any(
-            box[a].start * s < origin[a] or box[a].stop * s > origin[a] + crop_hw[a] for a in (0, 1)
-        )
+        lo_px = [max(0, box[a].start * s - s / 2) for a in (0, 1)]
+        hi_px = [min(slide_hw[a], box[a].stop * s - s / 2) for a in (0, 1)]
+        clipped = any(lo_px[a] < origin[a] or hi_px[a] > origin[a] + crop_hw[a] for a in (0, 1))
         ys, xs = grown_boxes[i - 1]
         polygons = [
-            [[float(x), float(y)] for y, x in (line + 0.5) * s - np.array(origin)]
+            [[float(x), float(y)] for y, x in to_full_res(line, s) - np.array(origin)]
             for line in outlines(grown[ys, xs] == i, (ys.start, xs.start))
         ]
         results.append(
