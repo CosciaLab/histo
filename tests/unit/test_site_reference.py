@@ -154,6 +154,12 @@ def test_pin_stops_at_the_next_spec_of_a_shared_image():
     assert _pin("tifffile", "numpy=1.26.4,tifffile=2026.3.3;python=3.11") == "2026.3.3"
 
 
+def test_pin_from_a_pip_git_tag():
+    from site_reference import _pin
+
+    assert _pin("valis", "pip:,git+https://github.com/josenimo/valis@v1.2.1,numpy==1.26.4") == "1.2.1"
+
+
 def test_hash_image_tag_is_not_a_version():
     from site_reference import _version
 

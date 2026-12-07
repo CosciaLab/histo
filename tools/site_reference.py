@@ -219,8 +219,9 @@ def _conda_packages(conda: str) -> list[tuple[str, str]]:
 
 def _pin(package: str, conda: str) -> str:
     """The version the conda spec pins for the package, else ""."""
-    # Channel prefixes (bioconda::) and ;-joined specs of a shared image both occur in containers.tsv.
-    m = re.search(rf"(?:^|[,;:\s]){re.escape(package)}(?:\[[^\]]*\])?==?([^,;\s]+)", conda)
+    # Channel prefixes (bioconda::) and ;-joined specs of a shared image both occur in containers.tsv;
+    # a pip git spec (git+https://.../valis@v1.2.1) pins by tag.
+    m = re.search(rf"(?:^|[,;:/\s]){re.escape(package)}(?:\[[^\]]*\])?(?:==?|@v?)([^,;\s]+)", conda)
     return m.group(1) if m else ""
 
 
