@@ -110,7 +110,7 @@ The pipeline is built using [Nextflow](https://www.nextflow.io/) and outputs the
   - `{slide}_core001_region.json` and one per core: the region as polygons in the crop's
     pixels, the crop's origin and size, and `clipped` (the crop cuts the detected core).
   - `{slide}_core_regions.json`: `scale`, `crop_px`, `median_diameter_px`, `n_cores` and
-    `clipped`, the cores whose crop cuts them (also a log warning).
+    `clipped`, the cores whose crop cuts them (also a run-log warning that points at the PNG).
 - `preprocessing/dearray/sweep/`
   - `{slide}_sweep.tsv`: one row per downsample factor, best first, with its core count,
     median diameter, size spread, `crop_needed_px` (the crop that holds 95 % of regions whole),
@@ -137,8 +137,8 @@ HTML report then, so `{sample}_ashlar_qc/{sample}_ashlar_report.pdf` is where to
   - `images/`: the image. With `keep_projection`, also `<image>_projected`: the `nuclear` and
     `cell` channels Cellpose segmented, at full resolution.
   - `shapes/region_of_interest`: where segmentation ran. The tissue outline with
-    `use_tissue_segmentation`; on a TMA, the core's region, cut to that outline, which is then
-    kept as `region_of_interest_tissue`.
+    `use_tissue_segmentation`; on a TMA, the core's region, cut to the tissue outline when tissue
+    segmentation ran, which is then kept as `region_of_interest_tissue`.
   - `shapes/{m}_cells` (`segment_cells`): cell polygons, indexed by cell id.
   - `shapes/{m}_nuclei` (`segment_nuclei`): nucleus polygons. With both targets, its
     `linked_cell_id` names the cell holding at least half of the nucleus; null if none.

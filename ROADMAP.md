@@ -182,8 +182,7 @@ dearray-first happens, item 4 becomes "dearray the naive mosaic once per `dna` c
   sopa's CLI uses 0. Filtering belongs after aggregation (Cell filtering, above). Note:
   `sopa/cli/resolve.py` takes `min_area` in µm², the segmentation CLI in px².
 - **TMA cores can be split into several labels.** On `P06E05_TMA1` at k=6 some cores are 2–3
-  labels (top right: 1/2/3, 4/7, 5/6), so one core becomes several samples. Better core
-  detection was out of scope for core regions.
+  labels (top right: 1/2/3, 4/7, 5/6), so one core becomes several samples.
 - **Resource profiles are estimates** except `size_tiny`; rewrite from large-slide runs (`-with-tower`).
 
 ### Tooling

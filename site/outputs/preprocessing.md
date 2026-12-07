@@ -93,8 +93,10 @@ Core names come from the slide name, so a slide run with and without background 
 gives cores with the same names.
 
 `preprocessing/dearray/regions/`, with `use_tma_dearray`: the area each core is segmented in. A
-core's image can hold parts of its neighbours; only its own region is segmented, so no cell is
-counted twice. Check the overlay when cells look doubled or cut off at a core's edge.
+core's image can hold parts of its neighbours; only its own region is segmented, and regions
+never overlap, so no area is segmented twice. A cell right on the border between two touching
+cores can still be cut in two. Check the overlay when cells look doubled or cut off at a core's
+edge; the run log names cores whose image cuts them and points to it.
 
 | File                             | Holds                                                                         |
 | -------------------------------- | ----------------------------------------------------------------------------- |

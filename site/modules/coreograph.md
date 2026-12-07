@@ -61,7 +61,8 @@ stops and asks for `coreograph_args`.
 
 On a tightly packed array, a core's image also holds parts of its neighbours. So each core is
 segmented only in its own region: the core as found, grown by half a core diameter, with every
-pixel going to the nearest core. Regions never overlap, so no cell is counted twice. Core images
+pixel going to the nearest core. Regions never overlap, so no area is segmented twice; a cell
+lying right on the border between two touching cores can still be cut in two. Core images
 are cut large enough to hold most regions whole, at most two core diameters wide. What lies
 outside the region is also ignored when channels are rescaled for Cellpose and when VirTues
 summarises the tissue.

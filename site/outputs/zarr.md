@@ -20,7 +20,8 @@ single file. To read it in Python, see
 ├── shapes/
 │   ├── image_patches      the patch grid segmentation ran on
 │   ├── region_of_interest where segmentation ran: the tissue outline with use_tissue_segmentation;
-│   │                      on a TMA, the core's region, cut to the tissue outline
+│   │                      on a TMA, the core's region, cut to the tissue outline when
+│   │                      tissue segmentation ran
 │   ├── region_of_interest_tissue  on a TMA with use_tissue_segmentation: the tissue outline
 │   ├── {m}_cells          cell outlines, with segment_cells
 │   ├── {m}_nuclei         nucleus outlines, with segment_nuclei

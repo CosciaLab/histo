@@ -95,8 +95,9 @@ do not support.
 
 On a tight array a crop also holds parts of its neighbours, so each core is segmented only in its
 own region: its detected outline grown by half a core diameter, each pixel going to the nearest
-core. No cell is counted twice. The sweep sets `--buffer` so crops hold these regions, up to two
-core diameters. Projection percentiles and VirTues tissue statistics also come from the region
+core. Regions never overlap, so no area is segmented twice; a cell lying on the boundary between
+touching cores can still be split. The sweep sets `--buffer` so crops hold these regions, up to
+two core diameters. Projection percentiles and VirTues tissue statistics also come from the region
 only. Check `preprocessing/dearray/regions/{slide}_core_regions.png`.
 
 ### When stitching or registration looks wrong
