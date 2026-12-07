@@ -30,7 +30,7 @@ process COREOGRAPH_SELECT {
     stub:
     def prefix = task.ext.prefix ?: "${meta.id}"
     """
-    echo '{"downsample_factor": 5, "warning": null}' > ${prefix}_selection.json
+    echo '{"downsample_factor": 5, "buffer": 2.0, "warning": null}' > ${prefix}_selection.json
     touch ${prefix}_sweep.tsv
     touch ${prefix}_sweep_overlays.png
     """
