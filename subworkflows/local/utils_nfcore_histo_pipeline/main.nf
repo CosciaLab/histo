@@ -789,6 +789,10 @@ def validateParams(params) {
         assert params.tma_core_diameter_mm > 0 :
             "tma_core_diameter_mm must be greater than 0. Got: ${params.tma_core_diameter_mm}"
     }
+    // CORE_REGIONS assumes one crop size per slide, which --tissue mode does not give.
+    assert !(params.use_tma_dearray && '--tissue' in (params.coreograph_args ?: '').tokenize(' ')) :
+        "Coreograph --tissue mode sizes each crop separately, which core regions do not support. " +
+        "Remove --tissue from coreograph_args."
 
     // QC clusters on the mean, and a repeated statistic would write duplicate columns.
     if (params.quantification_statistics != null) {
