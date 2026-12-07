@@ -31,8 +31,8 @@ def score(m: dict) -> float:
 
 
 def buffer_for(m: dict) -> float:
-    crop = min(m["crop_needed_px"], 2 * m["core_px_at_k"])
-    # Coreograph crops round(1.2 * blob_radius * buffer); rounding up keeps the crop >= target.
+    # Coreograph crops round(1.2 * blob_radius * buffer); rounding both up keeps the crop >= target.
+    crop = math.ceil(min(m["crop_needed_px"], 2 * m["core_px_at_k"]))
     return math.ceil(100 * crop / (1.2 * m["blob_radius_px"])) / 100
 
 
@@ -79,6 +79,11 @@ def main(argv: list[str] | None = None) -> None:
     args = parser.parse_args(argv)
 
     metrics = [json.loads(p.read_text()) for p in args.metrics]
+    if any("blob_radius_px" not in m or "crop_needed_px" not in m for m in metrics):
+        sys.exit(
+            f"{args.prefix}: the sweep metrics predate this pipeline version (no blob_radius_px or "
+            "crop_needed_px). COREOGRAPH_DETECT must re-run: run without -resume, or delete its cached work dirs."
+        )
     best = choose(metrics)
     if score(best) == math.inf:
         sys.exit(

@@ -63,6 +63,11 @@ class TestBuffer:
         assert round(30 * 1.2 * b) >= 50
         assert round(b, 2) == b
 
+    def test_fractional_crop_rounds_up(self):
+        # 50.4 px must crop 51, not round(1.2 * 42 * 1.0) = 50.
+        b = buffer_for({"crop_needed_px": 50.4, "core_px_at_k": 100, "blob_radius_px": 42})
+        assert round(1.2 * 42 * b) >= 51
+
     def test_buffer_capped_at_two_diameters(self):
         b = buffer_for({"crop_needed_px": 500, "core_px_at_k": 100, "blob_radius_px": 50})
         assert b == math.ceil(100 * 200 / 60) / 100
@@ -113,6 +118,15 @@ class TestMain:
         assert selection["downsample_factor"] == 4
         assert "6 cores" in selection["warning"]
         assert "6 cores" in capsys.readouterr().err
+
+    def test_metrics_before_crop_keys_exit(self, tmp_path, monkeypatch):
+        old = {
+            k: v for k, v in m(4, 4, 0, 0.03, 0.02).items() if k not in ("blob_radius_px", "crop_needed_px")
+        }
+        args = write_sweep(tmp_path, [old])
+        monkeypatch.chdir(tmp_path)
+        with pytest.raises(SystemExit, match="predate this pipeline version"):
+            main(args)
 
     def test_all_zero_cores_exits(self, tmp_path, monkeypatch):
         args = write_sweep(tmp_path, [m(k, 0, 1, None, None) for k in (3, 4, 5)])
