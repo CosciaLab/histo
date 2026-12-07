@@ -234,3 +234,22 @@ def test_project_channels_mask_matches(tmp_path):
     inner[21:99, 11:49] = True
     assert mask[inner].all()
     assert not mask[~expected].any()
+
+
+def test_ring_region_keeps_its_hole():
+    """A core grown around another: the ring's hole is a contour too and must stay a hole."""
+    from core_regions import grow_labels, region_polygons
+    from set_core_region import core_region
+    from shapely.geometry import Point
+
+    yy, xx = np.mgrid[:100, :100]
+    r = np.hypot(yy - 50, xx - 50)
+    labels = np.zeros((100, 100), dtype=np.int32)
+    labels[(r >= 20) & (r <= 30)] = 1
+    labels[r <= 8] = 2
+    grown = grow_labels(labels, 5)
+
+    regions = {i: core_region(region_polygons(grown, i, 1, (0, 0)), 100, 100) for i in (1, 2)}
+    assert regions[1].intersection(regions[2]).area < 1e-6
+    for i, roi in regions.items():
+        assert all(roi.contains(Point(x, y)) for y, x in np.argwhere(labels == i))

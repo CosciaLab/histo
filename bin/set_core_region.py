@@ -35,12 +35,16 @@ def polygonal(geom):
 
 
 def core_region(polygons, width, height):
-    """The core's contours as one geometry, cut to the image; fragments are one ROI, not several."""
+    """The core's contours as one geometry, cut to the image; fragments are one ROI, not several.
+
+    Contours are joined even-odd: a hole's contour cuts it out, so a core grown around
+    another never covers it.
+    """
     import shapely
     from shapely.geometry import Polygon, box
 
-    merged = shapely.union_all([shapely.make_valid(Polygon(p)) for p in polygons])
-    return polygonal(merged.intersection(box(0, 0, width, height)))
+    merged = shapely.symmetric_difference_all([shapely.make_valid(Polygon(p)) for p in polygons])
+    return polygonal(shapely.make_valid(merged).intersection(box(0, 0, width, height)))
 
 
 def source_image(sdata) -> str:

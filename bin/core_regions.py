@@ -96,6 +96,15 @@ def outlines(mask: np.ndarray, offset: tuple[int, int]) -> list[np.ndarray]:
     return [c - 1 + np.array(offset) for c in find_contours(np.pad(mask, 1).astype(float), 0.5)]
 
 
+def region_polygons(grown: np.ndarray, i: int, s: int, origin) -> list[list[list[float]]]:
+    """Region i's contours as [x, y] in its crop's full-res pixels; holes are contours too."""
+    ys, xs = ndimage.find_objects(grown, max_label=i)[i - 1]
+    return [
+        [[float(x), float(y)] for y, x in to_full_res(line, s) - np.array(origin)]
+        for line in outlines(grown[ys, xs] == i, (ys.start, xs.start))
+    ]
+
+
 def core_number(path: Path) -> int:
     m = re.search(r"_core(\d+)\.", path.name)
     if m is None:
@@ -196,7 +205,6 @@ def main(argv: list[str] | None = None) -> None:
     shapes = {i: image_hw(f) for i, f in cores.items()}
     d = max(max(hw) for hw in shapes.values())
     label_boxes = ndimage.find_objects(labels)
-    grown_boxes = ndimage.find_objects(grown)
     results, mismatched = [], []
     for i in range(1, n + 1):
         c = centroids[i - 1]
@@ -212,11 +220,8 @@ def main(argv: list[str] | None = None) -> None:
         lo_px = [max(0, box[a].start * s - s / 2) for a in (0, 1)]
         hi_px = [min(slide_hw[a], box[a].stop * s - s / 2) for a in (0, 1)]
         clipped = any(lo_px[a] < origin[a] or hi_px[a] > origin[a] + crop_hw[a] for a in (0, 1))
-        ys, xs = grown_boxes[i - 1]
-        polygons = [
-            [[float(x), float(y)] for y, x in to_full_res(line, s) - np.array(origin)]
-            for line in outlines(grown[ys, xs] == i, (ys.start, xs.start))
-        ]
+        # No overlap check: one label image, joined even-odd by SET_CORE_REGION, cannot overlap.
+        polygons = region_polygons(grown, i, s, origin)
         results.append(
             {"core": i, "origin_yx": origin, "crop_hw": crop_hw, "clipped": clipped, "polygons": polygons}
         )
