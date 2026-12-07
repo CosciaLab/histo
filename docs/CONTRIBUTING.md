@@ -263,8 +263,8 @@ produce the same pixels, since subtraction has no whole-slide term, but subtract
 only a slide-sized before-image that cannot be paired with a core-sized store, and the
 comparison then silently does not happen.
 
-`CORE_REGIONS` runs per slide beside `BACKSUB` and feeds `SET_CORE_REGION` directly; the map
-draws it inline.
+`CORE_REGIONS` runs per slide beside `BACKSUB` and feeds `SET_CORE_REGION` directly. The map
+draws it before `BACKSUB` as a schematic and omits its edge to `SET_CORE_REGION`.
 
 ## Use of AI and LLMs
 

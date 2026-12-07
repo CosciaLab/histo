@@ -13,6 +13,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from functools import reduce
 from pathlib import Path
 
 from virtues_stats import to_image_pixels
@@ -43,7 +44,10 @@ def core_region(polygons, width, height):
     import shapely
     from shapely.geometry import Polygon, box
 
-    merged = shapely.symmetric_difference_all([shapely.make_valid(Polygon(p)) for p in polygons])
+    # Pairwise, not symmetric_difference_all: deprecated in shapely 2.1 and may be redefined.
+    merged = reduce(
+        shapely.symmetric_difference, [shapely.make_valid(Polygon(p)) for p in polygons], Polygon()
+    )
     return polygonal(shapely.make_valid(merged).intersection(box(0, 0, width, height)))
 
 

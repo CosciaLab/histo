@@ -253,3 +253,21 @@ def test_ring_region_keeps_its_hole():
     assert regions[1].intersection(regions[2]).area < 1e-6
     for i, roi in regions.items():
         assert all(roi.contains(Point(x, y)) for y, x in np.argwhere(labels == i))
+
+
+@pytest.mark.filterwarnings("error::DeprecationWarning:shapely")
+def test_island_in_own_hole_is_kept():
+    """Three nested contours of one label: the innermost island is part of the region again."""
+    from core_regions import region_polygons
+    from set_core_region import core_region
+    from shapely.geometry import Point
+
+    yy, xx = np.mgrid[:100, :100]
+    r = np.hypot(yy - 50, xx - 50)
+    grown = ((r <= 8) | ((r >= 20) & (r <= 30))).astype(np.int32)
+    polygons = region_polygons(grown, 1, 1, (0, 0))
+    assert len(polygons) == 3  # outer edge, hole, island
+
+    roi = core_region(polygons, 100, 100)
+    assert all(roi.contains(Point(x, y)) for y, x in np.argwhere(grown == 1))
+    assert not roi.contains(Point(50, 35))  # the gap between ring and island

@@ -78,11 +78,13 @@ TIFFs of the slide (headers only) and the stitched slide (header only).
 - Core N is label N (Coreograph numbers cores in label order).
 - Writes per core `{core}_region.geojson` in crop pixel coordinates, clipped to the crop;
   `{slide}_core_regions.png` (regions, crop boxes, numbers); `{slide}_core_regions.json`
-  (per core: origin, crop size, region area, clipped; per slide: overlap count, clipped
-  count). "Clipped" means the crop cuts the detected core itself (tissue lost), not just
-  its grown margin; otherwise ~5% of cores would warn on every slide by design.
-- Fails if label count and centroid count differ, if any regions overlap, or if a uint8
-  label image is used with more than 255 cores. Warns per clipped core.
+  (per core: origin, crop size, region area, clipped; per slide: clipped count). "Clipped"
+  means the crop cuts the detected core itself (tissue lost), not just its grown margin;
+  otherwise ~5% of cores would warn on every slide by design.
+- Regions cannot overlap: they come from one label raster, and SET_CORE_REGION joins each
+  core's contours even-odd, so holes stay holes. No overlap check or count.
+- Fails if label count and centroid count differ, or if a uint8 label image is used with
+  more than 255 cores. Warns per clipped core.
 - Container: an existing image that has scikit-image, tifffile, shapely and matplotlib. No
   new image.
 
