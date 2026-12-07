@@ -35,8 +35,9 @@ process CORE_REGIONS {
     stub:
     def prefix = task.ext.prefix ?: "${meta.id}"
     """
+    shopt -s nocasematch  # the core id rule of preprocess_images/main.nf
     for f in ${cores}; do
-        touch "\${f%%.*}_region.json"
+        if [[ \$f =~ ^(.*)\\.ome\\.tiff?\$ || \$f =~ ^(.*)\\.tiff?\$ ]]; then touch "\${BASH_REMATCH[1]}_region.json"; fi
     done
     touch ${prefix}_core_regions.png
     echo '{"clipped": []}' > ${prefix}_core_regions.json

@@ -232,7 +232,8 @@ def main(argv: list[str] | None = None) -> None:
         )
 
     for r in results:
-        stem = cores[r["core"]].name.split(".", 1)[0]
+        # The core id rule of preprocess_images/main.nf, so slide ids may contain dots.
+        stem = re.sub(r"(?i)\.(ome\.)?tiff?$", "", cores[r["core"]].name)
         Path(f"{stem}_region.json").write_text(json.dumps(r) + "\n")
     clipped = [r["core"] for r in results if r["clipped"]]
     summary = {

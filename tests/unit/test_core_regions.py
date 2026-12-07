@@ -265,6 +265,20 @@ def test_outputs_written(tmp_path, monkeypatch):
     assert max(imread(png).shape[:2]) <= 1024
 
 
+def test_dotted_slide_id_names_regions(tmp_path, monkeypatch):
+    """Region files take the core id as the pipeline does: only the .tif/.ome.tif suffix goes."""
+    argv = write_tma(tmp_path)
+    i = argv.index("--cores") + 1
+    for n in range(len(CORES)):
+        core = tmp_path / f"S_core{n + 1:03d}.ome.tif"
+        argv[i + n] = str(core.rename(tmp_path / f"TMA1.v9_core{n + 1:03d}.OME.TIFF"))
+    monkeypatch.chdir(tmp_path)
+    main(argv)
+    assert sorted(p.name for p in tmp_path.glob("*_region.json")) == [
+        f"TMA1.v9_core{n:03d}_region.json" for n in range(1, len(CORES) + 1)
+    ]
+
+
 @pytest.mark.parametrize(
     "shapes,label_hw,expected",
     [

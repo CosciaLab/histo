@@ -262,7 +262,7 @@ nextflow_workflow {
         }
     }
 
-    test("two slides each get their own sweep") {
+    test("two slides each get their own sweep; a dotted slide id survives") {
 
         when {
             params {
@@ -287,13 +287,13 @@ nextflow_workflow {
                         []
                     ],
                     [
-                        [ id: 'slideB', cycle_number: 1 ],
+                        [ id: 'slide.B', cycle_number: 1 ],
                         file("\${projectDir}/tests/stub_data/cycle01.ome.tiff", checkIfExists: true),
                         [],
                         []
                     ],
                     [
-                        [ id: 'slideB', cycle_number: 2 ],
+                        [ id: 'slide.B', cycle_number: 2 ],
                         file("\${projectDir}/tests/stub_data/cycle02.ome.tiff", checkIfExists: true),
                         [],
                         []
@@ -305,7 +305,7 @@ nextflow_workflow {
                         file("\${projectDir}/tests/stub_data/markers.csv", checkIfExists: true)
                     ],
                     [
-                        [ id: 'slideB' ],
+                        [ id: 'slide.B' ],
                         file("\${projectDir}/tests/stub_data/markers.csv", checkIfExists: true)
                     ]
                 )
@@ -324,9 +324,10 @@ nextflow_workflow {
                 { assert ran.count { it.contains('COREOGRAPH_SELECT') } == 2 },
                 { assert ran.count { it ==~ /.*:COREOGRAPH \(.*\)/ } == 2 },
                 { assert metas.collect { it.id }.sort() == [
-                    'slideA_core001', 'slideA_core002', 'slideB_core001', 'slideB_core002',
+                    'slide.B_core001', 'slide.B_core002', 'slideA_core001', 'slideA_core002',
                 ] },
-                { assert metas.every { it.id.startsWith(it.slide + '_core') } }
+                { assert metas.every { it.id.startsWith(it.slide + '_core') } },
+                { assert workflow.out.regions.collect { it[0].id }.sort() == metas.collect { it.id }.sort() }
             )
         }
     }
