@@ -80,10 +80,10 @@ def read_background(path: Path, channel: int, label_hw: tuple[int, int], k: int)
 
 
 def image_hw(path: Path) -> tuple[int, int]:
-    """(height, width) of the first series, from the header."""
+    """(height, width) of the first page; skips the OME series parse, slow on network shares."""
     with tifffile.TiffFile(path) as tif:
-        h, w = tif.series[0].shape[-2:]
-    return int(h), int(w)
+        page = tif.pages.first
+        return int(page.imagelength), int(page.imagewidth)
 
 
 def to_full_res(rc: np.ndarray, s: int) -> np.ndarray:
@@ -115,12 +115,14 @@ def write_overlay(path, bg, slide_hw, labels, grown, scale, centroids, cores, ti
     px = 1024 / max(h, w)
     fig = plt.figure(figsize=(w * px / 100, h * px / 100), dpi=100)
     ax = fig.add_axes((0, 0, 1, 1))
-    top = np.percentile(bg, 99.9) or 1.0
+    tissue = bg[bg > 0]
+    lo, hi = np.percentile(tissue, [1, 99.5]) if tissue.size else (0.0, 1.0)
+    shown = np.clip((bg - lo) / (hi - lo), 0, 1) if hi > lo else (bg > 0).astype(float)
     # Pyramid levels are floor(full / 2^j), so scale by the power of 2, not to the slide's size.
     # Drawn in the labels' frame (pixel i centred on i*f); for averaged levels the error is f/2.
     f = 2 ** round(math.log2(w / bg.shape[1]))
     extent = (-f / 2, (bg.shape[1] - 0.5) * f, (bg.shape[0] - 0.5) * f, -f / 2)
-    ax.imshow(np.clip(bg / top, 0, 1), cmap="gray", extent=extent, interpolation="nearest")
+    ax.imshow(shown, cmap="gray", extent=extent, interpolation="nearest")
     boxes = ndimage.find_objects(grown)
     for c in cores:
         n = c["core"]

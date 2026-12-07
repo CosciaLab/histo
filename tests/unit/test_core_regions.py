@@ -5,7 +5,7 @@ import json
 import numpy as np
 import pytest
 import tifffile
-from core_regions import background_level, crop_needed_px, grow_labels, main
+from core_regions import background_level, crop_needed_px, grow_labels, image_hw, main
 from skimage.measure import points_in_poly, regionprops
 
 R = 10
@@ -268,3 +268,12 @@ def test_outputs_written(tmp_path, monkeypatch):
 )
 def test_background_level(shapes, label_hw, expected):
     assert background_level(shapes, label_hw) == expected
+
+
+@pytest.mark.parametrize("axes", ["CYX", "YX"])
+def test_image_hw_pyramid(tmp_path, axes):
+    full = np.zeros((2, 50, 70) if axes == "CYX" else (50, 70), dtype=np.uint16)
+    with tifffile.TiffWriter(tmp_path / "p.ome.tif", ome=True) as tw:
+        tw.write(full, subifds=1, metadata={"axes": axes})
+        tw.write(full[..., ::2, ::2], subfiletype=1)
+    assert image_hw(tmp_path / "p.ome.tif") == (50, 70)
