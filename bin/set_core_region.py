@@ -3,9 +3,9 @@
 
 Writes `region_of_interest` as one (Multi)Polygon in image pixels, carrying the image's
 transformations. sopa then clips patches to it and fills pixels outside with the channel
-mean, so neighbouring cores in the crop are never segmented. sopa's tissue ROI, if any, is
-moved to `region_of_interest_tissue` and the core's region is cut to it; a rerun reads that
-copy, so it never intersects with its own previous output.
+mean, so neighbouring cores in the crop are never segmented. With --use-tissue, sopa's
+tissue ROI is moved to `region_of_interest_tissue` and the core's region is cut to it; a
+rerun reads that copy, so it never intersects with its own previous output.
 """
 
 from __future__ import annotations
@@ -54,27 +54,37 @@ def source_image(sdata) -> str:
     return candidates[0]
 
 
-def tissue_element(sdata):
-    """sopa's tissue ROI, or None. Kept under its own key so a rerun never meets its own core ROI."""
+def _delete(sdata, key):
+    del sdata[key]
+    sdata.delete_element_from_disk(key)
+
+
+def tissue_element(sdata, use_tissue: bool):
+    """sopa's tissue ROI, or None; kept under its own key so a rerun never meets its own core ROI.
+
+    An unmarked `region_of_interest` was written by tissue segmentation after our last run,
+    so it is always the freshest and replaces any earlier copy.
+    """
     import geopandas as gpd
     from spatialdata.models import ShapesModel
     from spatialdata.transformations import get_transformation
 
-    if TISSUE_COPY in sdata.shapes:
-        return sdata.shapes[TISSUE_COPY]
-    if TISSUE_KEY not in sdata.shapes:
-        return None
-    roi = sdata.shapes[TISSUE_KEY]
-    if MARKER in roi.columns and (roi[MARKER] == CORE_SOURCE).all():
-        return None
-    sdata[TISSUE_COPY] = ShapesModel.parse(
-        gpd.GeoDataFrame(geometry=list(roi.geometry)), transformations=get_transformation(roi, get_all=True)
-    )
-    sdata.write_element(TISSUE_COPY)
-    return sdata.shapes[TISSUE_COPY]
+    roi = sdata.shapes.get(TISSUE_KEY)
+    fresh = roi is not None and not (MARKER in roi.columns and (roi[MARKER] == CORE_SOURCE).all())
+    if TISSUE_COPY in sdata.shapes and (fresh or not use_tissue):
+        _delete(sdata, TISSUE_COPY)
+    if not use_tissue:
+        return None  # the caller overwrites an unmarked ROI
+    if fresh:
+        sdata[TISSUE_COPY] = ShapesModel.parse(
+            gpd.GeoDataFrame(geometry=list(roi.geometry)),
+            transformations=get_transformation(roi, get_all=True),
+        )
+        sdata.write_element(TISSUE_COPY)
+    return sdata.shapes.get(TISSUE_COPY)
 
 
-def set_core_region(sdata_path: Path, region_path: Path):
+def set_core_region(sdata_path: Path, region_path: Path, use_tissue: bool = False):
     """Write the core's ROI into the store and return it."""
     import geopandas as gpd
     import shapely
@@ -99,7 +109,7 @@ def set_core_region(sdata_path: Path, region_path: Path):
     roi = core_region(region["polygons"], width, height)
     if roi.is_empty:
         sys.exit(f"[set_core_region] {name}: the core's region lies outside the {width}x{height} image")
-    tissue = tissue_element(sdata)
+    tissue = tissue_element(sdata, use_tissue)
     if tissue is not None:
         roi = polygonal(
             roi.intersection(shapely.make_valid(shapely.union_all(to_image_pixels(tissue, image))))
@@ -115,8 +125,7 @@ def set_core_region(sdata_path: Path, region_path: Path):
         transformations=get_transformation(image, get_all=True),
     )
     if TISSUE_KEY in sdata.shapes:
-        del sdata[TISSUE_KEY]
-        sdata.delete_element_from_disk(TISSUE_KEY)
+        _delete(sdata, TISSUE_KEY)
     sdata[TISSUE_KEY] = element
     sdata.write_element(TISSUE_KEY)
 
@@ -133,8 +142,14 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--sdata", required=True, type=Path, help="SpatialData .zarr store of one core")
     ap.add_argument("--region", required=True, type=Path, help="CORE_REGIONS {core}_region.json")
+    ap.add_argument(
+        "--use-tissue",
+        action=argparse.BooleanOptionalAction,
+        default=False,
+        help="cut the region to sopa's tissue ROI; off deletes any stale tissue ROI",
+    )
     args = ap.parse_args(argv)
-    set_core_region(args.sdata, args.region)
+    set_core_region(args.sdata, args.region, args.use_tissue)
     return 0
 
 

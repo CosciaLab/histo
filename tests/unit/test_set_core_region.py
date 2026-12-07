@@ -46,10 +46,28 @@ def write_region(tmp_path, polygons, core=3, crop_hw=(100, 100)):
     return p
 
 
-def run(store, region):
+def run(store, region, *flags):
     from set_core_region import main
 
-    main(["--sdata", str(store), "--region", str(region)])
+    main(["--sdata", str(store), "--region", str(region), *flags])
+
+
+def put_tissue(store, roi, roi_scale):
+    """Overwrite region_of_interest as sopa's tissue segmentation does: unmarked, at a coarse scale."""
+    import geopandas as gpd
+    import spatialdata as sd
+    from shapely.affinity import scale
+    from spatialdata.models import ShapesModel
+    from spatialdata.transformations import Scale
+
+    s = sd.read_zarr(store)
+    del s[KEY]
+    s.delete_element_from_disk(KEY)
+    s[KEY] = ShapesModel.parse(
+        gpd.GeoDataFrame(geometry=[scale(roi, 1 / roi_scale, 1 / roi_scale, origin=(0, 0))]),
+        transformations={"global": Scale([roi_scale, roi_scale], axes=("x", "y"))},
+    )
+    s.write_element(KEY)
 
 
 def tissue_in_pixels(sdata):
@@ -93,7 +111,7 @@ def test_writes_region_in_image_pixels(tmp_path):
 def test_intersects_existing_roi(tmp_path):
     """sopa's ROI lives in its coarsest level's pixels; it must be brought to image pixels first."""
     store = write_store(tmp_path, roi=box(40, 0, 100, 100), roi_scale=4)
-    run(store, write_region(tmp_path, [box(0, 0, 60, 60)]))
+    run(store, write_region(tmp_path, [box(0, 0, 60, 60)]), "--use-tissue")
 
     s, roi = read_roi(store)
     assert len(roi) == 1
@@ -105,8 +123,8 @@ def test_intersects_existing_roi(tmp_path):
 def test_rerun_replaces_previous_core_region(tmp_path, tissue):
     """On -resume the store holds the last core ROI; a new region must replace it, not shrink it."""
     store = write_store(tmp_path, roi=tissue, roi_scale=4)
-    run(store, write_region(tmp_path, [box(0, 0, 60, 60)]))
-    run(store, write_region(tmp_path, [box(40, 40, 100, 100)]))
+    run(store, write_region(tmp_path, [box(0, 0, 60, 60)]), "--use-tissue")
+    run(store, write_region(tmp_path, [box(40, 40, 100, 100)]), "--use-tissue")
 
     s, roi = read_roi(store)
     expected = box(40, 40, 100, 100) if tissue is None else box(40, 40, 90, 100)
@@ -123,6 +141,38 @@ def test_no_existing_roi_writes_core_region(tmp_path):
 
     _, roi = read_roi(store)
     assert roi.geometry.iloc[0].equals(box(10, 20, 50, 100))
+
+
+def test_new_tissue_roi_replaces_stale_copy(tmp_path):
+    """Tissue segmentation re-run on -resume writes a fresh unmarked ROI; it must win over the old copy."""
+    store = write_store(tmp_path, roi=box(0, 0, 90, 100), roi_scale=4)
+    region = write_region(tmp_path, [box(0, 0, 100, 100)])
+    run(store, region, "--use-tissue")
+    put_tissue(store, box(0, 0, 50, 100), roi_scale=4)
+    run(store, region, "--use-tissue")
+
+    s, roi = read_roi(store)
+    assert roi.geometry.iloc[0].normalize().equals(box(0, 0, 50, 100).normalize())
+    assert tissue_in_pixels(s).normalize().equals(box(0, 0, 50, 100).normalize())
+
+
+def test_no_use_tissue_ignores_and_removes_tissue(tmp_path):
+    """Tissue segmentation turned off: a stale copy or unmarked ROI must not cut the core region."""
+    store = write_store(tmp_path, roi=box(0, 0, 50, 100), roi_scale=4)
+    region = write_region(tmp_path, [box(0, 0, 100, 100)])
+    run(store, region)  # default: no tissue, though an unmarked ROI exists
+
+    s, roi = read_roi(store)
+    assert roi.geometry.iloc[0].equals(box(0, 0, 100, 100))
+    assert TISSUE_COPY not in s.shapes
+
+    put_tissue(store, box(0, 0, 50, 100), roi_scale=4)
+    run(store, region, "--use-tissue")  # leaves a copy behind
+    run(store, region, "--no-use-tissue")
+
+    s, roi = read_roi(store)
+    assert roi.geometry.iloc[0].equals(box(0, 0, 100, 100))
+    assert TISSUE_COPY not in s.shapes
 
 
 def test_crop_shape_mismatch_exits(tmp_path):
@@ -161,7 +211,7 @@ def test_source_image_choice():
 def test_empty_intersection_exits(tmp_path):
     store = write_store(tmp_path, roi=box(80, 80, 100, 100), roi_scale=4)
     with pytest.raises(SystemExit) as e:
-        run(store, write_region(tmp_path, [box(0, 0, 50, 50)], core=3))
+        run(store, write_region(tmp_path, [box(0, 0, 50, 50)], core=3), "--use-tissue")
     msg = str(e.value)
     assert "core 3" in msg and "C3.zarr" in msg
     assert "tissue segmentation found no tissue inside" in msg

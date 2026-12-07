@@ -17,10 +17,12 @@ process SET_CORE_REGION {
     path "versions.yml"              , emit: versions
 
     script:
+    def args = task.ext.args ?: ""
     """
     set_core_region.py \\
         --sdata ${sdata_path} \\
-        --region ${region}
+        --region ${region} \\
+        ${args}
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":
