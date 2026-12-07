@@ -106,6 +106,8 @@ nextflow_workflow {
                 // One region per core, keyed exactly like the images, so histo.nf can join them.
                 { assert workflow.out.regions.collect { it[0] }.sort(false) { it.id } == metas.sort(false) { it.id } },
                 { assert workflow.out.regions.every { it[1].endsWith("${it[0].id}_region.json") } },
+                // The stub clips no core, so its summary is read without a clipping warning.
+                { assert !workflow.stdout.any { it.contains('are clipped by their crop') } },
                 // The Coreograph stub emits two cores, so one slide becomes two samples.
                 { assert workflow.out.images.size() == 2 },
                 // No file extension in core IDs: they become zarr names and merged element prefixes.

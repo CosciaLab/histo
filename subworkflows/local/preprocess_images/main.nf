@@ -104,6 +104,19 @@ workflow PREPROCESS_IMAGES {
         }
         CORE_REGIONS(ch_core_regions)
 
+        // A clipped core loses edge cells, and the script's own warning only reaches .command.err.
+        // subscribe: a side effect on its own branch of the channel, so the region join is not held up.
+        CORE_REGIONS.out.report.subscribe { meta, _png, summary ->
+            def clipped = new groovy.json.JsonSlurper().parse(summary).clipped
+            if (clipped) {
+                def ids = clipped.collect { n -> "${meta.id}_core${String.format('%03d', n as Integer)}" }.join(', ')
+                log.warn(
+                    "${meta.id}: cores ${ids} are clipped by their crop; cells at their edges are lost. " +
+                    "See preprocessing/dearray/regions/${meta.id}_core_regions.png"
+                )
+            }
+        }
+
         // Core id comes from the patched module's {slide}_core001 filename; strip both
         // .tif and .ome.tif (Coreograph 2.4.6), or ".ome" leaks into ids and zarr names.
         ch_dearrayed = COREOGRAPH.out.cores

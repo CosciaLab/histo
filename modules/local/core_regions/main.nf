@@ -39,6 +39,6 @@ process CORE_REGIONS {
         touch "\${f%%.*}_region.json"
     done
     touch ${prefix}_core_regions.png
-    touch ${prefix}_core_regions.json
+    echo '{"clipped": []}' > ${prefix}_core_regions.json
     """
 }
