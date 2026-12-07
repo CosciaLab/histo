@@ -157,16 +157,24 @@ def test_origins_reproduce_coreograph(tmp_path, monkeypatch, d):
 
 
 def test_polygon_holds_its_tissue_and_no_neighbours(tmp_path, monkeypatch):
-    """Tissue read from each core TIFF (channel 0 = core id) lies in that core's polygon only."""
-    regions, _ = run(tmp_path, monkeypatch, write_tma(tmp_path))
-    for n in regions:
+    # d=400: crops 1 and 2 each hold part of the other core, so exclusion inside a crop is tested.
+    regions, _ = run(tmp_path, monkeypatch, write_tma(tmp_path, 400))
+    ids_full = full_res_cores()
+    neighbour_in_crop = False
+    for n, r in regions.items():
+        # Containment: core n's tissue, read from its own TIFF (channel 0 = core id).
         with tifffile.TiffFile(tmp_path / f"S_core{n:03d}.ome.tif") as tif:
             ids = tif.asarray()[0]
-        for m in np.unique(ids[ids > 0]):
-            yy, xx = np.nonzero(ids == m)
-            pts = np.column_stack([xx, yy])
-            inside = np.any([points_in_poly(pts, p) for p in regions[n]["polygons"]], axis=0)
-            assert inside.all() if m == n else not inside.any(), (n, m)
+        neighbour_in_crop |= bool(np.any((ids > 0) & (ids != n)))
+        yy, xx = np.nonzero(ids == n)
+        inside = np.any([points_in_poly(np.column_stack([xx, yy]), p) for p in r["polygons"]], axis=0)
+        assert inside.all(), n
+        # Exclusion: no other core's tissue anywhere on the slide, polygons in slide coordinates.
+        polys = [np.array(p) + np.array(r["origin_yx"][::-1]) for p in r["polygons"]]
+        yy, xx = np.nonzero((ids_full > 0) & (ids_full != n))
+        pts = np.column_stack([xx, yy])
+        assert not np.any([points_in_poly(pts, p) for p in polys]), n
+    assert neighbour_in_crop
 
 
 def test_polygon_centred_on_tissue(tmp_path, monkeypatch):
