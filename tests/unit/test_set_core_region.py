@@ -1,0 +1,126 @@
+"""Tests for bin/set_core_region.py on real SpatialData stores built in tmp_path."""
+
+import json
+
+import numpy as np
+import pytest
+from shapely.geometry import box
+
+pytest.importorskip("spatialdata")
+
+KEY = "region_of_interest"
+
+
+def write_store(tmp_path, transform=None, roi=None, roi_scale=1, shape=(2, 100, 100)):
+    """A 2-level store; the ROI is kept 1/roi_scale in size with Scale(roi_scale), as sopa's tissue() does."""
+    import geopandas as gpd
+    import spatialdata as sd
+    from shapely.affinity import scale
+    from spatialdata.models import Image2DModel, ShapesModel
+    from spatialdata.transformations import Scale
+
+    image = Image2DModel.parse(
+        np.zeros(shape, dtype=np.uint16),
+        dims=("c", "y", "x"),
+        c_coords=["DNA_1", "CD45"],
+        scale_factors=[2],
+        transformations=transform,
+    )
+    shapes = {}
+    if roi is not None:
+        shapes[KEY] = ShapesModel.parse(
+            gpd.GeoDataFrame(geometry=[scale(roi, 1 / roi_scale, 1 / roi_scale, origin=(0, 0))]),
+            transformations={"global": Scale([roi_scale, roi_scale], axes=("x", "y"))},
+        )
+    path = tmp_path / "C3.zarr"
+    sd.SpatialData(images={"C3": image}, shapes=shapes).write(path)
+    return path
+
+
+def write_region(tmp_path, polygons, core=3):
+    """A CORE_REGIONS JSON; polygons in crop pixels, possibly overshooting the crop."""
+    p = tmp_path / f"slide_core{core}_region.json"
+    region = {"core": core, "origin_yx": [500, 700], "crop_hw": [100, 100], "clipped": False}
+    p.write_text(json.dumps({**region, "polygons": [list(map(list, g.exterior.coords)) for g in polygons]}))
+    return p
+
+
+def run(store, region):
+    from set_core_region import main
+
+    main(["--sdata", str(store), "--region", str(region)])
+
+
+def read_roi(store):
+    import spatialdata as sd
+
+    s = sd.read_zarr(store)
+    return s, s.shapes[KEY]
+
+
+def test_writes_region_in_image_pixels(tmp_path):
+    """One row in image pixels, clipped to the image, fragments unioned, with the image's transformations."""
+    from spatialdata.transformations import Scale, get_transformation
+
+    transform = {"global": Scale([0.5, 0.5], axes=("x", "y"))}
+    store = write_store(tmp_path, transform=transform)
+    region = write_region(tmp_path, [box(-30, -30, 60, 60), box(70, 70, 80, 80)])
+
+    run(store, region)
+    run(store, region)  # a retried task meets its own ROI and must leave it unchanged
+
+    s, roi = read_roi(store)
+    assert len(roi) == 1
+    assert roi.geometry.iloc[0].equals(box(0, 0, 60, 60).union(box(70, 70, 80, 80)))
+    image = next(iter(s.images["C3"]["scale0"].values()))
+    on_roi, on_image = get_transformation(roi, get_all=True), get_transformation(image, get_all=True)
+    assert on_roi.keys() == on_image.keys()
+    xy = ("x", "y")
+    for cs, t in on_image.items():
+        assert np.array_equal(on_roi[cs].to_affine_matrix(xy, xy), t.to_affine_matrix(xy, xy))
+
+
+def test_intersects_existing_roi(tmp_path):
+    """sopa's ROI lives in its coarsest level's pixels; it must be brought to image pixels first."""
+    store = write_store(tmp_path, roi=box(40, 0, 100, 100), roi_scale=4)
+    run(store, write_region(tmp_path, [box(0, 0, 60, 60)]))
+
+    _, roi = read_roi(store)
+    assert len(roi) == 1
+    assert roi.geometry.iloc[0].normalize().equals(box(40, 0, 60, 60).normalize())
+
+
+def test_no_existing_roi_writes_core_region(tmp_path):
+    store = write_store(tmp_path)
+    run(store, write_region(tmp_path, [box(10, 20, 50, 130)]))
+
+    _, roi = read_roi(store)
+    assert roi.geometry.iloc[0].equals(box(10, 20, 50, 100))
+
+
+def test_empty_intersection_exits(tmp_path):
+    store = write_store(tmp_path, roi=box(80, 80, 100, 100), roi_scale=4)
+    with pytest.raises(SystemExit) as e:
+        run(store, write_region(tmp_path, [box(0, 0, 50, 50)], core=3))
+    msg = str(e.value)
+    assert "core 3" in msg and "C3.zarr" in msg
+    assert "tissue segmentation found no tissue inside" in msg
+
+
+def test_project_channels_mask_matches(tmp_path):
+    """project_channels reads the ROI assuming Identity; its mask must cover the region only."""
+    from project_channels import _tissue_mask
+
+    store = write_store(tmp_path)
+    run(store, write_region(tmp_path, [box(10, 20, 50, 130)]))
+
+    s, _ = read_roi(store)
+    image = next(iter(s.images["C3"]["scale0"].values()))
+    mask = _tissue_mask(s, image, (100, 100), 1.0)
+    assert mask is not None
+    expected = np.zeros((100, 100), dtype=bool)
+    expected[20:101, 10:51] = True  # skimage's fill includes pixels on the polygon's edge
+    inner = np.zeros_like(expected)
+    inner[21:99, 11:49] = True
+    assert mask[inner].all()
+    assert not mask[~expected].any()
