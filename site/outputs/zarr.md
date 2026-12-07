@@ -19,7 +19,9 @@ single file. To read it in Python, see
 │   └── <image>_projected  with keep_projection: the nuclear and cell channels Cellpose saw
 ├── shapes/
 │   ├── image_patches      the patch grid segmentation ran on
-│   ├── region_of_interest with use_tissue_segmentation: the tissue outline
+│   ├── region_of_interest where segmentation ran: the tissue outline with use_tissue_segmentation;
+│   │                      on a TMA, the core's region, cut to the tissue outline
+│   ├── region_of_interest_tissue  on a TMA with use_tissue_segmentation: the tissue outline
 │   ├── {m}_cells          cell outlines, with segment_cells
 │   ├── {m}_nuclei         nucleus outlines, with segment_nuclei
 │   └── {m}_cytoplasm      each cell minus its nucleus, with both targets

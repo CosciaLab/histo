@@ -89,7 +89,15 @@ with different layouts separately. Check `preprocessing/dearray/sweep/{slide}_sw
 the log warns when even the best factor is off by more than 10 % in count or 25 % in diameter.
 
 To run Coreograph exactly as you say instead, set `coreograph_args`, for example
-`'--downsampleFactor 4 --channel 0 --buffer 2'`. The sweep is then skipped.
+`'--downsampleFactor 4 --channel 0 --buffer 2'`. The sweep is then skipped, and so is the
+automatic `--buffer`. `--tissue` is rejected: it sizes each crop separately, which core regions
+do not support.
+
+On a tight array a crop also holds parts of its neighbours, so each core is segmented only in its
+own region: its detected outline grown by half a core diameter, each pixel going to the nearest
+core. No cell is counted twice. The sweep sets `--buffer` so crops hold these regions, up to two
+core diameters. Projection percentiles and VirTues tissue statistics also come from the region
+only. Check `preprocessing/dearray/regions/{slide}_core_regions.png`.
 
 ### When stitching or registration looks wrong
 

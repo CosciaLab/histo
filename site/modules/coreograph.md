@@ -19,7 +19,7 @@ on its own.
   mm. With the count, it decides which detection setting is kept (see below). Both apply to every
   slide in the run, so run arrays with different layouts separately.
 - [`coreograph_args`](../inputs/parameters-full.md#coreograph_args): run Coreograph exactly with
-  these options instead; the automatic choice is skipped.
+  these options instead; the automatic choice is skipped. `--tissue` is not supported.
 - [`skip_reference_dna_check`](../inputs/parameters-full.md#skip_reference_dna_check): with
   `coreograph_args`, run even when its `--channel` is not a nuclear stain.
 
@@ -43,20 +43,33 @@ diameter separates them [@doi:10.1038/s41592-021-01308-y].
 The network runs on a downsampled copy of the image, and finds cores reliably only at the right
 downsample factor. A wrong one fails silently: cores split along tissue bands, or neighbours
 merge. So the pipeline tries factors 3 to 7 and scores each against your expected count and
-diameter (count error plus diameter error plus spread of core sizes). The lowest score wins; ties
-go to the smaller factor. The log warns when even the best factor is off by more than 10 % in
-count or 25 % in diameter, and the run stops when no factor found any core. Coreograph then cuts
-the cores once, with the chosen factor, on the marker sheet's first `dna` channel.
+diameter (three times the count error, plus diameter error, plus spread of core sizes: a missing
+core costs more than uneven sizes). The lowest score wins; ties go to the smaller factor. The log
+warns when even the best factor is off by more than 10 % in count or 25 % in diameter, and the
+run stops when no factor found any core. Coreograph then cuts the cores once, with the chosen
+factor, on the marker sheet's first `dna` channel.
 
 % source: https://mcmicro.org/parameters/core.html#coreograph
 % source: subworkflows/local/preprocess_images/main.nf:54-104
 % source: bin/coreograph_select.py:1-80
-% source: conf/modules.config:49-78
+% source: conf/modules.config:49-88
 
 Diameters are compared in mm, using the pixel size in the image's metadata; without it the run
 stops and asks for `coreograph_args`.
 
 % source: bin/coreograph_detect.py:45-60
+
+On a tightly packed array, a core's image also holds parts of its neighbours. So each core is
+segmented only in its own region: the core as found, grown by half a core diameter, with every
+pixel going to the nearest core. Regions never overlap, so no cell is counted twice. Core images
+are cut large enough to hold most regions whole, at most two core diameters wide. What lies
+outside the region is also ignored when channels are rescaled for Cellpose and when VirTues
+summarises the tissue.
+
+% source: docs/usage.md#tma-dearray
+% source: docs/decisions.md#tma-core-regions
+% source: bin/core_regions.py
+% source: bin/set_core_region.py:1-9
 
 :::{note} Figure pending
 Sweep overlays: detected cores at downsample factors 3 to 7 side by side, from
@@ -66,8 +79,9 @@ Sweep overlays: detected cores at downsample factors 3 to 7 side by side, from
 **Inputs and outputs.** In: the stitched slide, one OME-TIFF from [Ashlar](ashlar.md). Out, under
 `preprocessing/dearray/`: one OME-TIFF per core, `{slide}_core001.ome.tif` and so on; a mask per
 core; a labelled map of the whole array (`{slide}_tma_map.tif`); the core centres; and, in
-`sweep/`, the scores and an overlay per factor. Each core then continues through the pipeline as
-its own sample, and the cores are merged back into one store per slide at the end. See
+`sweep/`, the scores and an overlay per factor; in `regions/`, each core's region and an overlay
+of them all. Each core then continues through the pipeline as its own sample, and the cores are
+merged back into one store per slide at the end. See
 [Preprocessing outputs](../outputs/preprocessing.md).
 
 % source: docs/output.md#preprocessing

@@ -92,15 +92,25 @@ The TMA map and the centroids are what to check when a core is missing or two co
 Core names come from the slide name, so a slide run with and without background subtraction
 gives cores with the same names.
 
+`preprocessing/dearray/regions/`, with `use_tma_dearray`: the area each core is segmented in. A
+core's image can hold parts of its neighbours; only its own region is segmented, so no cell is
+counted twice. Check the overlay when cells look doubled or cut off at a core's edge.
+
+| File                             | Holds                                                                         |
+| -------------------------------- | ----------------------------------------------------------------------------- |
+| `{slide}_core_regions.png`       | red: each core found; cyan: the region segmented for it; yellow: its image    |
+| `{slide}_core001_region.json`, … | one core's region, and whether its image cuts the core (`clipped`)            |
+| `{slide}_core_regions.json`      | the image size, the median core diameter, and the cores whose image cuts them |
+
 `preprocessing/dearray/sweep/`, unless `coreograph_args` is set: the pipeline tries several
 downsample factors and keeps the one whose cores best match your expected count and diameter.
 
-| File                                                                           | Holds                                                                               |
-| ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------- |
-| `{slide}_sweep_overlays.png`                                                   | the cores found at every factor, side by side: **look at this first**               |
-| `{slide}_sweep.tsv`                                                            | one row per factor, best first: core count, median diameter, spread, score, warning |
-| `{slide}_selection.json`                                                       | the factor chosen                                                                   |
-| `{slide}_k{k}_overlay.png`, `_metrics.json`, `_coremask.tif`, `_centroids.txt` | each factor's own result                                                            |
+| File                                                                           | Holds                                                                                          |
+| ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
+| `{slide}_sweep_overlays.png`                                                   | the cores found at every factor, side by side: **look at this first**                          |
+| `{slide}_sweep.tsv`                                                            | one row per factor, best first: core count, median diameter, spread, crop size, score, warning |
+| `{slide}_selection.json`                                                       | the factor chosen, and how much margin each core's image gets (`buffer`)                       |
+| `{slide}_k{k}_overlay.png`, `_metrics.json`, `_coremask.tif`, `_centroids.txt` | each factor's own result                                                                       |
 
 % source: docs/output.md#preprocessing
-% source: conf/modules.config:49-78
+% source: conf/modules.config:49-88

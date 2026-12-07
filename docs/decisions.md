@@ -29,6 +29,22 @@ could merge 78 of 80 cores and exit 0.
 **Elements are named `{core_id}__{original}`**, skipping the prefix if already present. The
 double underscore is because core IDs contain single ones.
 
+### TMA core regions
+
+**Each core is segmented only in its own region, not its whole crop.** On `P06E05_TMA1` (v9)
+every one of 68 crops held another core, so cells were counted twice. Cores there are 1.18
+diameters (D) apart, so no square crop holds a whole core and excludes its neighbours; crop size
+alone cannot fix it. Regions are the sweep's core labels grown by D/2, each pixel to the nearest
+core, so they are disjoint by construction. `SET_CORE_REGION` writes one as `region_of_interest`,
+which sopa's patching already honours.
+
+**Missing cores weigh three times in the sweep score.** Unweighted, v9 chose k=7: neighbours
+merged into blobs (68 of 78 cores) and Coreograph sized crops from the 99th-percentile blob,
+3.07 D. The weighted score picks k=6 (79 cores) and crops of 2.0 D.
+
+**The buffer is chosen, not fixed:** crops hold 95 % of regions whole, capped at 2 D, and cores
+the crop still cuts are named in `{slide}_core_regions.json` and the log.
+
 ## Channel names
 
 Ashlar writes no marker names, backsub writes them, Coreograph drops them. sopa then reads the

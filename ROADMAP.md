@@ -165,6 +165,7 @@ dearray-first happens, item 4 becomes "dearray the naive mosaic once per `dna` c
 - **`bin/project_channels.py` reads tissue polygons as full-resolution pixels.** sopa stores
   `region_of_interest` at the coarsest pyramid level (`Scale(16)`), so its tissue mask covers
   about 1/16 of the tissue, top left. Use `to_image_pixels` from `bin/virtues_stats.py`.
+  TMA cores are unaffected: `SET_CORE_REGION` rewrites it in image pixels.
 - **`QC_IMAGES` on prestitched input needs a channel named `DAPI`.** `--nuclear-pattern` is not
   exposed as a parameter.
 
@@ -180,6 +181,9 @@ dearray-first happens, item 4 becomes "dearray the naive mosaic once per `dna` c
 - **Segmentation-time area filtering is off by decision.** `min_area_pixels2 = null` means
   sopa's CLI uses 0. Filtering belongs after aggregation (Cell filtering, above). Note:
   `sopa/cli/resolve.py` takes `min_area` in µm², the segmentation CLI in px².
+- **TMA cores can be split into several labels.** On `P06E05_TMA1` at k=6 some cores are 2–3
+  labels (top right: 1/2/3, 4/7, 5/6), so one core becomes several samples. Better core
+  detection was out of scope for core regions.
 - **Resource profiles are estimates** except `size_tiny`; rewrite from large-slide runs (`-with-tower`).
 
 ### Tooling
