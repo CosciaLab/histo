@@ -3,8 +3,9 @@
 
 Writes `region_of_interest` as one (Multi)Polygon in image pixels, carrying the image's
 transformations. sopa then clips patches to it and fills pixels outside with the channel
-mean, so neighbouring cores in the crop are never segmented. An existing ROI (sopa's
-tissue segmentation) is kept as its intersection with the core's region.
+mean, so neighbouring cores in the crop are never segmented. sopa's tissue ROI, if any, is
+moved to `region_of_interest_tissue` and the core's region is cut to it; a rerun reads that
+copy, so it never intersects with its own previous output.
 """
 
 from __future__ import annotations
@@ -18,6 +19,8 @@ from virtues_stats import to_image_pixels
 
 SEGMENTATION_ATTR = "cell_segmentation_image"  # sopa's SopaAttrs.CELL_SEGMENTATION
 TISSUE_KEY = "region_of_interest"  # read by sopa's patching
+TISSUE_COPY = "region_of_interest_tissue"  # sopa's tissue ROI, set aside before it is replaced
+MARKER, CORE_SOURCE = "source", "core_region"  # marks the ROI this script wrote
 
 
 def polygonal(geom):
@@ -40,6 +43,37 @@ def core_region(polygons, width, height):
     return polygonal(merged.intersection(box(0, 0, width, height)))
 
 
+def source_image(sdata) -> str:
+    """The segmentation image: sopa's attribute, else the one image that is not a projection."""
+    source = sdata.attrs.get(SEGMENTATION_ATTR)
+    if source is not None:
+        return source
+    candidates = [name for name in sdata.images if not name.endswith("_projected")]
+    if len(candidates) != 1:
+        sys.exit(f"[set_core_region] cannot tell the source image apart: {sorted(sdata.images)}")
+    return candidates[0]
+
+
+def tissue_element(sdata):
+    """sopa's tissue ROI, or None. Kept under its own key so a rerun never meets its own core ROI."""
+    import geopandas as gpd
+    from spatialdata.models import ShapesModel
+    from spatialdata.transformations import get_transformation
+
+    if TISSUE_COPY in sdata.shapes:
+        return sdata.shapes[TISSUE_COPY]
+    if TISSUE_KEY not in sdata.shapes:
+        return None
+    roi = sdata.shapes[TISSUE_KEY]
+    if MARKER in roi.columns and (roi[MARKER] == CORE_SOURCE).all():
+        return None
+    sdata[TISSUE_COPY] = ShapesModel.parse(
+        gpd.GeoDataFrame(geometry=list(roi.geometry)), transformations=get_transformation(roi, get_all=True)
+    )
+    sdata.write_element(TISSUE_COPY)
+    return sdata.shapes[TISSUE_COPY]
+
+
 def set_core_region(sdata_path: Path, region_path: Path):
     """Write the core's ROI into the store and return it."""
     import geopandas as gpd
@@ -50,24 +84,26 @@ def set_core_region(sdata_path: Path, region_path: Path):
 
     region = json.loads(Path(region_path).read_text())
     sdata = sd.read_zarr(sdata_path)
-    source = sdata.attrs.get(SEGMENTATION_ATTR)
-    if source is None:
-        candidates = [name for name in sdata.images if not name.endswith("_projected")]
-        if len(candidates) != 1:
-            raise ValueError(f"cannot tell the source image apart: {sorted(sdata.images)}")
-        source = candidates[0]
+    source = source_image(sdata)
     image = sdata[source]
     if hasattr(image, "children"):  # multiscale: full resolution is scale0
         image = next(iter(image["scale0"].values()))
     height, width = image.shape[1:]
 
     name = f"core {region['core']} ({sdata_path})"
+    if list(region["crop_hw"]) != [height, width]:
+        sys.exit(
+            f"[set_core_region] {name}: the image is {height}x{width} (h x w) but the region was mapped "
+            f"into a {region['crop_hw'][0]}x{region['crop_hw'][1]} crop; is it another core's region?"
+        )
     roi = core_region(region["polygons"], width, height)
     if roi.is_empty:
         sys.exit(f"[set_core_region] {name}: the core's region lies outside the {width}x{height} image")
-    if TISSUE_KEY in sdata.shapes:
-        tissue = shapely.make_valid(shapely.union_all(to_image_pixels(sdata.shapes[TISSUE_KEY], image)))
-        roi = polygonal(roi.intersection(tissue))
+    tissue = tissue_element(sdata)
+    if tissue is not None:
+        roi = polygonal(
+            roi.intersection(shapely.make_valid(shapely.union_all(to_image_pixels(tissue, image))))
+        )
         if roi.is_empty:
             sys.exit(
                 f"[set_core_region] {name}: tissue segmentation found no tissue inside the core's "
@@ -75,7 +111,8 @@ def set_core_region(sdata_path: Path, region_path: Path):
             )
 
     element = ShapesModel.parse(
-        gpd.GeoDataFrame(geometry=[roi]), transformations=get_transformation(image, get_all=True)
+        gpd.GeoDataFrame({MARKER: [CORE_SOURCE]}, geometry=[roi]),
+        transformations=get_transformation(image, get_all=True),
     )
     if TISSUE_KEY in sdata.shapes:
         del sdata[TISSUE_KEY]
@@ -85,7 +122,8 @@ def set_core_region(sdata_path: Path, region_path: Path):
 
     x0, y0, x1, y1 = roi.bounds
     print(
-        f"[set_core_region] {name} -> {TISSUE_KEY} on '{source}', "
+        f"[set_core_region] {name} -> {TISSUE_KEY} on '{source}'"
+        f"{f', within {TISSUE_COPY}' if tissue is not None else ''}, "
         f"area {roi.area:.0f} px, bounds x {x0:.0f}-{x1:.0f}, y {y0:.0f}-{y1:.0f} of {width}x{height}"
     )
     return roi

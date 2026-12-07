@@ -36,7 +36,9 @@ def test_sopa_segments_only_inside_the_core_region(tmp_path):
     # Core 1's grown region stops where the neighbour's begins, and overshoots the crop.
     region = Point(50, 50).buffer(R + 10).intersection(box(-64, -64, 100, 164))
     path = tmp_path / "slide_core1_region.json"
-    path.write_text(json.dumps({"core": 1, "polygons": [list(map(list, region.exterior.coords))]}))
+    path.write_text(
+        json.dumps({"core": 1, "crop_hw": [100, 200], "polygons": [list(map(list, region.exterior.coords))]})
+    )
     main(["--sdata", str(store), "--region", str(path)])
 
     sdata = sd.read_zarr(store)

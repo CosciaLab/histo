@@ -9,6 +9,7 @@ from shapely.geometry import box
 pytest.importorskip("spatialdata")
 
 KEY = "region_of_interest"
+TISSUE_COPY = "region_of_interest_tissue"
 
 
 def write_store(tmp_path, transform=None, roi=None, roi_scale=1, shape=(2, 100, 100)):
@@ -37,10 +38,10 @@ def write_store(tmp_path, transform=None, roi=None, roi_scale=1, shape=(2, 100, 
     return path
 
 
-def write_region(tmp_path, polygons, core=3):
+def write_region(tmp_path, polygons, core=3, crop_hw=(100, 100)):
     """A CORE_REGIONS JSON; polygons in crop pixels, possibly overshooting the crop."""
     p = tmp_path / f"slide_core{core}_region.json"
-    region = {"core": core, "origin_yx": [500, 700], "crop_hw": [100, 100], "clipped": False}
+    region = {"core": core, "origin_yx": [500, 700], "crop_hw": list(crop_hw), "clipped": False}
     p.write_text(json.dumps({**region, "polygons": [list(map(list, g.exterior.coords)) for g in polygons]}))
     return p
 
@@ -49,6 +50,13 @@ def run(store, region):
     from set_core_region import main
 
     main(["--sdata", str(store), "--region", str(region)])
+
+
+def tissue_in_pixels(sdata):
+    from virtues_stats import to_image_pixels
+
+    image = next(iter(sdata.images["C3"]["scale0"].values()))
+    return to_image_pixels(sdata.shapes[TISSUE_COPY], image)[0]
 
 
 def read_roi(store):
@@ -71,7 +79,9 @@ def test_writes_region_in_image_pixels(tmp_path):
 
     s, roi = read_roi(store)
     assert len(roi) == 1
+    assert roi["source"].tolist() == ["core_region"]
     assert roi.geometry.iloc[0].equals(box(0, 0, 60, 60).union(box(70, 70, 80, 80)))
+    assert TISSUE_COPY not in s.shapes
     image = next(iter(s.images["C3"]["scale0"].values()))
     on_roi, on_image = get_transformation(roi, get_all=True), get_transformation(image, get_all=True)
     assert on_roi.keys() == on_image.keys()
@@ -85,9 +95,26 @@ def test_intersects_existing_roi(tmp_path):
     store = write_store(tmp_path, roi=box(40, 0, 100, 100), roi_scale=4)
     run(store, write_region(tmp_path, [box(0, 0, 60, 60)]))
 
-    _, roi = read_roi(store)
+    s, roi = read_roi(store)
     assert len(roi) == 1
     assert roi.geometry.iloc[0].normalize().equals(box(40, 0, 60, 60).normalize())
+    assert tissue_in_pixels(s).normalize().equals(box(40, 0, 100, 100).normalize())
+
+
+@pytest.mark.parametrize("tissue", [None, box(0, 0, 90, 100)])
+def test_rerun_replaces_previous_core_region(tmp_path, tissue):
+    """On -resume the store holds the last core ROI; a new region must replace it, not shrink it."""
+    store = write_store(tmp_path, roi=tissue, roi_scale=4)
+    run(store, write_region(tmp_path, [box(0, 0, 60, 60)]))
+    run(store, write_region(tmp_path, [box(40, 40, 100, 100)]))
+
+    s, roi = read_roi(store)
+    expected = box(40, 40, 100, 100) if tissue is None else box(40, 40, 90, 100)
+    assert roi.geometry.iloc[0].normalize().equals(expected.normalize())
+    if tissue is None:
+        assert TISSUE_COPY not in s.shapes
+    else:
+        assert tissue_in_pixels(s).normalize().equals(tissue.normalize())
 
 
 def test_no_existing_roi_writes_core_region(tmp_path):
@@ -96,6 +123,39 @@ def test_no_existing_roi_writes_core_region(tmp_path):
 
     _, roi = read_roi(store)
     assert roi.geometry.iloc[0].equals(box(10, 20, 50, 100))
+
+
+def test_crop_shape_mismatch_exits(tmp_path):
+    """A region mapped into another core's crop must not be applied."""
+    store = write_store(tmp_path)
+    with pytest.raises(SystemExit) as e:
+        run(store, write_region(tmp_path, [box(0, 0, 50, 50)], crop_hw=(100, 120)))
+    msg = str(e.value)
+    assert "core 3" in msg and "100x100" in msg and "100x120" in msg
+
+
+def test_region_outside_image_exits(tmp_path):
+    store = write_store(tmp_path)
+    with pytest.raises(SystemExit) as e:
+        run(store, write_region(tmp_path, [box(200, 200, 300, 300)]))
+    assert "core 3" in str(e.value) and "outside" in str(e.value)
+
+
+def test_source_image_choice():
+    import spatialdata as sd
+    from set_core_region import source_image
+    from spatialdata.models import Image2DModel
+
+    def image():
+        return Image2DModel.parse(np.zeros((1, 4, 4), dtype=np.uint16), dims=("c", "y", "x"))
+
+    s = sd.SpatialData(images={"a": image(), "b": image()})
+    s.attrs["cell_segmentation_image"] = "b"
+    assert source_image(s) == "b"
+    assert source_image(sd.SpatialData(images={"a": image(), "a_projected": image()})) == "a"
+    with pytest.raises(SystemExit) as e:
+        source_image(sd.SpatialData(images={"a": image(), "b": image()}))
+    assert "cannot tell the source image apart" in str(e.value)
 
 
 def test_empty_intersection_exits(tmp_path):
