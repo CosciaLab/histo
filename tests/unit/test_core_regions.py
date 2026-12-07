@@ -211,6 +211,15 @@ def test_count_mismatch_exits(tmp_path, monkeypatch):
         main(argv)
 
 
+def test_swapped_centroids_exit(tmp_path, monkeypatch):
+    argv = write_tma(tmp_path)
+    c = np.loadtxt(tmp_path / "C.txt")
+    np.savetxt(tmp_path / "C.txt", c[[1, 0, 2, 3]], fmt="%10.5f")
+    monkeypatch.chdir(tmp_path)
+    with pytest.raises(SystemExit, match=r"do not match.*core 1 \d+ px, core 2 \d+ px$"):
+        main(argv)
+
+
 def test_uint8_over_255_exits(tmp_path, monkeypatch):
     argv = write_tma(tmp_path, labels_dtype=np.uint8)
     np.savetxt(tmp_path / "C.txt", np.ones((256, 2)), fmt="%10.5f")

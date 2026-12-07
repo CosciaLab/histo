@@ -181,6 +181,16 @@ def main(argv: list[str] | None = None) -> None:
 
     areas = np.bincount(labels.ravel())[1 : n + 1]
     diameter = float(np.median(2 * np.sqrt(areas / np.pi)))
+    # Labels come from the sweep, centroids and crops from COREOGRAPH: equal counts can still pair wrong.
+    label_yx = to_full_res(ndimage.center_of_mass(labels > 0, labels, range(1, n + 1)), s)
+    dist = np.hypot(*(label_yx - centroids).T)
+    bad = np.flatnonzero(dist > diameter * s / 4)
+    if bad.size:
+        sys.exit(
+            f"{p}: sweep labels and Coreograph's cores do not match (different channel or Coreograph "
+            "version?). Label centroid to Coreograph centroid, limit "
+            f"{diameter * s / 4:.0f} px: " + ", ".join(f"core {i + 1} {dist[i]:.0f} px" for i in bad[:3])
+        )
     grown = grow_labels(labels, 0.5 * diameter)
 
     shapes = {i: image_hw(f) for i, f in cores.items()}
