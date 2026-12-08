@@ -33,6 +33,7 @@ workflow HISTO_PIPELINE {
     take:
     samplesheet // channel: samplesheet read in from --input
     markersheet // channel: marker sheet read in from --marker_sheet
+    he          // channel: [ val(meta), path(he) ] one H&E per sample with use_he, else empty
 
     main:
 
@@ -42,6 +43,7 @@ workflow HISTO_PIPELINE {
     HISTO (
         samplesheet,
         markersheet,
+        he,
         params.outdir,
     )
 }
@@ -72,7 +74,8 @@ workflow {
     //
     HISTO_PIPELINE(
         PIPELINE_INITIALISATION.out.samplesheet,
-        PIPELINE_INITIALISATION.out.markersheet
+        PIPELINE_INITIALISATION.out.markersheet,
+        PIPELINE_INITIALISATION.out.he
     )
     //
     // SUBWORKFLOW: Run completion tasks

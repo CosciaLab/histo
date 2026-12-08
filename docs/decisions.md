@@ -322,6 +322,46 @@ method only.
 **Pixel units.** Areas and lengths are px and px², as `area` was. Pixel size in the Zarr is
 deferred (ROADMAP).
 
+## H&E
+
+**Warped pixels in the store, not a transform.** spatialdata 0.9 has no displacement-field
+transform (NGFF 0.6 defines one, but spatialdata only reads it), and an affine alone leaves
+overlays and annotations off by the non-rigid residual, silently. So `HE_WARP` moves the pixels
+once, and the native H&E is published beside the store.
+
+**Integer N.** `Scale(1/N)` with integer N and no translation puts N × N H&E pixels exactly in
+each mIF pixel, edges aligned (spatialdata centres pixel i at i + 0.5). A non-integer scale
+works, but extents no longer match the mIF. The H&E keeps its resolution; pyramid level 1 is on
+the mIF grid.
+
+**Fall back to the placement.** Runs are unattended and every store gets `he`. A crashed, killed
+or failed VALIS run never stops the run: the core is warped through the coarse placement and the
+report names the stage used. An ambiguous placement is reported, not stopped on.
+
+**Rigid is the placement.** VALIS is given the placement as its rigid stage and does not refine
+it; non-rigid does the correction. The rigid map is checked against the placement.
+
+**No micro stage.** VALIS micro registration made every test15 core worse (landmark median
+0.3–0.5 µm non-rigid against 2.5–14 µm micro, VALIS 1.2.2; MathOnco/valis #253), and the
+finest-stage rule would have used it. Non-rigid is enough for now.
+
+**Per core, on crops.** The mIF core boxes are mapped onto the H&E through one whole-slide
+placement; the H&E is not dearrayed. VALIS on a whole slide needed 256 GB and up to 24 h.
+
+**GrandQC only, descriptive.** Foundation models give embeddings, not artefact scores, and the
+strongest forbid redistributing weights. GrandQC segments tissue and artefacts, but was not
+validated on Zeiss scans or post-mIF H&E, so it never gates a run or drops a core. One QC tool
+for now; HistoQC later (ROADMAP). CC BY-NC-SA 4.0: its weights may sit in a private academic
+image, with attribution.
+
+**Levente's `valis_pipeline` (commit 6df4c18)** is adapted and credited in each script's
+header. His share was unavailable for much of the build, so the internals of placement,
+registration, its QC and the warp were redesigned from the spec; comparing them is on the ROADMAP.
+
+**VALIS from the lab's fork.** `josenimo/valis` carries our VALIS fixes in its source and builds
+the image (pinned by digest) that this pipeline and Levente's both use, instead of each patching
+VALIS at run time. Its `README.histo.md` lists the fixes.
+
 ## Containers
 
 **Nothing is pulled at run time.** A pull failing hours in wastes the run and the queue slot.

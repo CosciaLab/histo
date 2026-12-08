@@ -79,6 +79,8 @@ workflow PREPROCESS_IMAGES {
                 }
         }
         COREOGRAPH(ch_to_dearray)
+        // Back to the slide's [id:] meta: the sweep adds dearray keys.
+        ch_centroids = COREOGRAPH.out.centroids.map { meta, txt -> [meta.subMap('id'), txt] }
 
         // CORE_REGIONS input per slide: COREOGRAPH's outputs and its input share one meta, so join on it.
         ch_dearray_outputs = COREOGRAPH.out.centroids
@@ -153,6 +155,7 @@ workflow PREPROCESS_IMAGES {
         ch_dearrayed = ASHLAR.out.tif
         ch_dearrayed_markers = ch_markersheet
         ch_regions = channel.empty()
+        ch_centroids = channel.empty()
     }
 
     // Background subtraction. The sheet is passed as written; backsub keeps unknown columns.
@@ -189,4 +192,6 @@ workflow PREPROCESS_IMAGES {
     unsubtracted = ch_unsubtracted    // channel: [ val(meta), path(tif) ] Ashlar's output, pre-subtraction
     registration_qc = ASHLAR.out.qc   // channel: [ val(meta), path(dir) ] Ashlar QC, one per Ashlar task
     regions      = ch_regions         // channel: [ val(meta), path(json) ] one per TMA core, keyed like images; empty otherwise
+    stitched     = ASHLAR.out.tif     // channel: [ val(meta), path(tif) ] the slide, before dearray and backsub
+    centroids    = ch_centroids       // channel: [ val(meta), path(txt) ] Coreograph's, one per slide; empty without dearray
 }

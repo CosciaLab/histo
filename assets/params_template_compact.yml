@@ -102,6 +102,10 @@
 # use_virtues: null      # Embed each segmented cell with VirTues, a multiplex protein-marker foundation model.
 # virtues_stats: null    # A `{slide}_virtues_stats.json` from an earlier run, applied to every slide instead of computing per-slide statistics.
 
+## H&E integration
+# use_he: null       # Register each sample's H&E image (a samplesheet row with IF_or_HE = HE) to the mIF and add it to the SpatialData store.
+# he_margin_um: 500  # Margin in µm kept around the mIF tissue when cropping the H&E image.
+
 ## QC report
 # use_qc: true         # Whether to compute QC metrics, write Ashlar's stitching and registration QC, and render the QC report.
 # use_qc_images: true  # Whether to include the segmentation crops and the cell clustering in the QC report.

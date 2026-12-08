@@ -23,8 +23,12 @@ from qc_report import (  # noqa: E402
     details,
     esc,
     hbar_chart,
+    he_landmarks,
+    he_stage,
+    he_status,
     load_registration,
     method_of,
+    or_dash,
     registration_section,
     status_row,
     table,
@@ -336,6 +340,69 @@ def backsub_section(cores: list[dict[str, Any]]) -> str:
 """
 
 
+def he_cores_section(cores: list[dict[str, Any]]) -> str:
+    """Render each core's H&E registration, from the `he` block of its metrics."""
+    have = [c for c in cores if c.get("he")]
+    if not have:
+        return ""
+    rows = []
+    for c in have:
+        he = c["he"]
+        reg = he.get("registration_qc") or {}
+        status, error = he_status(he)
+        median, n = he_landmarks(he)
+        rows.append(
+            [
+                esc(core_label(c)),
+                esc(he_stage(he)),
+                esc(status.replace("_", " ") + (f": {error}" if error else "")),
+                or_dash(median, unit=" µm") + (f" ({n})" if n is not None else ""),
+                or_dash(reg.get("round_trip_p95_um"), unit=" µm"),
+                or_dash(reg.get("folded_tissue_percent"), unit="%"),
+            ]
+        )
+    placed = [core_label(c) for c in have if he_stage(c["he"]) == "placement only"]
+    unfinished = [core_label(c) for c in have if he_status(c["he"])[0] != "ok"]
+    place = have[0]["he"].get("placement") or {}
+    checks = [
+        status_row(
+            "Every core's registration finished",
+            not unfinished,
+            f"all {len(have)} cores"
+            if not unfinished
+            else f"{len(unfinished)} of {len(have)}: {', '.join(unfinished)}",
+        ),
+        status_row(
+            "Every core registered, not only placed",
+            not placed,
+            f"all {len(have)} cores"
+            if not placed
+            else f"placement only on {len(placed)}: {', '.join(placed)}",
+            warn=True,
+        ),
+    ]
+    if place:
+        checks.append(
+            status_row(
+                "The slide's coarse placement is unambiguous",
+                not place.get("ambiguous"),
+                f"gap {place['gap']:.2f}" + ("; ambiguous" if place.get("ambiguous") else ""),
+                warn=True,
+            )
+        )
+    return f"""
+<section>
+  <h2>H&amp;E registration per core</h2>
+  <p class="note">The map each core's warped H&amp;E went through, finest first:
+  non-rigid, rigid, then placement only. Automatic landmarks (found of tried, in brackets) are
+  indicators; only hand-drawn landmarks (<code>tools/he_landmark_error.py</code>) measure
+  accuracy. Images and the GrandQC table are in each core's own report.</p>
+  {"".join(checks)}
+  {table(["Core", "Map used", "Registration", "Auto-landmark median", "Round trip p95", "Folded tissue"], rows)}
+</section>
+"""
+
+
 def build(slide: str, cores: list[dict[str, Any]], registration: dict[str, Any] | None = None) -> str:
     totals = slide_totals(cores)
     tiles = [
@@ -400,7 +467,7 @@ def build(slide: str, cores: list[dict[str, Any]], registration: dict[str, Any] 
 
 {backsub_section(cores)}
 
-{registration_section(registration)}
+{registration_section(registration)}{he_cores_section(cores)}
 
 <footer>Rendered by <code>bin/merge_report.py</code> from {totals["n_cores"]} per-core
 metrics files. Core-specific detail &mdash; segmentation crops, clusters, per-channel

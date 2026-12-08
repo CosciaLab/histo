@@ -47,6 +47,14 @@ and reports, container cache filenames.
 pytest tests/unit
 ```
 
+The H&E registration test skips without VALIS; run the H&E tests in the VALIS image (digest in
+`containers.tsv`), offline and read-only as Apptainer runs it:
+
+```bash
+docker run --rm --platform linux/amd64 --user 1000:1000 --network none --read-only --tmpfs /tmp \
+    -e HOME=/tmp -v "$PWD:/w:ro" -w /w <valis image> python -m pytest -p no:cacheprovider tests/unit/test_he_*.py
+```
+
 ### Validation tests (seconds)
 
 The input-rejecting functions, as `nextflow_function` tests. Most assert both the rejection
@@ -79,6 +87,8 @@ nf-test test --tag stub
   targets, linking and the comparison, also on a TMA.
 - `tests/tma.nf.test` runs a dearrayed slide end to end: cores merge into one store, and
   `MERGE_REPORT` runs with `use_qc` and not without.
+- `tests/he.nf.test` runs the H&E track on a whole slide and a TMA, checks that no H&E process
+  runs without `use_he`, and that a registration that does not finish falls back to the placement.
 
 ### Pre-release tests (cluster, by hand)
 
@@ -153,11 +163,12 @@ tools/container_manifest.py --check    # fail if stale; the container-manifest p
 
 Regenerate it after adding or removing a module, or bumping a container.
 
-**Six images are Docker-only.** `basicpy`, `coreograph` and `backsub` come from mcmicro and have no
+**Nine images are Docker-only.** `basicpy`, `coreograph` and `backsub` come from mcmicro and have no
 BioContainers Singularity build. `ashlar` uses our own public `josenimo/ashlar` image, built from
 the `Dockerfile` in [josenimo/ashlar](https://github.com/josenimo/ashlar) (branch `histo-qc`).
-`josenimo/sopa:2.3.0-1` (Cellpose-SAM and InstanSeg, weights baked in, plus `cpsam_v2`) and `josenimo/nimbus:0.0.5`
-(Nimbus, `V1.pt` baked in) are also ours. Their `singularity_uri` column is empty. They have to be converted from Docker rather than downloaded
+`josenimo/sopa:2.3.0-1` (Cellpose-SAM and InstanSeg, weights baked in, plus `cpsam_v2`), `josenimo/nimbus:0.0.5`
+(Nimbus, `V1.pt` baked in), `josenimo/virtues` and `josenimo/grandqc` (built from `tools/containers/`)
+and `ghcr.io/josenimo/valis` (built by [josenimo/valis](https://github.com/josenimo/valis)) are also ours. Their `singularity_uri` column is empty. They have to be converted from Docker rather than downloaded
 directly, which is slower and subject to Docker Hub rate limiting. Budget for that.
 
 ### Building an image

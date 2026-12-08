@@ -9,6 +9,8 @@ What a finished run leaves in `--outdir`, and which parameters change it.
 │   ├── registration/            {sample}.ome.tif, the stitched image; {sample}_ashlar_qc/
 │   ├── background_subtraction/  with use_backsub
 │   └── dearray/                 with use_tma_dearray
+├── he/                          with use_he: the H&E as scanned, and its artefact check
+├── registration/                with use_he: how the H&E was lined up, per core
 ├── {sample}.zarr/               the SpatialData store: image, cell outlines, cell table
 ├── qc/                          QC reports, metrics, images
 └── pipeline_info/               Nextflow reports, tool versions, parameters used
@@ -31,6 +33,8 @@ File by file:
 - [Plots and reports](reports.md): how to read the reports, which viewer to use, common failures.
 - [The Zarr store](zarr.md): the cells, outlines and measurements, and how to keep the store
   healthy.
+- [H&E registration](../modules/he-registration.md#outputs): what is in `he/` and
+  `registration/`.
 
 `pipeline_info/` holds Nextflow's execution report, timeline and trace, the software versions
 (`histo_software_versions.yml`) and the parameters of the run (`params_{timestamp}.json`). Keep
@@ -54,6 +58,7 @@ Which parameter adds, removes or changes what, in `--outdir` and in the store. `
 | [`use_gpu`](../inputs/parameters-full.md#use_gpu)                                                                          | None.                                                                                                                                                                                                      | None, apart from `gpu: true` in each entry of `uns['segmentation']`.                                                                                                                                                                          |
 | [`use_projection`](../inputs/parameters-full.md#use_projection)                                                            | Adds `qc/{sample}_projection.png` and `.json`.                                                                                                                                                             | Cellpose segments `<image>_projected`, which is then deleted unless `keep_projection`.                                                                                                                                                        |
 | [`keep_projection`](../inputs/parameters-full.md#keep_projection)                                                          | None.                                                                                                                                                                                                      | Keeps `images/<image>_projected`, channels `nuclear` and `cell`.                                                                                                                                                                              |
+| [`use_he`](../inputs/parameters-full.md#use_he)                                                                            | Adds `he/` and `registration/`. The QC JSON adds an `he` block; the report an H&E section.                                                                                                                 | Adds `images/he`, the H&E lined up with the mIF; `{core_id}__he` on a TMA.                                                                                                                                                                    |
 | [`use_cellpose`](../inputs/parameters-full.md#use_cellpose), [`use_instanseg`](../inputs/parameters-full.md#use_instanseg) | With `use_qc`, one `qc/{sample}_{m}_qc.json` and `_qc_report.html` per method, and `_qc_images/` with `use_qc_images`; with both methods segmenting cells, also `qc/{sample}_comparison.json` and `.html`. | Shapes `{m}_*` and `tables/{m}_table` per method.                                                                                                                                                                                             |
 | [`segment_cells`](../inputs/parameters-full.md#segment_cells)                                                              | False: no `qc/{sample}_comparison.*`.                                                                                                                                                                      | Adds `shapes/{m}_cells`; table rows are cells. False: rows are nuclei, with `nucleus_*` columns and no `cell_*`.                                                                                                                              |
 | [`segment_nuclei`](../inputs/parameters-full.md#segment_nuclei)                                                            | With `segment_cells`: the QC JSON adds `linking`.                                                                                                                                                          | Adds `shapes/{m}_nuclei`. With `segment_cells` also `shapes/{m}_cytoplasm`, `linked_cell_id` on the nuclei, table layers `nucleus` and `cytoplasm`, and `obs` columns `n_nuclei`, `nucleus_id`, `cytoplasm_area`, `nucleus_*`, `nc_ratio`.    |
@@ -79,6 +84,7 @@ Which parameter adds, removes or changes what, in `--outdir` and in the store. `
 % expand_radius_ratio: conf/modules.config:83, bin/aggregate_compartments.py:302-306,344, docs/output.md:148-149,155-161
 % use_qc: workflows/histo.nf:116-133, conf/modules.config:29, nextflow_schema.json:480-485, docs/output.md:82-83,277-278
 % use_qc_images: subworkflows/local/qc/main.nf:51-58, conf/modules.config:121-130, docs/output.md:256-258,277-279
+% use_he: conf/modules.config:80-141, bin/add_he.py, docs/output.md#hematoxylin-and-eosin, docs/output.md#the-he-image
 % publish_dir_mode: conf/modules.config (mode on every publishDir), modules/local/publish_spatialdata/main.nf:5, nextflow.config:97,124, nextflow_schema.json:173-181, https://www.nextflow.io/docs/latest/reference/process.html#publishdir
 
 Booleans are switched off in a params file, not on the command line; see

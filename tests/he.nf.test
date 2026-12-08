@@ -1,0 +1,242 @@
+// The H&E track under -stub: it runs beside the mIF track and joins each store before QC.
+// -profile test supplies segmentation params; laptop puts tests/stub_bin on PATH for ashlar.
+// The H&E file is a cycle image: stubs only need it to exist.
+
+nextflow_pipeline {
+
+    name "H&E: registration track and join before QC"
+    script "../main.nf"
+    profile "test,laptop"
+    options "-stub"
+    tag "stub"
+    tag "pipeline"
+
+    test("whole slide: the store gets its H&E before QC") {
+
+        when {
+            // Absolute paths, since nf-test launches from its own directory.
+            def data = "$baseDir/tests/stub_data"
+            def sheet = new File("$outputDir", "samplesheet.csv")
+            sheet.parentFile.mkdirs()
+            sheet.text = "sample,IF_or_HE,cycle_number,image_tiles,marker_sheet\n" +
+                "testsample,,1,${data}/cycle01.ome.tiff,${data}/markers.csv\n" +
+                "testsample,,2,${data}/cycle02.ome.tiff,${data}/markers.csv\n" +
+                "testsample,HE,,${data}/cycle01.ome.tiff,\n"
+
+            params {
+                outdir = "$outputDir"
+                input = sheet.path
+                use_preprocessing = true
+                cellpose_channels = "DNA_6"
+                pixel_size = 0.5
+                use_qc = true
+                use_he = true
+            }
+        }
+
+        then {
+            def ran = workflow.trace.succeeded().collect { it.name }
+            def names = { proc -> ran.findAll { it.contains(proc) } }
+
+            assertAll(
+                { assert workflow.success },
+                { assert names("BIOFORMATS2RAW").size() == 1 },
+                { assert names("HE_QC").size() == 1 },
+                { assert names("HE_PLACE").size() == 1 },
+                { assert names("HE_CROP").size() == 1 },
+                { assert names("HE_REGISTER").size() == 1 },
+                { assert names("HE_REGISTRATION_QC").size() == 1 },
+                { assert names("HE_WARP").size() == 1 },
+                { assert names("ADD_HE").size() == 1 },
+                { assert names("QC_REPORT").size() == 1 },
+                { assert names("PUBLISH_SPATIALDATA").size() == 1 },
+
+                { assert path("$outputDir/he/testsample.ome.tif").exists() },
+                { assert path("$outputDir/he/testsample_he_qc/he_qc.json").exists() },
+                { assert path("$outputDir/registration/testsample/placement.json").exists() },
+                { assert path("$outputDir/registration/testsample/registration/registration.json").exists() },
+                { assert path("$outputDir/registration/testsample/registration_qc/summary.json").exists() },
+                { assert path("$outputDir/registration/testsample/he_warp.json").exists() },
+                // Intermediates stay in work/: the H&E lives in the published store.
+                { assert !path("$outputDir/registration/testsample/he_crop.ome.tif").exists() },
+                { assert !path("$outputDir/registration/testsample/testsample_he.zarr").exists() },
+
+                { assert path("$outputDir/pipeline_info/histo_software_versions.yml").text.contains('ADD_HE') },
+                { assert path("$outputDir/pipeline_info/histo_software_versions.yml").text.contains('HE_WARP') }
+            )
+        }
+    }
+
+    test("TMA: each core is registered and gets its H&E, then cores merge") {
+
+        when {
+            def data = "$baseDir/tests/stub_data"
+            def sheet = new File("$outputDir", "samplesheet.csv")
+            sheet.parentFile.mkdirs()
+            sheet.text = "sample,IF_or_HE,cycle_number,image_tiles,marker_sheet\n" +
+                "testslide,,1,${data}/cycle01.ome.tiff,${data}/markers.csv\n" +
+                "testslide,,2,${data}/cycle02.ome.tiff,${data}/markers.csv\n" +
+                "testslide,HE,,${data}/cycle01.ome.tiff,\n"
+
+            params {
+                outdir = "$outputDir"
+                input = sheet.path
+                use_preprocessing = true
+                use_tma_dearray = true
+                tma_expected_cores = 4
+                tma_core_diameter_mm = 1.5
+                cellpose_channels = "DNA_6"
+                pixel_size = 0.5
+                use_qc = true
+                use_he = true
+            }
+        }
+
+        then {
+            def ran = workflow.trace.succeeded().collect { it.name }
+            def names = { proc -> ran.findAll { it.contains(proc) } }
+
+            assertAll(
+                { assert workflow.success },
+                // One H&E per slide, placed once; the Coreograph stub emits two cores.
+                { assert names("HE_QC").size() == 1 },
+                { assert names("HE_PLACE").size() == 1 },
+                { assert names("HE_CROP").size() == 2 },
+                { assert names("HE_REGISTER").size() == 2 },
+                { assert names("HE_WARP").size() == 2 },
+                { assert names("ADD_HE").size() == 2 },
+                { assert names("QC_REPORT").size() == 2 },
+                { assert names("MERGE_SPATIALDATA").size() == 1 },
+                { assert names("PUBLISH_SPATIALDATA").size() == 1 },
+                { assert path("$outputDir/registration/testslide/placement.json").exists() },
+                { assert path("$outputDir/registration/testslide_core001/registration/registration.json").exists() },
+                { assert path("$outputDir/registration/testslide_core002/he_warp.json").exists() }
+            )
+        }
+    }
+
+    test("without use_he no H&E process runs and the process list is unchanged") {
+
+        when {
+            def data = "$baseDir/tests/stub_data"
+            def sheet = new File("$outputDir", "samplesheet.csv")
+            sheet.parentFile.mkdirs()
+            sheet.text = "sample,cycle_number,image_tiles,marker_sheet\n" +
+                "testsample,1,${data}/cycle01.ome.tiff,${data}/markers.csv\n" +
+                "testsample,2,${data}/cycle02.ome.tiff,${data}/markers.csv\n"
+
+            params {
+                outdir = "$outputDir"
+                input = sheet.path
+                use_preprocessing = true
+                cellpose_channels = "DNA_6"
+                pixel_size = 0.5
+                use_qc = true
+            }
+        }
+
+        then {
+            // Short process names, as a run before the H&E track existed listed them.
+            def ran = workflow.trace.succeeded().collect { it.name.replaceFirst(/ \(.*/, '').tokenize(':').last() }
+
+            assertAll(
+                { assert workflow.success },
+                { assert ran.sort() == [
+                    'AGGREGATE', 'ASHLAR', 'BASICPY', 'BASICPY', 'MAKE_IMAGE_PATCHES', 'PUBLISH_SPATIALDATA',
+                    'QC_IMAGES', 'QC_METRICS', 'QC_REPORT', 'RESOLVE', 'SEGMENT_PATCH_CELLPOSE',
+                    'SEGMENT_PATCH_CELLPOSE', 'SET_CHANNEL_NAMES', 'TO_SPATIALDATA', 'WRITE_SEGMENTATIONS',
+                ] },
+                { assert !path("$outputDir/he").exists() },
+                { assert !path("$outputDir/registration").exists() }
+            )
+        }
+    }
+
+    test("a registration that does not finish falls back to placement and the run succeeds") {
+
+        config "./he_killed.config"
+
+        when {
+            def data = "$baseDir/tests/stub_data"
+            def sheet = new File("$outputDir", "samplesheet.csv")
+            sheet.parentFile.mkdirs()
+            sheet.text = "sample,IF_or_HE,cycle_number,image_tiles,marker_sheet\n" +
+                "testsample,,1,${data}/cycle01.ome.tiff,${data}/markers.csv\n" +
+                "testsample,,2,${data}/cycle02.ome.tiff,${data}/markers.csv\n" +
+                "testsample,HE,,${data}/cycle01.ome.tiff,\n"
+
+            params {
+                outdir = "$outputDir"
+                input = sheet.path
+                use_preprocessing = true
+                cellpose_channels = "DNA_6"
+                pixel_size = 0.5
+                use_qc = true
+                use_he = true
+            }
+        }
+
+        then {
+            def ran = workflow.trace.succeeded().collect { it.name }
+            def failed = workflow.trace.failed().collect { it.name }
+            def names = { proc -> ran.findAll { it.contains(proc) } }
+
+            assertAll(
+                { assert workflow.success },
+                // 143 is a retry exit: retried once, failed again, then ignored.
+                { assert failed.findAll { it.contains("HE_REGISTER") }.size() == 2 },
+                { assert names("HE_REGISTER").isEmpty() },
+                { assert names("HE_REGISTRATION_QC").isEmpty() },
+                { assert names("HE_WARP").size() == 1 },
+                { assert names("ADD_HE").size() == 1 },
+                { assert names("QC_REPORT").size() == 1 },
+                { assert path("$outputDir/registration/testsample/he_warp.json").exists() },
+                { assert !path("$outputDir/registration/testsample/registration").exists() }
+            )
+        }
+    }
+
+    test("a registration that crashes is not retried and falls back to placement") {
+
+        config "./he_crashed.config"
+
+        when {
+            def data = "$baseDir/tests/stub_data"
+            def sheet = new File("$outputDir", "samplesheet.csv")
+            sheet.parentFile.mkdirs()
+            sheet.text = "sample,IF_or_HE,cycle_number,image_tiles,marker_sheet\n" +
+                "testsample,,1,${data}/cycle01.ome.tiff,${data}/markers.csv\n" +
+                "testsample,,2,${data}/cycle02.ome.tiff,${data}/markers.csv\n" +
+                "testsample,HE,,${data}/cycle01.ome.tiff,\n"
+
+            params {
+                outdir = "$outputDir"
+                input = sheet.path
+                use_preprocessing = true
+                cellpose_channels = "DNA_6"
+                pixel_size = 0.5
+                use_qc = true
+                use_he = true
+            }
+        }
+
+        then {
+            def ran = workflow.trace.succeeded().collect { it.name }
+            def failed = workflow.trace.failed().collect { it.name }
+            def names = { proc -> ran.findAll { it.contains(proc) } }
+
+            assertAll(
+                { assert workflow.success },
+                // Exit 1 is not a retry exit: ignored at once.
+                { assert failed.findAll { it.contains("HE_REGISTER") }.size() == 1 },
+                { assert names("HE_REGISTER").isEmpty() },
+                { assert names("HE_REGISTRATION_QC").isEmpty() },
+                { assert names("HE_WARP").size() == 1 },
+                { assert names("ADD_HE").size() == 1 },
+                { assert names("QC_REPORT").size() == 1 },
+                { assert path("$outputDir/registration/testsample/he_warp.json").exists() },
+                { assert !path("$outputDir/registration/testsample/registration").exists() }
+            )
+        }
+    }
+}

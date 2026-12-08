@@ -1,0 +1,84 @@
+name: "he_crop"
+description: |
+  Cut the H&E window of one mIF core (TMA) or of the whole slide. The core's box on the slide
+  (Coreograph's centroid and the core's shape) is mapped through the coarse placement, widened by a
+  margin and cut from the full-resolution H&E in whole pixels, without resampling.
+keywords:
+  - h&e
+  - registration
+  - crop
+  - tma
+tools:
+  - "tifffile":
+      description: "Read and write TIFF files"
+      homepage: "https://github.com/cgohlke/tifffile"
+      documentation: "https://github.com/cgohlke/tifffile"
+      tool_dev_url: "https://github.com/cgohlke/tifffile"
+      doi: "10.5281/zenodo.6795860"
+      licence:
+        - "BSD-3-Clause"
+      identifier: ""
+input:
+  - - meta:
+        type: map
+        description: |
+          Groovy Map containing sample information
+          e.g. [ id:'slide1_core001', slide:'slide1' ]
+    - mif_core_tif:
+        type: file
+        description: mIF core OME-TIFF from Coreograph ({slide}_core###), or the stitched slide
+        pattern: "*.{ome.tif,ome.tiff,tif,tiff}"
+    - mif_slide_tif:
+        type: file
+        description: Stitched mIF slide (Ashlar's), before dearray; only its size is read
+        pattern: "*.{ome.tif,ome.tiff,tif,tiff}"
+    - mif_um:
+        type: float
+        description: mIF pixel size, µm
+    - centroids_txt:
+        type: file
+        description: |
+          Coreograph's {slide}_centroids.txt (Y-X, full-resolution pixels, core n on row n), or []
+          for a whole slide
+        pattern: "*_centroids.txt"
+    - placement_json:
+        type: file
+        description: placement.json from HE_PLACE (reference_um_to_moving_um)
+        pattern: "placement.json"
+    - he_ome_tif:
+        type: file
+        description: Pyramidal RGB H&E OME-TIFF
+        pattern: "*.{ome.tif,ome.tiff}"
+    - he_frame_json:
+        type: file
+        description: he_frame.json from HE_DESCRIBE (um_per_px, series_index, width_px, height_px)
+        pattern: "he_frame.json"
+    - margin_um:
+        type: float
+        description: Margin around the mapped core, µm
+output:
+  crop:
+    - - meta:
+          type: map
+          description: |
+            Groovy Map containing sample information
+            e.g. [ id:'slide1_core001', slide:'slide1' ]
+      - he_crop.ome.tif:
+          type: file
+          description: The H&E window, pyramidal OME-TIFF, RGB uint8, YXS, H&E pixel size
+          pattern: "he_crop.ome.tif"
+      - crop.json:
+          type: file
+          description: |
+            core_box_slide_px ([x, y, w, h]), he_origin_px, he_size_px, mif_core_to_he_crop_um
+            (3 × 3, mIF core µm to H&E crop µm), mif_um, he_um, margin_um and outside_he
+          pattern: "crop.json"
+  versions:
+    - versions.yml:
+        type: file
+        description: File containing software versions
+        pattern: "versions.yml"
+authors:
+  - "@josenimo"
+maintainers:
+  - "@josenimo"

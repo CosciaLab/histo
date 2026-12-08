@@ -46,6 +46,19 @@ PAGES: dict[str, list[str]] = {
     "projection": ["modules/local/project_channels"],
     "linking": ["modules/local/link_compartments"],
     "quantification": ["modules/local/aggregate"],
+    "he-registration": [
+        "modules/nf-core/bftools/showinf",
+        "modules/nf-core/bioformats2raw",
+        "modules/nf-core/raw2ometiff",
+        "modules/local/he_describe",
+        "modules/local/he_qc",
+        "modules/local/he_place",
+        "modules/local/he_crop",
+        "modules/local/he_register",
+        "modules/local/he_registration_qc",
+        "modules/local/he_warp",
+        "modules/local/add_he",
+    ],
     "qc-report": [
         "modules/local/qc_metrics",
         "modules/local/qc_images",
@@ -206,7 +219,9 @@ def _conda_packages(conda: str) -> list[tuple[str, str]]:
 
 def _pin(package: str, conda: str) -> str:
     """The version the conda spec pins for the package, else ""."""
-    m = re.search(rf"(?:^|[,\s]){re.escape(package)}(?:\[[^\]]*\])?==?([^,\s]+)", conda)
+    # Channel prefixes (bioconda::) and ;-joined specs of a shared image both occur in containers.tsv;
+    # a pip git spec (git+https://.../valis@v1.2.1) pins by tag.
+    m = re.search(rf"(?:^|[,;:/\s]){re.escape(package)}(?:\[[^\]]*\])?(?:==?|@v?)([^,;\s]+)", conda)
     return m.group(1) if m else ""
 
 
@@ -223,7 +238,8 @@ def render_module_facts(module_dirs: list[Path], containers_tsv: Path, override:
     rows = _read_rows(containers_tsv)
     lines = ["| Module | Tool | Version | Container | Paper |", "| --- | --- | --- | --- | --- |"]
     for d in module_dirs:
-        rel = "/".join(d.parts[-3:])  # modules/<local|nf-core>/<name>, as containers.tsv writes it
+        # modules/<local|nf-core>/<name>[/<sub>], as containers.tsv writes it
+        rel = "/".join(d.parts[len(d.parts) - 1 - d.parts[::-1].index("modules") :])
         row = next((r for r in rows if rel in r["modules"].split(",")), {})
         tool = dict(override) if override else _tool(d)
         if not override and not (d / "meta.yml").is_file() and row.get("conda"):
@@ -240,7 +256,8 @@ def render_module_facts(module_dirs: list[Path], containers_tsv: Path, override:
         doi = tool.get("doi")
         paper = f"[{doi}](https://doi.org/{doi})" if doi else ""
         container = f"`{row['docker_uri']}`" if row else "none (runs on the host)"
-        lines.append(f"| {d.name.upper()} | {_cell(name)} | {_cell(version)} | {container} | {paper} |")
+        process = "_".join(rel.split("/")[2:]).upper()  # bftools/showinf -> BFTOOLS_SHOWINF
+        lines.append(f"| {process} | {_cell(name)} | {_cell(version)} | {container} | {paper} |")
     lines.append("")
     return "\n".join(lines)
 

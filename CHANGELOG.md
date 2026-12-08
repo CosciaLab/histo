@@ -9,6 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `preprocessing/dearray/regions/`: each TMA core's region (`{core}_region.json`), a per-slide
   summary (`{slide}_core_regions.json`) and an overlay (`{slide}_core_regions.png`).
+- `use_he`: registers a same-section H&E to the mIF and adds it to each store as image `he`, on
+  the mIF pixel grid at N× resolution. The H&E is one more samplesheet row, `IF_or_HE` = `HE`;
+  every sample needs one. Converted with Bio-Formats (single-scene `.czi`), QC'd with GrandQC,
+  placed on the whole slide, then registered per core with VALIS (the lab's fork, 1.2.2). A failed or killed registration
+  falls back to the placement and never stops the run. `he_margin_um` sets the crop margin.
+  Needs `use_preprocessing` and `pixel_size`.
+- H&E sections in the QC report and a per-core table in the slide report. Native H&E, GrandQC and
+  registration maps and QC are published to `he/` and `registration/`.
+- `tools/he_landmark_error.py`: registration error at QuPath landmarks, run by hand.
 
 ### Changed
 

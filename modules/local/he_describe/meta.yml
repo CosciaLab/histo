@@ -1,0 +1,54 @@
+name: "he_describe"
+description: Describe a converted H&E OME-TIFF (pixel size, size, pyramid levels, source pixel type and compression) and refuse anything that is not a single-scene RGB brightfield image.
+keywords:
+  - h&e
+  - brightfield
+  - ome-tiff
+  - metadata
+tools:
+  - "tifffile":
+      description: "Read and write TIFF files."
+      homepage: "https://github.com/cgohlke/tifffile"
+      documentation: "https://github.com/cgohlke/tifffile"
+      tool_dev_url: "https://github.com/cgohlke/tifffile"
+      licence:
+        - "BSD-3-Clause"
+      identifier: ""
+input:
+  - - meta:
+        type: map
+        description: |
+          Groovy Map containing sample information
+          e.g. [ id:'sample1' ]
+    - ome_tif:
+        type: file
+        description: H&E converted to a pyramidal RGB OME-TIFF
+        pattern: "*.{ome.tif,ome.tiff}"
+    - showinf_xml:
+        type: file
+        description: OME-XML of the source file, from bftools showinf
+        pattern: "*.{xml,xml.gz}"
+output:
+  frame:
+    - - meta:
+          type: map
+          description: |
+            Groovy Map containing sample information
+            e.g. [ id:'sample1' ]
+      - ome_tif:
+          type: file
+          description: The input OME-TIFF, passed through
+          pattern: "*.{ome.tif,ome.tiff}"
+      - he_frame.json:
+          type: file
+          description: um_per_px, width_px, height_px, series (scenes, 1), series_index (the scene's OME-TIFF series), pixel_type, compression (null if absent) and levels ([width, height])
+          pattern: "he_frame.json"
+  versions:
+    - versions.yml:
+        type: file
+        description: File containing software versions
+        pattern: "versions.yml"
+authors:
+  - "@josenimo"
+maintainers:
+  - "@josenimo"

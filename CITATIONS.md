@@ -113,6 +113,33 @@ Both are MIT licensed. This pipeline would not exist without them.
 
   > Csardi G, Nepusz T. The igraph software package for complex network research. InterJournal, Complex Systems, 1695 (2006). https://igraph.org
 
+## H&E, under `use_he`
+
+- [VALIS](https://doi.org/10.1038/s41467-023-40218-9) — rigid and non-rigid registration of the
+  H&E to the mIF
+
+  > Gatenbee CR, Baker AM, Prabhakaran S, et al. Virtual alignment of pathology image series for multi-gigapixel whole slide images. Nat Commun 14, 4502 (2023). https://doi.org/10.1038/s41467-023-40218-9
+
+- [GrandQC](https://doi.org/10.1038/s41467-024-54769-y) — tissue and artefact segmentation of the H&E
+
+  > Weng Z, Seper A, Pryalukhin A, et al. GrandQC: a comprehensive solution to quality control problem in digital pathology. Nat Commun 15, 10685 (2024). https://doi.org/10.1038/s41467-024-54769-y
+
+  Code and artefact weights are CC BY-NC-SA 4.0, the tissue weights CC BY-NC 4.0: non-commercial
+  use only. [GrandQC on GitHub](https://github.com/cpath-ukk/grandqc).
+
+- [Bio-Formats](https://doi.org/10.1083/jcb.201004104) — reading the `.czi`, through `showinf`
+  (bftools), [bioformats2raw](https://github.com/glencoesoftware/bioformats2raw) and
+  [raw2ometiff](https://github.com/glencoesoftware/raw2ometiff) from Glencoe Software
+
+  > Linkert M, Rueden CT, Allan C, et al. Metadata matters: access to image data in the real world. J Cell Biol 189(5), 777–782 (2010). https://doi.org/10.1083/jcb.201004104
+
+- [josenimo/valis](https://github.com/josenimo/valis) — the lab's VALIS 1.2.2 fork and image: fixes
+  and `valis.histo`, partly from valis_pipeline
+
+- valis_pipeline — the placement, registration, QC and warp scripts are adapted from it
+
+  > Levente Temesvári-Nagy, master's student in the Coscia Lab. valis_pipeline, commit 6df4c18. Unpublished, internal.
+
 ## Software packaging and containerisation
 
 - [Anaconda](https://anaconda.com)

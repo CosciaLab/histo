@@ -219,6 +219,28 @@ separately. To set Coreograph yourself instead, use
 % source: docs/usage.md#tma-dearray
 % source: subworkflows/local/utils_nfcore_histo_pipeline/main.nf:695-704
 
+## H&E
+
+[`use_he`](parameters-full.md#use_he)`: true` lines up an H&E of the same section with the mIF and
+adds it to each store; see [H&E registration](../modules/he-registration.md). It needs:
+
+- the H&E in the [samplesheet](samplesheet.md#adding-the-h-e), one row per sample;
+- [`pixel_size`](parameters-full.md#pixel_size): your mIF image's µm per pixel;
+- the raw-cycle route ([`use_preprocessing`](parameters-full.md#use_preprocessing), on by
+  default).
+
+One setting, rarely changed: [`he_margin_um`](parameters-full.md#he_margin_um) (default 500), the
+µm of H&E kept around each core, or the slide, before fine alignment.
+
+```yaml
+use_he: true
+pixel_size: 0.325
+```
+
+% source: nextflow_schema.json (he_integration)
+% source: docs/usage.md#hematoxylin-and-eosin
+% source: subworkflows/local/utils_nfcore_histo_pipeline/main.nf:798-805
+
 ## Quality control
 
 On by default. [`use_qc`](parameters-full.md#use_qc) writes the QC report and Ashlar's stitching

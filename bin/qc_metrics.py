@@ -772,6 +772,11 @@ def main() -> int:
         default=None,
         help="name of the VirTues table under tables/, e.g. cellpose_virtues; adds its provenance facts",
     )
+    ap.add_argument(
+        "--he",
+        type=Path,
+        help="the store's H&E QC directory, as qc_report.py --he reads it; copied in as `he`",
+    )
     args = ap.parse_args()
 
     markers = None
@@ -795,6 +800,12 @@ def main() -> int:
         nimbus_table=args.nimbus_table,
         virtues_table=args.virtues_table,
     )
+    if args.he:
+        # Here, so the slide report reads each core's H&E from the metrics it already gets.
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        from qc_report import load_he
+
+        metrics["he"] = {k: v for k, v in load_he(args.he).items() if k != "images"}
 
     args.out.write_text(json.dumps(metrics, indent=2, sort_keys=False) + "\n")
 

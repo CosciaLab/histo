@@ -91,6 +91,31 @@ is in the slide report, not the cores'.
 
 % source: bin/qc_report.py:980-1210
 
+### H&E registration
+
+With [`use_he`](../inputs/parameters-full.md#use_he). How well the H&E was lined up with this
+image, and what the H&E itself looks like.
+
+- **Map used**: how far the alignment got, from rough to fine: `placement only` (the rough
+  whole-slide position), `rigid`, `nonrigid` (bent to fit). `placement only` means the
+  fine alignment failed or ran out of memory or time, and the H&E in the store is only roughly
+  aligned.
+- **Automatic checks**: matching nuclei found in both images, and how far apart they are
+  (median, in µm); how much of the map folds over itself; how far a point drifts when mapped to
+  the H&E and back. They hint at problems but cannot prove the alignment right.
+- **Pictures**: the mIF nuclear stain, the H&E on the mIF grid, and a checkerboard of the two.
+  Edges should run straight across the squares.
+- **H&E artefacts** from GrandQC, a published model that marks folds, dark spots, pen, air
+  bubbles and blurred areas: each as a share of the tissue, over the whole slide.
+
+- **Good:** map `nonrigid`; little folded tissue; checkerboard edges continuous.
+- **Bad:** `placement only`, an ambiguous placement, or edges that jump at the squares. Draw a few
+  matching points by hand in QuPath, on the core and `he/{sample}.ome.tif`, to measure the error;
+  see [H&E registration](../modules/he-registration.md#checking-the-alignment).
+
+% source: bin/qc_report.py:1299-1415
+% source: docs/output.md#hematoxylin-and-eosin
+
 ### Cell area distribution
 
 A histogram of cell areas in px², up to the 99th percentile, with a table of percentiles.
@@ -175,6 +200,8 @@ metrics:
 - **Background subtraction, before and after**, per core, with `use_backsub`. A marker driven to
   zero on every core points to the marker sheet; on one core, to that core.
 - **Stitching and registration**, for the slide.
+- **H&E registration per core**, with `use_he`: the map each core used, and the cores left at
+  the rough placement.
 
 Then open the reports of the cores it names.
 
