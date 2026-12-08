@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - TMA cells were counted twice when a crop held parts of neighbouring cores (every crop on
   `P06E05_TMA1`). Each core is now segmented only within its own region (`region_of_interest`).
+- A patch clipped to a sliver narrower than `patch_overlap_pixel` is skipped (sopa's
+  `min_patch_size`). A 20 px sliver crashed InstanSeg on the GPU.
 
 ## v3.2.0 - [2026-11-27]
 

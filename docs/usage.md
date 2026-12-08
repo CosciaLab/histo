@@ -151,7 +151,7 @@ pipeline stops at startup rather than letting that happen, for every boolean it 
 | `use_virtues`              | `false`              | You want 512-number embeddings per cell, tissue square and core. See [VirTues](#virtues).                   |
 | `use_gpu`                  | `false`              | On the cluster: one GPU per segmentation patch. See [GPU segmentation](#gpu-segmentation).                  |
 | `patch_width_pixel`        | `2000`               | Your slide is larger than a few TMA cores. See below.                                                       |
-| `patch_overlap_pixel`      | `100`                | Set to roughly twice a cell diameter.                                                                       |
+| `patch_overlap_pixel`      | `100`                | Set to roughly twice a cell diameter. Clipped patches narrower than this are skipped.                       |
 | `use_tissue_segmentation`  | `false`              | Large empty areas you want skipped.                                                                         |
 
 Every parameter and its default is in two generated files.
