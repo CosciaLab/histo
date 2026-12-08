@@ -262,7 +262,8 @@ For stitching and registration, see [Ashlar](../modules/ashlar.md#when-stitching
 | ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
 | Cells tile the whole tissue, ignoring membranes      | sopa's Cellpose thresholds (2, -6) or CLAHE set; see [Segmentation benchmark](../benchmark.md)                  | "Segmentation overlay"; `qc/{sample}_projection.png`                                    |
 | Cellpose misses whole groups of cells                | One bright marker dominates the projected cell channel                                                          | `dominant` in `qc/{sample}_projection.json`                                             |
-| A TMA core is missing, or two cores are one          | Wrong Coreograph downsample factor                                                                              | `preprocessing/dearray/{slide}_tma_map.tif`; `dearray/sweep/{slide}_sweep_overlays.png` |
+| A TMA core is missing, split, or two cores are one   | Wrong Coreograph downsample factor                                                                              | `preprocessing/dearray/{slide}_tma_map.tif`; `dearray/sweep/{slide}_sweep_overlays.png` |
+| Cells cut off at a TMA core's edge                   | The core's image is smaller than the core                                                                       | `clipped` in `dearray/regions/{slide}_core_regions.json`; the overlay beside it         |
 | An empty patch inside tissue                         | Segmentation failed in that patch                                                                               | "Cells per patch"                                                                       |
 | Many tiny cells                                      | No area filter: `min_area_pixels2` unset is 0                                                                   | "Integrity checks" and "Cell area distribution"                                         |
 | Last cycle's nuclear stain weaker than the first     | Cells lost between cycles, or photobleaching                                                                    | "Nuclear stain across cycles"                                                           |
@@ -274,7 +275,8 @@ For stitching and registration, see [Ashlar](../modules/ashlar.md#when-stitching
 % source, row by row:
 % thresholds: docs/usage.md#two-channel-segmentation-use-projection, bin/qc_report.py:1238
 % dominant: docs/usage.md#two-channel-segmentation-use-projection, docs/output.md:250-255
-% TMA core: docs/output.md:97-107
+% TMA core: docs/output.md#preprocessing, ROADMAP.md#known-limitations
+% core edge: docs/output.md#preprocessing, bin/core_regions.py
 % empty patch: bin/qc_report.py:1740-1744
 % tiny cells: ROADMAP.md#known-limitations, bin/qc_report.py:1658-1667,1799, docs/output.md:227-228
 % later cycles: bin/qc_report.py:765

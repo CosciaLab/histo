@@ -25,16 +25,24 @@ graph LR
         BASICPY([Illumination (BaSiCPy)])
         ASHLAR([Stitch + register (Ashlar)])
         COREOGRAPH([TMA dearray (Coreograph)])
+        CORE_REGIONS([Core regions])
         BACKSUB([Background subtraction])
 
         BASICPY -->|wsi, tma| ASHLAR
         ASHLAR -->|tma| COREOGRAPH
         ASHLAR -->|wsi| BACKSUB
-        COREOGRAPH -->|tma| BACKSUB
+        COREOGRAPH -->|tma| CORE_REGIONS
+        CORE_REGIONS -->|tma| BACKSUB
     end
 
     subgraph store [SpatialData]
-        TO_SPATIALDATA([SpatialData + patches])
+        TO_SPATIALDATA([SpatialData])
+        SET_CORE_REGION([Limit core to its region])
+        MAKE_IMAGE_PATCHES([Patches])
+
+        TO_SPATIALDATA -->|wsi| MAKE_IMAGE_PATCHES
+        TO_SPATIALDATA -->|tma| SET_CORE_REGION
+        SET_CORE_REGION -->|tma| MAKE_IMAGE_PATCHES
     end
 
     subgraph segmentation [Segmentation]
@@ -97,8 +105,8 @@ graph LR
     end
 
     BACKSUB -->|wsi, tma| TO_SPATIALDATA
-    TO_SPATIALDATA -->|wsi, tma| PROJECT_CHANNELS
-    TO_SPATIALDATA -->|wsi, tma| SEGMENT_PATCH_INSTANSEG
+    MAKE_IMAGE_PATCHES -->|wsi, tma| PROJECT_CHANNELS
+    MAKE_IMAGE_PATCHES -->|wsi, tma| SEGMENT_PATCH_INSTANSEG
     LINK_COMPARTMENTS -->|wsi, tma| AGGREGATE
     LINK_COMPARTMENTS -->|wsi, tma| NIMBUS
     LINK_COMPARTMENTS -->|wsi, tma| VIRTUES
@@ -111,13 +119,15 @@ graph LR
     %% Two lines, three rows: left to right, back right to left, then left to right again.
     %% Grey stations are optional steps. Grouped stations:
     %%   COREOGRAPH       COREOGRAPH_DETECT, COREOGRAPH_SELECT, COREOGRAPH
-    %%   TO_SPATIALDATA   TO_SPATIALDATA, SET_CHANNEL_NAMES, MAKE_IMAGE_PATCHES
+    %%   TO_SPATIALDATA   TO_SPATIALDATA, SET_CHANNEL_NAMES
     %%   AGGREGATE        RESOLVE, AGGREGATE, WRITE_SEGMENTATIONS
     %%   NIMBUS           NIMBUS
     %%   VIRTUES          VIRTUES_HISTOGRAM, VIRTUES_STATS, VIRTUES, WRITE_FEATURES (one write for both models)
     %%   QC_METRICS       QC_METRICS, QC_IMAGES
     %%   HE_DESCRIBE      BFTOOLS_SHOWINF, BIOFORMATS2RAW, RAW2OMETIFF, HE_DESCRIBE
     %% Schematic, not wiring: QC reads the store alongside publishing, not after it.
+    %% Schematic: PROJECT_CHANNELS runs before MAKE_IMAGE_PATCHES; drawn with segmentation.
+    %% Schematic: CORE_REGIONS runs beside BACKSUB, per slide; drawn before it.
     %% Schematic: Nimbus and VirTues run after AGGREGATE; drawn beside it as per-cell outputs.
     %% Schematic: the H&E line starts at the H&E row; placement and crops also read ASHLAR's slide,
     %% COREOGRAPH's centroids and the images after BACKSUB. The line runs beside segmentation.

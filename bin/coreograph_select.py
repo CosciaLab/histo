@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Choose Coreograph's downsample factor for one slide from the sweep's metrics.
 
-Score = count_error + diam_error + size_cv; lowest wins, ties go to the smaller k. A poor
+Score = 3 * count_error + diam_error + size_cv; lowest wins, ties go to the smaller k. A poor
 winner only warns; a sweep in which no factor found any core stops the run, since COREOGRAPH
-would then fail later and less clearly.
+would then fail later and less clearly. The winner's --buffer sizes crops to hold its grown
+core regions, capped at two core diameters.
 """
 
 import argparse
@@ -16,7 +17,7 @@ from pathlib import Path
 
 COLUMNS = [
     "k", "um_per_px", "n_cores", "count_error", "diam_mm", "diam_error", "size_cv",
-    "crop_ratio", "core_px_at_k", "score", "selected", "warning",
+    "crop_ratio", "buffer", "crop_needed_px", "core_px_at_k", "score", "selected", "warning",
 ]  # fmt: skip
 MAX_COUNT_ERROR = 0.1
 MAX_DIAM_ERROR = 0.25
@@ -25,7 +26,14 @@ MAX_DIAM_ERROR = 0.25
 def score(m: dict) -> float:
     if not m["n_cores"]:
         return math.inf
-    return m["count_error"] + m["diam_error"] + m["size_cv"]
+    # Missing cores cost more than size noise: unweighted, v9 picked k=7, which drops 10 of 78.
+    return 3 * m["count_error"] + m["diam_error"] + m["size_cv"]
+
+
+def buffer_for(m: dict) -> float:
+    # Coreograph crops round(1.2 * blob_radius * buffer); rounding both up keeps the crop >= target.
+    crop = math.ceil(min(m["crop_needed_px"], 2 * m["core_px_at_k"]))
+    return math.ceil(100 * crop / (1.2 * m["blob_radius_px"])) / 100
 
 
 def choose(metrics: list[dict]) -> dict:
@@ -71,6 +79,11 @@ def main(argv: list[str] | None = None) -> None:
     args = parser.parse_args(argv)
 
     metrics = [json.loads(p.read_text()) for p in args.metrics]
+    if any("blob_radius_px" not in m or "crop_needed_px" not in m for m in metrics):
+        sys.exit(
+            f"{args.prefix}: the sweep metrics predate this pipeline version (no blob_radius_px or "
+            "crop_needed_px). COREOGRAPH_DETECT must re-run: run without -resume, or delete its cached work dirs."
+        )
     best = choose(metrics)
     if score(best) == math.inf:
         sys.exit(
@@ -86,11 +99,18 @@ def main(argv: list[str] | None = None) -> None:
         writer.writeheader()
         for m in sorted(metrics, key=lambda m: (score(m), m["k"])):
             chosen = m is best
-            row = {**m, "score": score(m), "selected": str(chosen).lower(), "warning": note if chosen else ""}
+            buffer = buffer_for(m) if m.get("crop_needed_px") else None
+            row = {
+                **m,
+                "buffer": buffer,
+                "score": score(m),
+                "selected": str(chosen).lower(),
+                "warning": note if chosen else "",
+            }
             # 4 decimals: pixel sizes come from float32 OME metadata and print as 20.799999237.
             writer.writerow({c: round(v, 4) if isinstance(v, float) else v for c, v in row.items()})
     Path(f"{args.prefix}_selection.json").write_text(
-        json.dumps({"downsample_factor": best["k"], "warning": note}) + "\n"
+        json.dumps({"downsample_factor": best["k"], "buffer": buffer_for(best), "warning": note}) + "\n"
     )
     write_panel(Path(f"{args.prefix}_sweep_overlays.png"), args.overlays)
 

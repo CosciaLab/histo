@@ -20,7 +20,10 @@ single file. To read it in Python, see
 │   └── he                 with use_he: the H&E, lined up with the mIF image
 ├── shapes/
 │   ├── image_patches      the patch grid segmentation ran on
-│   ├── region_of_interest with use_tissue_segmentation: the tissue outline
+│   ├── region_of_interest where segmentation ran: the tissue outline with use_tissue_segmentation;
+│   │                      on a TMA, the core's region, cut to the tissue outline when
+│   │                      tissue segmentation ran
+│   ├── region_of_interest_tissue  on a TMA with use_tissue_segmentation: the tissue outline
 │   ├── {m}_cells          cell outlines, with segment_cells
 │   ├── {m}_nuclei         nucleus outlines, with segment_nuclei
 │   └── {m}_cytoplasm      each cell minus its nucleus, with both targets

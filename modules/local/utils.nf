@@ -78,6 +78,8 @@ def segmentationSpecs(Map args) {
         clip_limit: toNumber('clip_limit', args.clip_limit),
         clahe_kernel_size: toNumber('clahe_kernel_size', args.clahe_kernel_size),
         gaussian_sigma: toNumber('gaussian_sigma', args.gaussian_sigma),
+        // sopa skips patches narrower than this; a sliver within the overlap is segmented by its neighbours.
+        min_patch_size: toNumber('patch_overlap_pixel', args.patch_overlap_pixel),
     ].findAll { _k, v -> v != null }
 
     if (args.use_cellpose) {

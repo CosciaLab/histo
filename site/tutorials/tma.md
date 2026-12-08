@@ -145,6 +145,7 @@ Finally the four cores are merged into one store, with one report for the slide.
 │   ├── dearray/                 exemplar-002_core001.ome.tif … core004
 │   │   │                        exemplar-002_tma_map.tif, _coremask.tif, _centroids.txt
 │   │   ├── masks/               exemplar-002_core001_mask.tif, … one per core
+│   │   ├── regions/             exemplar-002_core_regions.png, .json; exemplar-002_core001_region.json, …
 │   │   └── sweep/               exemplar-002_sweep.tsv, _sweep_overlays.png, _selection.json, …
 │   └── background_subtraction/  exemplar-002_core001_backsub.ome.tif and .csv, … one per core
 ├── exemplar-002_merged.zarr/    all four cores in one store
@@ -163,13 +164,15 @@ In the merged store every element is prefixed by its core, for example
 
 % source: docs/output.md#preprocessing
 % source: docs/output.md#spatialdata-directory
-% source: conf/modules.config:37-77
+% source: conf/modules.config:37-88
 % source: tests/exemplar002.nf.test:31,121-134
 
 ## What to check
 
 1. `preprocessing/dearray/sweep/exemplar-002_sweep_overlays.png`: the cores found at each shrink
    factor. Four round cores, none split or merged. The log warns when even the best factor is off.
+   Then `preprocessing/dearray/regions/exemplar-002_core_regions.png`: each cyan region holds one
+   whole core.
 2. `qc/exemplar-002_instanseg_slide_report.html`: it names any core that failed a check, and
    holds the stitching QC for the slide. See [The QC report](../outputs/reports.md#the-qc-report).
 3. A failing core's own report next.
