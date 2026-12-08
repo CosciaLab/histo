@@ -1400,7 +1400,9 @@ def he_section(he: dict[str, Any] | None) -> str:
 <section>
   <h3>H&amp;E artefacts (GrandQC)</h3>
   <p class="note">Over the whole H&amp;E slide, so every core of a TMA shows the same.
-  Tissue covers {or_dash(gqc.get("tissue_fraction"), ".0%")} of the slide.</p>
+  Tissue covers {or_dash(gqc.get("tissue_fraction"), ".0%")} of the slide.
+  Advisory only: GrandQC is not validated on Zeiss scans or post-mIF H&amp;E (a grey or tinted
+  background inflates tissue and artefacts), so check the overlay; nothing is dropped on it.</p>
   {table(["Class", "Share of tissue"], class_rows)}
   {overlay}
 </section>

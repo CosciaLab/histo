@@ -88,6 +88,7 @@ def test_he_section_ok(tmp_path):
     assert "1.12 µm" in page  # auto-landmark median at the stage used
     assert "131 of 150 landmarks found" in page and "<td>40 of 150</td>" in page
     assert "fold" in page and "6.2%" in page  # GrandQC class table
+    assert "Advisory only" in page  # GrandQC is unvalidated on Zeiss scans; it never gates
     assert page.count("data:image/jpeg;base64,") == 3  # overlay, overview, crops
     assert "he_landmark_error.py" in page
     # And in the full page, under the Ashlar section's peers.

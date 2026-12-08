@@ -149,6 +149,8 @@ Not scheduled. The marker sheet already has the columns these need (`channel_rol
    what a missing core means (drop it, fewer channels, or fail): QC or control flow. 1–1.5 weeks.
 5. **HistoQC** beside or instead of GrandQC for H&E QC: stain and brightness drift, which
    matter after mIF cycling. BSD, classical, no weights. Decide once GrandQC is seen on real data.
+   First real data (test15, Zeiss, 2026-12-08): grey-cyan glass (~181,193,192 RGB) gave a 95 %
+   tissue map and patch-sized blocks of artefact classes. Try white balance first; advisory until then.
 6. **Segmentation preview**, so users pick settings by eye instead of worrying about optimising
    them. A mode that stops after segmenting ~5 crops chosen to span the slide (dense, sparse,
    tissue edge, brightest cell marker) over a small grid: `cellprob_threshold`, `flow_threshold`,
