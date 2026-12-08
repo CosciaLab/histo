@@ -13,6 +13,7 @@ include { TISSUE_SEGMENTATION     } from '../modules/local/tissue_segmentation'
 include { MERGE_SPATIALDATA       } from '../modules/local/merge_spatialdata'
 include { MERGE_REPORT       } from '../modules/local/merge_report'
 include { SET_CHANNEL_NAMES       } from '../modules/local/set_channel_names'
+include { SET_CORE_REGION         } from '../modules/local/set_core_region'
 include { PROJECT_CHANNELS        } from '../modules/local/project_channels'
 include { PUBLISH_SPATIALDATA     } from '../modules/local/publish_spatialdata'
 include { SEGMENTATION            } from '../subworkflows/local/segmentation'
@@ -88,15 +89,32 @@ workflow HISTO {
             ch_tissue_seg = ch_named
         }
 
+        // After tissue segmentation, whose sopa tissue() overwrites region_of_interest; before
+        // projection and patching, which only cover the region.
+        if (params.use_tma_dearray) {
+            // Joined on core id (meta.id): a full-meta join silently drops a core whose meta gained a key.
+            ch_regions = PREPROCESS_IMAGES.out.regions.map { meta, region -> [meta.id, region] }
+            ch_with_region = ch_tissue_seg
+                .map { meta, sdata -> [meta.id, meta, sdata] }
+                .join(ch_regions, failOnMismatch: true)
+                .map { _id, meta, sdata, region -> [meta, sdata, region] }
+            SET_CORE_REGION(ch_with_region)
+            ch_cored = SET_CORE_REGION.out.sdata
+            ch_versions = ch_versions.mix(SET_CORE_REGION.out.versions)
+        }
+        else {
+            ch_cored = ch_tissue_seg
+        }
+
         // Projection runs after tissue segmentation, which must see a single image element.
         // It adds <image>_projected beside the full image; only Cellpose specs read it.
         if (params.use_projection) {
-            PROJECT_CHANNELS(ch_tissue_seg.join(ch_markers))
+            PROJECT_CHANNELS(ch_cored.join(ch_markers))
             ch_to_patch = PROJECT_CHANNELS.out.sdata
             ch_versions = ch_versions.mix(PROJECT_CHANNELS.out.versions)
         }
         else {
-            ch_to_patch = ch_tissue_seg
+            ch_to_patch = ch_cored
         }
 
         // One patch grid per sample, shared by every segmentation.

@@ -254,7 +254,7 @@
                 "patch_overlap_pixel": {
                     "type": "number",
                     "default": 100.0,
-                    "description": "Overlap between neighbouring patches, in pixels. About twice a cell diameter.",
+                    "description": "Overlap between neighbouring patches, in pixels. About twice a cell diameter. A patch clipped narrower than this is not segmented.",
                     "fa_icon": "fas fa-clone"
                 },
                 "use_gpu": {

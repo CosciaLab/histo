@@ -325,6 +325,20 @@ nextflow_function {
         }
     }
 
+    test("coreograph_args with --tissue is rejected") {
+        when {
+            function {
+                """
+                input[0] = [ use_cellpose: true, cellpose_channels: 'DAPI', segment_cells: true, use_preprocessing: true, use_tma_dearray: true, coreograph_args: '--tissue' ]
+                """
+            }
+        }
+        then {
+            assert function.failed
+            assert function.stdout.any { it.contains("Coreograph --tissue mode sizes each crop separately, which core regions do not support. Remove --tissue from coreograph_args.") }
+        }
+    }
+
     test("default statistics are accepted") {
         when {
             function {

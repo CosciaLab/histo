@@ -3,6 +3,29 @@
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+### Added
+
+- `preprocessing/dearray/regions/`: each TMA core's region (`{core}_region.json`), a per-slide
+  summary (`{slide}_core_regions.json`) and an overlay (`{slide}_core_regions.png`).
+
+### Changed
+
+- The TMA sweep score weighs core count three times: `3 × count_error + diam_error + size_cv`.
+  The chosen factor can change.
+- Coreograph's `--buffer` is chosen per slide so crops hold each core's region, up to two core
+  diameters. The sweep TSV gains `buffer` and `crop_needed_px`; `selection.json` gains `buffer`.
+- On a TMA, projection percentiles and VirTues tissue statistics come from the core's region only.
+- `coreograph_args` with `--tissue` is rejected.
+
+### Fixed
+
+- TMA cells were counted twice when a crop held parts of neighbouring cores (every crop on
+  `P06E05_TMA1`). Each core is now segmented only within its own region (`region_of_interest`).
+- A patch clipped to a sliver narrower than `patch_overlap_pixel` is skipped (sopa's
+  `min_patch_size`). A 20 px sliver crashed InstanSeg on the GPU.
+
 ## v3.2.0 - [2026-11-27]
 
 ### Added

@@ -18,9 +18,11 @@ Read down a column to get one run's process list, in order. The QC steps and
 | `BASICPY`                 |                  x                   |             x              |             x             |
 | `ASHLAR`                  |                  x                   |             x              |             x             |
 | `COREOGRAPH`              |                                      |                            |             x             |
+| `CORE_REGIONS`            |                                      |                            |         per slide         |
 | `BACKSUB`                 |                                      |             x              |         optional          |
 | `TO_SPATIALDATA`          |                  x                   |             x              |             x             |
 | `SET_CHANNEL_NAMES`       |                  x                   |             x              |             x             |
+| `SET_CORE_REGION`         |                                      |                            |             x             |
 | `MAKE_IMAGE_PATCHES`      |                  x                   |             x              |             x             |
 | `SEGMENT_PATCH_CELLPOSE`  |          per patch × target          |         per patch          |                           |
 | `SEGMENT_PATCH_INSTANSEG` |          per patch × target          |                            |    per patch × target     |
@@ -36,7 +38,8 @@ Read down a column to get one run's process list, in order. The QC steps and
 | `COMPARE_SEGMENTATIONS`   |                  x                   |                            |                           |
 | `MERGE_REPORT`            |                                      |                            |             x             |
 
-Everything after `COREOGRAPH`, `BACKSUB` included, runs once per core on the TMA path.
+Everything after `COREOGRAPH`, `BACKSUB` included, runs once per core on the TMA path, except
+`CORE_REGIONS`.
 `MERGE_SPATIALDATA` then puts one slide's cores back together, and `PUBLISH_SPATIALDATA`
 publishes the result, so publication happens once per slide rather than once per core. The
 per-core stores are not published: the merged store copies every element family and every table
@@ -46,7 +49,8 @@ Variations not in the table:
 
 - `LINK_COMPARTMENTS` runs for a method with both targets (`segment_cells`, `segment_nuclei`).
   `COMPARE_SEGMENTATIONS` runs when both methods segment cells and `use_qc` is true.
-- `TISSUE_SEGMENTATION` is off in all three runs. It sits before `MAKE_IMAGE_PATCHES`.
+- `TISSUE_SEGMENTATION` is off in all three runs. It sits before `MAKE_IMAGE_PATCHES`, and on
+  a TMA before `SET_CORE_REGION`.
 - `use_preprocessing = false` is a fourth entry point, for images arriving pre-stitched. It
   starts at `TO_SPATIALDATA` and skips `SET_CHANNEL_NAMES`, because such an image is assumed to
   carry its own channel names.
@@ -98,13 +102,22 @@ The pipeline is built using [Nextflow](https://www.nextflow.io/) and outputs the
   - `{slide}_core001.ome.tif` and one per core, plus `masks/{slide}_core001_mask.tif`,
     `{slide}_coremask.tif`, `{slide}_tma_map.tif` and `{slide}_centroids.txt`. Only when
     `use_tma_dearray` is true. The TMA map and centroids are what to check when a core is missing
-    or two cores were merged into one.
+    or two cores were merged into one. The TMA map and `masks/` are Coreograph's own refinement,
+    not the region a core is segmented in; that is in `regions/`.
+- `preprocessing/dearray/regions/`, with `use_tma_dearray`:
+  - `{slide}_core_regions.png`: red, each detected core; cyan, the region segmented for it;
+    yellow, its crop. Check this first when cells look duplicated or cut at core edges.
+  - `{slide}_core001_region.json` and one per core: the region as polygons in the crop's
+    pixels, the crop's origin and size, and `clipped` (the crop cuts the detected core).
+  - `{slide}_core_regions.json`: `scale`, `crop_px`, `median_diameter_px`, `n_cores` and
+    `clipped`, the cores whose crop cuts them (also a run-log warning that points at the PNG).
 - `preprocessing/dearray/sweep/`
   - `{slide}_sweep.tsv`: one row per downsample factor, best first, with its core count,
-    median diameter, size spread, score and any warning. `{slide}_sweep_overlays.png` shows
+    median diameter, size spread, `crop_needed_px` (the crop that holds 95 % of regions whole),
+    the `buffer` Coreograph would get, score and any warning. `{slide}_sweep_overlays.png` shows
     the detected cores at every factor side by side. Only without `coreograph_args`.
-  - `{slide}_selection.json` (the chosen factor), and per factor `{slide}_k{k}_metrics.json`,
-    `_coremask.tif`, `_centroids.txt` and `_overlay.png`.
+  - `{slide}_selection.json` (the chosen factor and buffer), and per factor
+    `{slide}_k{k}_metrics.json`, `_coremask.tif`, `_centroids.txt` and `_overlay.png`.
 
 </details>
 
@@ -123,6 +136,9 @@ HTML report then, so `{sample}_ashlar_qc/{sample}_ashlar_report.pdf` is where to
 - `{sample}.zarr/`, per method `{m}` (`cellpose`, `instanseg`):
   - `images/`: the image. With `keep_projection`, also `<image>_projected`: the `nuclear` and
     `cell` channels Cellpose segmented, at full resolution.
+  - `shapes/region_of_interest`: where segmentation ran. The tissue outline with
+    `use_tissue_segmentation`; on a TMA, the core's region, cut to the tissue outline when tissue
+    segmentation ran, which is then kept as `region_of_interest_tissue`.
   - `shapes/{m}_cells` (`segment_cells`): cell polygons, indexed by cell id.
   - `shapes/{m}_nuclei` (`segment_nuclei`): nucleus polygons. With both targets, its
     `linked_cell_id` names the cell holding at least half of the nucleus; null if none.

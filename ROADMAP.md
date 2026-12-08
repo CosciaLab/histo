@@ -165,8 +165,11 @@ dearray-first happens, item 4 becomes "dearray the naive mosaic once per `dna` c
 - **`bin/project_channels.py` reads tissue polygons as full-resolution pixels.** sopa stores
   `region_of_interest` at the coarsest pyramid level (`Scale(16)`), so its tissue mask covers
   about 1/16 of the tissue, top left. Use `to_image_pixels` from `bin/virtues_stats.py`.
+  TMA cores are unaffected: `SET_CORE_REGION` rewrites it in image pixels.
 - **`QC_IMAGES` on prestitched input needs a channel named `DAPI`.** `--nuclear-pattern` is not
   exposed as a parameter.
+- **On `-resume`, a tissue rerun that finds no tissue writes no ROI**, so `SET_CORE_REGION`
+  may still cut the core to an earlier `region_of_interest_tissue` copy.
 
 ### Known limitations
 
@@ -180,6 +183,8 @@ dearray-first happens, item 4 becomes "dearray the naive mosaic once per `dna` c
 - **Segmentation-time area filtering is off by decision.** `min_area_pixels2 = null` means
   sopa's CLI uses 0. Filtering belongs after aggregation (Cell filtering, above). Note:
   `sopa/cli/resolve.py` takes `min_area` in µm², the segmentation CLI in px².
+- **TMA cores can be split into several labels.** On `P06E05_TMA1` at k=6 some cores are 2–3
+  labels (top right: 1/2/3, 4/7, 5/6), so one core becomes several samples.
 - **Resource profiles are estimates** except `size_tiny`; rewrite from large-slide runs (`-with-tower`).
 
 ### Tooling
@@ -190,6 +195,8 @@ dearray-first happens, item 4 becomes "dearray the naive mosaic once per `dna` c
   Use a one-patch crop of exemplar-001: stubs cover the wiring, and Cellpose-SAM takes 40 to
   55 min per 1600 px patch under Rosetta. See [CONTRIBUTING](docs/CONTRIBUTING.md#on-the-mac).
 - **`bin/set_channel_names.py` element selection is untested.** Make it a pure function; test it.
+- **`tests/unit/test_set_core_region_sopa.py` calls sopa's private `StainingSegmentation._run_patch`.**
+  Recheck it on every sopa bump.
 - **nf-metro.** The map needs 2.1.0, pinned only in CONTRIBUTING. Decide whether the
   pre-subtraction edge into QC belongs on the map.
 - **Offer upstream to sopa** (decisions.md, Segmentation): `--image-key` for staining

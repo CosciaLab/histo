@@ -336,7 +336,7 @@
 ## patch_overlap_pixel
 ## -----------------------------------------------------------------------------
 ##     Overlap between neighbouring patches, in pixels. About twice a cell
-##     diameter.
+##     diameter. A patch clipped narrower than this is not segmented.
 ##     Type: number
 ## -----------------------------------------------------------------------------
 # patch_overlap_pixel: 100.0

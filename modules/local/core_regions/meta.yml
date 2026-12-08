@@ -1,0 +1,88 @@
+name: "core_regions"
+description: Map each TMA core's grown region into its Coreograph crop's pixels, flag cores whose crop cuts the detected core, and draw an overlay. One task per slide.
+keywords:
+  - tma
+  - dearray
+  - coreograph
+  - imaging
+tools:
+  - "coreograph":
+      description: "UNetCoreograph: TMA dearraying with a UNet. Its image supplies scikit-image, tifffile and matplotlib."
+      homepage: "https://github.com/HMS-IDAC/UNetCoreograph"
+      documentation: "https://mcmicro.org/parameters/core.html#coreograph"
+      tool_dev_url: "https://github.com/HMS-IDAC/UNetCoreograph"
+      licence:
+        - "MIT"
+      identifier: ""
+input:
+  - - meta:
+        type: map
+        description: |
+          Groovy Map containing slide information
+          e.g. [ id:'slide1', dearray_channel:0 ]
+    - labels:
+        type: file
+        description: Core label image at 1/2^k (sweep coremask or Coreograph's Coremask.tif)
+        pattern: "*.tif"
+    - centroids:
+        type: file
+        description: Coreograph's core centroids, full-resolution y x per row
+        pattern: "*.txt"
+    - slide:
+        type: file
+        description: Stitched slide Coreograph cut; only its header and one small pyramid level are read
+        pattern: "*.{ome.tif,ome.tiff}"
+    - cores:
+        type: file
+        description: Coreograph's core crops; only their headers are read
+        pattern: "*_core*.tif"
+output:
+  regions:
+    - - meta:
+          type: map
+          description: |
+            Groovy Map containing slide information
+            e.g. [ id:'slide1', dearray_channel:0 ]
+      - "*_region.json":
+          type: file
+          description: Per core, origin, crop size, clipped flag and region polygons in crop pixels
+          pattern: "*_region.json"
+  report:
+    - - meta:
+          type: map
+          description: |
+            Groovy Map containing slide information
+            e.g. [ id:'slide1', dearray_channel:0 ]
+      - "*_core_regions.png":
+          type: file
+          description: Overlay of labels, regions, crop boxes and core numbers
+          pattern: "*_core_regions.png"
+      - "*_core_regions.json":
+          type: file
+          description: Per slide, scale, crop size, median core diameter and clipped cores
+          pattern: "*_core_regions.json"
+  versions_coreograph:
+    - - ${task.process}:
+          type: string
+          description: The name of the process
+      - coreograph:
+          type: string
+          description: The name of the tool
+      - 2.4.6:
+          type: string
+          description: The tool version
+topics:
+  versions:
+    - - ${task.process}:
+          type: string
+          description: The name of the process
+      - coreograph:
+          type: string
+          description: The name of the tool
+      - 2.4.6:
+          type: string
+          description: The tool version
+authors:
+  - "@josenimo"
+maintainers:
+  - "@josenimo"
