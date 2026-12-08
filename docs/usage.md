@@ -384,9 +384,10 @@ the mIF and adds it to the store as image `he`, on the mIF pixel grid. Output is
 - `he_margin_um` (default 500): H&E kept around each core, or the slide, before registering.
 - A failed or killed registration never stops the run: that core's H&E follows the coarse
   placement, and the QC report says so.
-- On a TMA each core registers alone (12 CPUs, 72 GB, doubled on a retry). Whole slides have
-  needed about 256 GB, above the `slurm` profile's 172 GB cap, so one falls back to the placement
-  unless you raise the memory in a `-c` config for a large-memory partition.
+- `HE_REGISTER` resources follow the `size_*` profile, for a TMA core or a whole slide. On
+  test15 (a 4.5 × 5 mm subset) either took about 1 minute and 10 GB. `size_huge` asks 256 GB for a
+  whole slide, above the `slurm` profile's 172 GB cap, so a large slide may fall back to the
+  placement unless you raise the memory in a `-c` config for a large-memory partition.
 - QC only reports: GrandQC artefacts and registration indicators never stop a run. Only landmarks
   drawn by hand measure accuracy: `tools/he_landmark_error.py`, on the published mIF image and
   `he/{sample}.ome.tif` (see
