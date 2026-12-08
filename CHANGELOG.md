@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - H&E sections in the QC report and a per-core table in the slide report. Native H&E, GrandQC and
   registration maps and QC are published to `he/` and `registration/`.
 - `tools/he_landmark_error.py`: registration error at QuPath landmarks, run by hand.
+- `skills/histo-params/SKILL.md`: a guide any AI assistant reads to help write or check `params.yml` and the sheets.
 
 ### Changed
 

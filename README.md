@@ -44,6 +44,13 @@ nextflow run CosciaLab/histo \
 
 Needs Nextflow >= 25.10.4, a container engine and pre-staged images (no pulls at launch). Start `params.yml` from [assets/params_template_compact.yml](assets/params_template_compact.yml).
 
+## Ask your AI assistant
+
+Paste this into your AI assistant to get help writing `params.yml`; on request it also writes or
+checks the samplesheet and marker sheet:
+
+> Read https://raw.githubusercontent.com/CosciaLab/histo/v3.2.0/skills/histo-params/SKILL.md and use it to help me write params.yml for my data.
+
 ## Documentation
 
 | Doc                                                                      | For         | Contents                                           |

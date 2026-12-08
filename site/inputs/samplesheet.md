@@ -5,7 +5,7 @@ whether the pipeline should stitch the images ([`use_preprocessing`](parameters-
 on by default) or they are stitched already.
 
 % source: nextflow_schema.json (input)
-% source: subworkflows/local/utils_nfcore_histo_pipeline/main.nf:124-146
+% source: subworkflows/local/utils_nfcore_histo_pipeline/main.nf:104-144
 
 ## Cycle sheet
 
@@ -35,15 +35,15 @@ slide02,1,/data/myproject/raw/slide02/cycle01.ome.tiff,/data/myproject/sheets/ma
   in which cycles are stitched, and must match the cycle numbers in the marker sheet.
 - **`image_tiles`** is the raw image of that cycle: one file holding all its tiles, or a folder of
   tiles.
-- **`marker_sheet`** is the [marker sheet](markers.md) for the sample. Repeat the same file on
-  every row of a sample: it describes the whole stitched image, not one cycle. Two samples may
-  use different sheets, so one run can mix panels.
-- **`dfp`** and **`ffp`**, optional: illumination profiles from an earlier run; see
+- **`marker_sheet`** is the [marker sheet](markers.md) for the sample, a `.csv` file. Repeat the
+  same file on every row of a sample, or the run stops at startup: it describes the whole stitched
+  image, not one cycle. Two samples may use different sheets, so one run can mix panels.
+- **`dfp`** and **`ffp`**, optional, given together: illumination profiles from an earlier run; see
   [below](#reuse-illumination-profiles).
 
 % source: assets/schema_input_cycle.json
 % source: docs/usage.md#inputs
-% source: subworkflows/local/utils_nfcore_histo_pipeline/main.nf:241-287
+% source: subworkflows/local/utils_nfcore_histo_pipeline/main.nf:234-288
 
 ## Adding the H&E
 
@@ -102,7 +102,7 @@ slideB,/data/myproject/stitched/slideB.ome.tif
   the [Pre-stitched image](../tutorials/prestitched.md) tutorial.
 
 % source: assets/schema_input.json
-% source: subworkflows/local/utils_nfcore_histo_pipeline/main.nf:124-140
+% source: subworkflows/local/utils_nfcore_histo_pipeline/main.nf:126-143
 % source: site/tutorials/prestitched.md
 
 ## Path rules
@@ -144,7 +144,7 @@ Two rules:
 % source: docs/output.md#preprocessing
 % source: bin/basicpy_main.py:322-335
 % source: subworkflows/local/preprocess_images/main.nf:19-35
-% source: subworkflows/local/utils_nfcore_histo_pipeline/main.nf:225-237
+% source: subworkflows/local/utils_nfcore_histo_pipeline/main.nf:234-246
 
 ## Columns
 
