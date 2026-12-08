@@ -16,7 +16,7 @@ from test_qc_report import minimal_metrics
 JPEG = b"\xff\xd8\xff\xe0" + b"\0" * 16  # inline_png only base64-encodes the bytes
 
 
-def he_dir(tmp_path, stage="micro", status="ok", error=None, ambiguous=False, unfinished=False):
+def he_dir(tmp_path, stage="nonrigid", status="ok", error=None, ambiguous=False, unfinished=False):
     d = tmp_path / "he"
     (d / "he_qc").mkdir(parents=True)
     (d / "he_qc" / "he_qc.json").write_text(
@@ -43,9 +43,9 @@ def he_dir(tmp_path, stage="micro", status="ok", error=None, ambiguous=False, un
                     "stage_used": stage,
                     "status": status,
                     "error": error,
-                    "auto_landmark_median_um": {"placement": 9.5, "rigid": 3.25, "micro": 1.125},
-                    "auto_landmark_n": {"placement": 40, "rigid": 120, "micro": 131},
-                    "auto_landmark_tried": {"placement": 150, "rigid": 150, "micro": 150},
+                    "auto_landmark_median_um": {"placement": 9.5, "rigid": 3.25, "nonrigid": 1.125},
+                    "auto_landmark_n": {"placement": 40, "rigid": 120, "nonrigid": 131},
+                    "auto_landmark_tried": {"placement": 150, "rigid": 150, "nonrigid": 150},
                     "folded_tissue_percent": 0.5,
                     "round_trip_p95_um": 0.75,
                 }
@@ -83,7 +83,7 @@ def he_dir(tmp_path, stage="micro", status="ok", error=None, ambiguous=False, un
 
 def test_he_section_ok(tmp_path):
     page = he_section(load_he(he_dir(tmp_path)))
-    assert "micro" in page
+    assert "nonrigid" in page
     assert "placement only" not in page
     assert "1.12 µm" in page  # auto-landmark median at the stage used
     assert "131 of 150 landmarks found" in page and "<td>40 of 150</td>" in page
@@ -136,7 +136,7 @@ def test_no_he_leaves_the_pages_as_before():
 
 def test_merge_report_he_table(tmp_path):
     """One row per core, each with the stage its warp used; cores read from their metrics JSON."""
-    stages = {"s_core001": "micro", "s_core002": "rigid", "s_core003": "placement"}
+    stages = {"s_core001": "nonrigid", "s_core002": "rigid", "s_core003": "placement"}
     cores = []
     for name, stage in stages.items():
         he = load_he(he_dir(tmp_path / name, stage=stage, unfinished=stage == "placement"))

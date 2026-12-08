@@ -22,9 +22,6 @@ It does not segment or measure the H&E: run H&E models on the store afterwards.
   the rough placement needs the whole stitched mIF.
 - [`he_margin_um`](../inputs/parameters-full.md#he_margin_um): µm of H&E kept around each core
   before fine alignment, default 500.
-- [`he_micro_um`](../inputs/parameters-full.md#he_micro_um): an extra, finest alignment step. Off
-  by default: it made H&E-to-mIF alignment worse in a known VALIS issue
-  ([#253](https://github.com/MathOnco/valis/issues/253)).
 
 The pipeline stops at startup if one of these is missing.
 

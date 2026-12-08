@@ -97,7 +97,7 @@ With [`use_he`](../inputs/parameters-full.md#use_he). How well the H&E was lined
 image, and what the H&E itself looks like.
 
 - **Map used**: how far the alignment got, from rough to fine: `placement only` (the rough
-  whole-slide position), `rigid`, `nonrigid` (bent to fit), `micro`. `placement only` means the
+  whole-slide position), `rigid`, `nonrigid` (bent to fit). `placement only` means the
   fine alignment failed or ran out of memory or time, and the H&E in the store is only roughly
   aligned.
 - **Automatic checks**: matching nuclei found in both images, and how far apart they are

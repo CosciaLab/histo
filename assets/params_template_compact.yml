@@ -104,7 +104,6 @@
 
 ## H&E integration
 # use_he: null       # Register each sample's H&E image (a samplesheet row with IF_or_HE = HE) to the mIF and add it to the SpatialData store.
-# he_micro_um: null  # Resolution in µm of the optional VALIS micro registration.
 # he_margin_um: 500  # Margin in µm kept around the mIF tissue when cropping the H&E image.
 
 ## QC report

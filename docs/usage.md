@@ -382,8 +382,6 @@ the mIF and adds it to the store as image `he`, on the mIF pixel grid. Output is
 - The H&E is one single-scene `.czi` per slide. A file with more scenes stops the run at
   `HE_DESCRIBE`, naming them.
 - `he_margin_um` (default 500): H&E kept around each core, or the slide, before registering.
-- `he_micro_um`: VALIS micro registration at this resolution, in µm. Unset by default: it made
-  H&E-to-mIF alignment worse in VALIS 1.2.0 ([#253](https://github.com/MathOnco/valis/issues/253)).
 - A failed or killed registration never stops the run: that core's H&E follows the coarse
   placement, and the QC report says so.
 - On a TMA each core registers alone (12 CPUs, 72 GB, doubled on a retry). Whole slides have

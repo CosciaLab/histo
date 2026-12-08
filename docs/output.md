@@ -142,14 +142,14 @@ HTML report then, so `{sample}_ashlar_qc/{sample}_ashlar_report.pdf` is where to
     written, VALIS version, minutes and peak memory.
   - `registration/maps/{stage}/mif_to_he` and `he_to_mif`: one map per stage in both
     directions, `.json` (3 × 3 matrix) for `placement` and `rigid`, `.npz` (point map on a 5 µm
-    grid) for `nonrigid` and `micro`.
+    grid) for `nonrigid`.
   - `registration_qc/`: `summary.json`, `overview.jpg` and `crops.jpg`.
   - `he_warp.json`: the stage the store's `he` went through, N, its pixel size and shape.
 
 </details>
 
 Stages, coarse to fine: `placement`; `rigid`, the same placement as VALIS applies it, not
-refined; `nonrigid`; and `micro`, only with `he_micro_um`. The warp uses the finest that exists.
+refined; and `nonrigid`. The warp uses the finest that exists.
 A failed registration keeps the stages it finished; one that did not finish (killed or crashed;
 see the `HE_REGISTER` task log) publishes no `registration/` or `registration_qc/`, and its core
 falls back to the placement.

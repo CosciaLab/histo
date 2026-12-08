@@ -19,7 +19,7 @@ import numpy as np
 from scipy.ndimage import map_coordinates
 
 # Finest first: choose_map uses the first stage that has a map.
-STAGES = ("micro", "nonrigid", "rigid", "placement")
+STAGES = ("nonrigid", "rigid", "placement")
 AFFINE_STAGES = ("rigid", "placement")  # stored as JSON 3×3 matrices, others as PointMap .npz
 
 

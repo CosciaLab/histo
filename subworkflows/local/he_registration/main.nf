@@ -24,7 +24,6 @@ workflow HE_REGISTRATION {
     ch_markers     // channel: [ val(meta), path(csv) ] each image's own sheet (backsub drops and renumbers)
     mif_um         // value: mIF pixel size, µm
     margin_um      // value: H&E margin around each core, µm
-    micro_um       // value: VALIS micro registration resolution, µm; null for none
 
     main:
 
@@ -91,7 +90,7 @@ workflow HE_REGISTRATION {
 
     HE_REGISTER(
         ch_registration_input.map { _id, meta, image, _frame, dna, crop, json ->
-            [meta, image, dna, mif_um, crop, json, micro_um]
+            [meta, image, dna, mif_um, crop, json]
         }
     )
     ch_versions = ch_versions.mix(HE_REGISTER.out.versions)

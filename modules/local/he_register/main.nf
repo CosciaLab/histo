@@ -10,15 +10,14 @@ process HE_REGISTER {
     container "ghcr.io/josenimo/valis@sha256:44c57e3dac93d1006058027a6b5ce03d3957928b89dcbd19b6bd72aa40a9c036"
 
     input:
-    // Staged apart: the mIF and the H&E may share a file name. micro_um null or '': no micro stage.
-    tuple val(meta), path(mif_core_tif, stageAs: "mif/*"), val(dna_index), val(mif_um), path(he_crop_tif, stageAs: "he/*"), path(crop_json), val(micro_um)
+    // Staged apart: the mIF and the H&E may share a file name.
+    tuple val(meta), path(mif_core_tif, stageAs: "mif/*"), val(dna_index), val(mif_um), path(he_crop_tif, stageAs: "he/*"), path(crop_json)
 
     output:
     tuple val(meta), path("registration"), emit: registration
     path "versions.yml", emit: versions
 
     script:
-    def micro = micro_um ? "--micro-um ${micro_um}" : ''
     """
     he_register.py \\
         --mif ${mif_core_tif} \\
@@ -26,7 +25,6 @@ process HE_REGISTER {
         --mif-um ${mif_um} \\
         --he ${he_crop_tif} \\
         --crop-json ${crop_json} \\
-        ${micro} \\
         --out .
 
     cat <<-END_VERSIONS > versions.yml
@@ -46,7 +44,7 @@ process HE_REGISTER {
     mkdir -p registration/maps/placement
     echo '{"matrix_um": [[1, 0, 0], [0, 1, 0], [0, 0, 1]]}' > registration/maps/placement/mif_to_he.json
     echo '{"matrix_um": [[1, 0, 0], [0, 1, 0], [0, 0, 1]]}' > registration/maps/placement/he_to_mif.json
-    echo '{"status": "failed", "error": "stub", "stages": ["placement"], "valis_version": "stub", "rigid": "given", "micro_um": null, "minutes": 0.0, "peak_mem_gb": 0.0}' > registration/registration.json
+    echo '{"status": "failed", "error": "stub", "stages": ["placement"], "valis_version": "stub", "rigid": "given", "minutes": 0.0, "peak_mem_gb": 0.0}' > registration/registration.json
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":

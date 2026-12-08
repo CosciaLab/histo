@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Adapted from Levente's valis_pipeline (scripts/register.py), commit 6df4c18.
-"""Register one H&E crop to its mIF core with VALIS: rigid (the placement), non-rigid, optional micro.
+"""Register one H&E crop to its mIF core with VALIS: rigid (the placement), then non-rigid.
 
 The rigid stage is not refined: VALIS is given the placement (valis.histo.given_rigid) and the
 rigid map is that placement as VALIS applies it, checked to within RIGID_TOL_UM.
@@ -8,7 +8,7 @@ rigid map is that placement as VALIS applies it, checked to within RIGID_TOL_UM.
 Needs the lab's VALIS fork (josenimo/valis 1.2.1+), which carries the fixes and valis.histo.
 
 Writes registration/: maps/<stage>/{mif_to_he,he_to_mif}.json (3 × 3, rigid and placement) or .npz
-(he_frames.PointMap, non-rigid and micro) and registration.json. The placement map is written first,
+(he_frames.PointMap, non-rigid) and registration.json. The placement map is written first,
 from crop.json. Any error after that is recorded (status failed, exit 0) and only complete stages
 are kept, so the warp falls back to the finest one there.
 
@@ -176,7 +176,7 @@ def write_pointmaps(directory: Path, mif_to_he: PointMap, he_wh, he_um: float) -
 
 
 def register(args, crop: dict, maps: Path, record: dict, work: Path) -> None:
-    """Run VALIS and write the rigid, non-rigid and (with --micro-um) micro stages."""
+    """Run VALIS and write the rigid and non-rigid stages."""
     placement = np.array(crop["mif_core_to_he_crop_um"], float)
     if crop["outside_he"]:
         raise ValueError("the core maps outside the H&E (crop.json outside_he): nothing to register")
@@ -243,27 +243,10 @@ def register(args, crop: dict, maps: Path, record: dict, work: Path) -> None:
         record["stages"].append("rigid")
         print(f"rigid: {rigid_um.round(4).tolist()}", flush=True)
 
-        def stage(name):
-            pm = mif_to_he_pointmap(
-                mif_slide, he_slide, mif_wh, args.mif_um, args.he_um, histo.bilinear_points
-            )
-            write_stage(maps, name, lambda d: write_pointmaps(d, pm, he_wh, args.he_um))
-            record["stages"].append(name)
-            print(f"{name}: written", flush=True)
-
-        stage("nonrigid")
-        if args.micro_um:
-            px = int(np.ceil(max(mif_wh) * args.mif_um / args.micro_um))
-            if px <= NONRIGID_PX:
-                raise ValueError(
-                    f"micro_um {args.micro_um} asks for {px} px, not finer than the non-rigid stage ({NONRIGID_PX} px)"
-                )
-            done, _ = registrar.register_micro(
-                max_non_rigid_registration_dim_px=px, reference_img_f=str(mif_f), align_to_reference=True
-            )
-            if done is None:
-                raise RuntimeError("VALIS register_micro() did not run; see the log above")
-            stage("micro")
+        pm = mif_to_he_pointmap(mif_slide, he_slide, mif_wh, args.mif_um, args.he_um, histo.bilinear_points)
+        write_stage(maps, "nonrigid", lambda d: write_pointmaps(d, pm, he_wh, args.he_um))
+        record["stages"].append("nonrigid")
+        print("nonrigid: written", flush=True)
     finally:
         registration.kill_jvm()
 
@@ -275,7 +258,6 @@ def main(argv=None):
     ap.add_argument("--mif-um", type=float, required=True, help="mIF pixel size, µm")
     ap.add_argument("--he", required=True, help="he_crop.ome.tif from he_crop.py")
     ap.add_argument("--crop-json", required=True, help="crop.json from he_crop.py")
-    ap.add_argument("--micro-um", type=float, help="micro registration at this pixel size, µm; omit for none")
     ap.add_argument("--out", default=".", help="directory for registration/")
     args = ap.parse_args(argv)
 
@@ -293,7 +275,6 @@ def main(argv=None):
         valis_version = None
     record = {"status": "failed", "error": None, "stages": ["placement"], "valis_version": valis_version}
     record["rigid"] = "given"  # the rigid stage is the placement, passed through VALIS, not refined
-    record["micro_um"] = args.micro_um or None
     try:
         register(args, crop, maps, record, work)
         record["status"] = "ok"

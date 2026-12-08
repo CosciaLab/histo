@@ -393,7 +393,7 @@ def he_cores_section(cores: list[dict[str, Any]]) -> str:
     return f"""
 <section>
   <h2>H&amp;E registration per core</h2>
-  <p class="note">The map each core's warped H&amp;E went through, finest first: micro,
+  <p class="note">The map each core's warped H&amp;E went through, finest first:
   non-rigid, rigid, then placement only. Automatic landmarks (found of tried, in brackets) are
   indicators; only hand-drawn landmarks (<code>tools/he_landmark_error.py</code>) measure
   accuracy. Images and the GrandQC table are in each core's own report.</p>

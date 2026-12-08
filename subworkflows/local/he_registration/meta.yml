@@ -37,8 +37,6 @@ input:
       description: "mIF pixel size, µm (pixel_size)"
   - margin_um:
       description: "H&E margin around each core, µm (he_margin_um)"
-  - micro_um:
-      description: "VALIS micro registration resolution, µm (he_micro_um); null for none"
 output:
   - warped:
       description: "[ val(meta), path(zarr) ] HE_WARP's store with image `he`, one per image; meta as ch_images"

@@ -135,7 +135,6 @@ workflow HISTO {
                 PREPROCESS_IMAGES.out.markers,
                 pixelSize(params),
                 params.he_margin_um,
-                params.he_micro_um,
             )
             ch_versions = ch_versions.mix(HE_REGISTRATION.out.versions)
 

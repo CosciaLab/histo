@@ -229,12 +229,8 @@ adds it to each store; see [H&E registration](../modules/he-registration.md). It
 - the raw-cycle route ([`use_preprocessing`](parameters-full.md#use_preprocessing), on by
   default).
 
-Two settings, rarely changed:
-
-| Parameter                                         | Default | What it does                                                                                                                             |
-| ------------------------------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| [`he_margin_um`](parameters-full.md#he_margin_um) | 500     | µm of H&E kept around each core, or the slide, before fine alignment                                                                     |
-| [`he_micro_um`](parameters-full.md#he_micro_um)   | unset   | an extra, finest alignment step at this µm; off, as it made alignment worse ([VALIS #253](https://github.com/MathOnco/valis/issues/253)) |
+One setting, rarely changed: [`he_margin_um`](parameters-full.md#he_margin_um) (default 500), the
+µm of H&E kept around each core, or the slide, before fine alignment.
 
 ```yaml
 use_he: true

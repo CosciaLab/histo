@@ -76,9 +76,6 @@ def test_choose_map_falls_back(tmp_path):
     assert stage == "nonrigid"
     assert isinstance(f, PointMap)
 
-    affine_map().save(tmp_path / "micro" / "A_to_B.npz")
-    assert choose_map(tmp_path, "A", "B")[0] == "micro"
-
     with pytest.raises(FileNotFoundError):
         choose_map(tmp_path, "B", "A")
 

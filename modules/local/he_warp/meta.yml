@@ -1,6 +1,6 @@
 name: "he_warp"
 description: |
-  Pull the H&E crop through the finest mIF -> H&E map (micro, nonrigid, rigid, placement) onto a
+  Pull the H&E crop through the finest mIF -> H&E map (nonrigid, rigid, placement) onto a
   grid N times finer than the mIF (N: smallest integer with mIF µm / N <= H&E µm), bilinearly, and
   write it as a SpatialData store with one image, "he": (3, N·H, N·W) uint8, channels r, g, b,
   Scale(1/N) to "global". Outside the H&E: white. Without a registration directory (HE_REGISTER
@@ -69,7 +69,7 @@ output:
       - he_warp.json:
           type: file
           description: |
-            stage_used (micro | nonrigid | rigid | placement), registration (ok | failed | did_not_finish),
+            stage_used (nonrigid | rigid | placement), registration (ok | failed | did_not_finish),
             n, output_um, shape [3, N·H, N·W]
           pattern: "he_warp.json"
   versions:
