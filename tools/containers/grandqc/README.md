@@ -1,4 +1,4 @@
-# GrandQC image (docker.io/josenimo/grandqc:002688d-1)
+# GrandQC image (docker.io/josenimo/grandqc:002688d-2)
 
 [GrandQC](https://github.com/cpath-ukk/grandqc) at `002688d` (source in `/opt/grandqc-src`), CPU-only
 torch, with the tissue model (`Tissue_Detection_MPP10.pth`, Zenodo
@@ -20,16 +20,16 @@ academic image, unchanged weights, with attribution. If you use it, cite:
 ## Commands
 
 - Build (~10 min under emulation):
-  `docker buildx build --platform linux/amd64 --load -t docker.io/josenimo/grandqc:002688d-1 tools/containers/grandqc`
-- Mac check (offline, read-only like a `.sif`):
-  `docker run --rm --platform linux/amd64 --network none --read-only --tmpfs /tmp docker.io/josenimo/grandqc:002688d-1 python /opt/check_image.py`
+  `docker buildx build --platform linux/amd64 --load -t docker.io/josenimo/grandqc:002688d-2 tools/containers/grandqc`
+- Mac check (offline, read-only and non-root like a `.sif` under Apptainer):
+  `docker run --rm --platform linux/amd64 --network none --read-only --tmpfs /tmp --user 65534:65534 docker.io/josenimo/grandqc:002688d-2 python /opt/check_image.py`
 - Mac run of `he_qc.py` on a crop in `$CROP` (`he.ome.tif`, `he_frame.json`):
-  `docker run --rm --platform linux/amd64 --network none --read-only --tmpfs /tmp -v "$PWD/bin:/repo/bin:ro" -v "$CROP:/data" -w /data docker.io/josenimo/grandqc:002688d-1 python /repo/bin/he_qc.py --image he.ome.tif --frame he_frame.json --out he_qc`
-- Push (public; image staging pulls it): `docker push docker.io/josenimo/grandqc:002688d-1`
-- Save: `docker save docker.io/josenimo/grandqc:002688d-1 -o grandqc_002688d-1.tar`
-- SIF on the cluster: `sbatch tools/build_sif.sbatch docker.io/josenimo/grandqc:002688d-1`, or from the tar with `--name docker.io-josenimo-grandqc-002688d-1.img grandqc_002688d-1.tar`
+  `docker run --rm --platform linux/amd64 --network none --read-only --tmpfs /tmp --user "$(id -u):$(id -g)" -v "$PWD/bin:/repo/bin:ro" -v "$CROP:/data" -w /data docker.io/josenimo/grandqc:002688d-2 python /repo/bin/he_qc.py --image he.ome.tif --frame he_frame.json --out he_qc`
+- Push (public; image staging pulls it): `docker push docker.io/josenimo/grandqc:002688d-2`
+- Save: `docker save docker.io/josenimo/grandqc:002688d-2 -o grandqc_002688d-2.tar`
+- SIF on the cluster: `sbatch tools/build_sif.sbatch docker.io/josenimo/grandqc:002688d-2`, or from the tar with `--name docker.io-josenimo-grandqc-002688d-2.img grandqc_002688d-2.tar`
 - Cluster check (CPU node, as an `sbatch` or interactive job):
-  `apptainer exec --containall "$NXF_SINGULARITY_CACHEDIR/docker.io-josenimo-grandqc-002688d-1.img" python /opt/check_image.py`
+  `apptainer exec --containall "$NXF_SINGULARITY_CACHEDIR/docker.io-josenimo-grandqc-002688d-2.img" python /opt/check_image.py`
   It prints versions, loads both models and runs one patch through each, then `ok`. Send the output back.
 
 Environment (read by `he_qc.py`): `GRANDQC_COMMIT`, `GRANDQC_TISSUE_MODEL`, `GRANDQC_ARTEFACT_MODEL`.
@@ -55,3 +55,9 @@ Environment (read by `he_qc.py`): `GRANDQC_COMMIT`, `GRANDQC_TISSUE_MODEL`, `GRA
   SYX: level 2 (1.996 µm/px) read, 665 px at 1.5 µm/px, tissue 45.7 %, all of it class 1;
   identical masks for both layouts. With a painted green pen stroke and a blurred block: pen 4.5 %,
   out of focus 14.0 % of tissue, in the right places on the overlay.
+
+## Fix (2026-12-08, `002688d-2`)
+
+`002688d-1` failed every HE_QC on the cluster with `PermissionError` on the weights: `ADD --chmod=644`
+also made the parent dirs it created 644, so Apptainer's non-root user could not enter them. The
+Docker check ran as root and missed it. Now `chmod -R a+rX /opt/grandqc`, and the Mac checks run non-root.

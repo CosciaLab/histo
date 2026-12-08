@@ -4,7 +4,7 @@ process HE_QC {
 
     conda "${moduleDir}/environment.yml"
     // GrandQC weights are baked into the image (GRANDQC_*_MODEL): no download at run time.
-    container "docker.io/josenimo/grandqc:002688d-1"
+    container "docker.io/josenimo/grandqc:002688d-2"
 
     input:
     tuple val(meta), path(ome_tif), path(he_frame_json)

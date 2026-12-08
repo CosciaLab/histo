@@ -26,6 +26,8 @@ ADD --checksum=sha256:0e3577628a553774419a5b87a2947531988e07175b9e1a8048f53b6188
 ADD --checksum=sha256:6e90ec8548d4050734c30e30d5ca7fe67e84b59b1dd8ae338447dad90bae4ff1 --chmod=644 \
     https://zenodo.org/api/records/14041538/files/GrandQC_MPP15.pth/content \
     /opt/grandqc/models/qc/GrandQC_MPP15.pth
+# ADD --chmod=644 also gives the parent dirs it creates 644; Apptainer runs as the user, who then cannot enter them.
+RUN chmod -R a+rX /opt/grandqc
 
 ENV GRANDQC_COMMIT=${GRANDQC_COMMIT} \
     GRANDQC_TISSUE_MODEL=/opt/grandqc/models/td/Tissue_Detection_MPP10.pth \
