@@ -100,25 +100,27 @@ decided (a `parameters.md` section, or the schema).
    "TMA dearray".
 7. **Background subtraction?** Did they acquire autofluorescence channels to subtract? Check
    the marker sheet for `autofluorescence` roles. "Background subtraction".
-8. **Segmentation.** Skip if stitching only. Three questions, one at a time:
+8. **H&E?** Raw cycles only: was the same section stained with H&E after the mIF, and should it
+   be added to the results? Check the listing for a `.czi` next to the cycles. "H&E".
+9. **Segmentation.** Skip if stitching only. Three questions, one at a time:
    - What to find: whole cells, nuclei, or both linked? "Methods and targets".
    - Which method, or both? "Methods and targets"; comparing both is in the same section.
    - Which channels? Match names from the marker sheet or OME-XML; with Cellpose and many
      membrane markers, consider projection. "Methods and targets", "Many markers with Cellpose".
-9. **Image size → patches.** Read `SizeX` and `SizeY` of the stitched image. For raw cycles the
-   stitched size is not in the files: ask, or estimate from the scanned area, and say it is an
-   estimate. With a TMA, segmentation runs per core, so use the core size, not the slide's.
-   Compute the width with the rule in "Patch size".
-10. **Empty glass.** Is much of the image glass with no tissue? "Skip empty glass".
-11. **GPU.** Will they run on a cluster with GPUs? Check the channel count against the limit
+10. **Image size → patches.** Read `SizeX` and `SizeY` of the stitched image. For raw cycles the
+    stitched size is not in the files: ask, or estimate from the scanned area, and say it is an
+    estimate. With a TMA, segmentation runs per core, so use the core size, not the slide's.
+    Compute the width with the rule in "Patch size".
+11. **Empty glass.** Is much of the image glass with no tissue? "Skip empty glass".
+12. **GPU.** Will they run on a cluster with GPUs? Check the channel count against the limit
     stated there. "GPU".
-12. **Nimbus, VirTues.** Do they want per-cell marker positivity (Nimbus) or per-cell embeddings
+13. **Nimbus, VirTues.** Do they want per-cell marker positivity (Nimbus) or per-cell embeddings
     (VirTues)? Not in `parameters.md`: read the schema group Learned features, its
     descriptions and **Requires:** lines.
-13. **Pixel size.** Only if a chosen option requires `pixel_size` (its **Requires:** line says
+14. **Pixel size.** Only if a chosen option requires `pixel_size` (its **Requires:** line says
     so). Read `PhysicalSizeX`; if you cannot and the user does not know it, give them the
     command under Files elsewhere.
-14. **QC.** Keep the full QC report, or skip parts to save time? "Quality control".
+15. **QC.** Keep the full QC report, or skip parts to save time? "Quality control".
 
 ## 5. Finish
 
@@ -157,8 +159,8 @@ Then:
 
 1. Pick the shape by `use_preprocessing`: the cycle sheet for raw cycles, the stitched sheet
    otherwise. A stitched run has no marker sheet.
-2. Build rows from the user's file listing: one row per cycle (raw) or per image (stitched).
-   Ask them to confirm sample names and cycle order.
+2. Build rows from the user's file listing: one row per cycle (raw) or per image (stitched),
+   plus one H&E row per sample with `use_he`. Ask them to confirm sample names and cycle order.
 3. Marker sheet (raw cycles only): one row per channel across all cycles, in acquisition order.
    Take channel names from the OME-XML of each cycle. Propose `channel_role` and
    `channel_compartment` from the names, mark them as proposals, and ask the user to confirm;
@@ -172,7 +174,8 @@ Fetch the files listed in section 6, plus the schema if not yet fetched. Then ch
 - **Each sheet against its schema**: every required column present, no unknown column, every
   value of the right type, pattern and allowed set.
 - **Each rule stated on `samplesheet.md` and `markers.md`**, including at least these
-  cross-file ones:
+  cross-file ones. H&E rows (`IF_or_HE` = `HE`) are not cycles: leave them out of the cycle,
+  marker sheet and `dfp`/`ffp` checks; with `use_he`, each sample has exactly one.
   - cycle numbers per sample run 1, 2, 3, … with no gaps or repeats, and match the marker
     sheet's cycles;
   - one marker sheet per sample, the same file on every row of it; `dfp` and `ffp` on every
