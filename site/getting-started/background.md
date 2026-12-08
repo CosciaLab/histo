@@ -143,8 +143,12 @@ table is what you analyse. See [Outputs](../outputs/outputs.md).
 
 ### H&E
 
-- **Not supported yet.** Only fluorescence images work today; see the
-  [introduction](introduction.md).
+- **Same section only.** The H&E must be stained on the section the mIF was imaged on, after the
+  last round. Neighbouring (serial) sections are not supported.
+- **One `.czi` file with one scene per slide.** A file with several scenes stops the run.
+- **A poor alignment does not stop the run.** A core that could not be aligned closely gets the
+  rough whole-slide position instead; the QC report says which. See
+  [H&E registration](../modules/he-registration.md).
 
-% source: README.md:5
-% source: ROADMAP.md:135
+% source: docs/usage.md#hematoxylin-and-eosin
+% source: docs/decisions.md#he

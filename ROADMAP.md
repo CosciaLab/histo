@@ -38,6 +38,29 @@ bioconda, so expect a private image. Check weight licences first.
    size, so no `VIRTUES` starts until every store is histogrammed. `groupKey(slide, n_cores)`
    would pipeline multi-slide runs.
 
+### H&E follow-ups
+
+1. **Validate on the TMA dataset.** Run with `use_he`, check tile seams in `he/{sample}.ome.tif`
+   and that each core gets its own H&E, then score QuPath landmarks (dearrayed core and
+   `he/{sample}.ome.tif`) with `tools/he_landmark_error.py`. Does the non-rigid warp change H&E
+   model results enough to matter?
+2. **VALIS micro registration** was dropped: it made every test15 core worse on 1.2.2
+   ([#253](https://github.com/MathOnco/valis/issues/253)). Bring it back only if #253 is fixed and
+   hand landmarks show it beats non-rigid; then warp through the best stage, not the finest.
+3. **Compare with Levente's `valis_pipeline` (commit 6df4c18)** once the share is back: the
+   internals of `he_place`, `he_register`, `he_registration_qc` and `he_warp` were redesigned
+   without it.
+4. **H&E resources.** Levente's whole-slide runs needed about 256 GB; the `slurm` cap is
+   172 GB, so a whole slide falls back to the placement today. Measure `ADD_HE` and per-core
+   `HE_REGISTER` on real data too.
+5. **Report.** Embed `placement.jpg`, and add a row of H&E source facts (pixel type,
+   compression, N, `output_um`), as the spec asked.
+6. **`HE_WARP` guards.** Cap per-tile read windows from a degenerate map; cancel queued tiles
+   when one fails.
+7. **Test gaps.** VALIS's `(None, None, None)` path, an anisotropic truth map, and `he_crop`
+   with `outside_he`, SYX strips and JPEG tiles. No stub runs `use_he` with `use_backsub`: the
+   nf-core `BACKSUB` stub writes an empty marker CSV, which `HE_REGISTRATION` cannot parse.
+
 ### Carried over, not yet scheduled
 
 Left from 3.0 and 3.1.
@@ -124,8 +147,10 @@ Not scheduled. The marker sheet already has the columns these need (`channel_rol
 4. **Dearray across every nuclear channel** to detect cores lost between cycles. One Coreograph
    call per `dna` channel; each writes every core again, so disk grows with cycles. Decide first
    what a missing core means (drop it, fewer channels, or fail): QC or control flow. 1–1.5 weeks.
-5. **H&E input.** Separate path: no preprocessing, an H&E nuclear model, morphology features,
-   no QC at first. May need a new image for a WSI reader. 3–5 weeks.
+5. **HistoQC** beside or instead of GrandQC for H&E QC: stain and brightness drift, which
+   matter after mIF cycling. BSD, classical, no weights. Decide once GrandQC is seen on real data.
+   First real data (test15, Zeiss, 2026-12-08): grey-cyan glass (~181,193,192 RGB) gave a 95 %
+   tissue map and patch-sized blocks of artefact classes. Try white balance first; advisory until then.
 6. **Segmentation preview**, so users pick settings by eye instead of worrying about optimising
    them. A mode that stops after segmenting ~5 crops chosen to span the slide (dense, sparse,
    tissue edge, brightest cell marker) over a small grid: `cellprob_threshold`, `flow_threshold`,
@@ -165,8 +190,14 @@ dearray-first happens, item 4 becomes "dearray the naive mosaic once per `dna` c
 - **`bin/project_channels.py` reads tissue polygons as full-resolution pixels.** sopa stores
   `region_of_interest` at the coarsest pyramid level (`Scale(16)`), so its tissue mask covers
   about 1/16 of the tissue, top left. Use `to_image_pixels` from `bin/virtues_stats.py`.
+  TMA cores are unaffected: `SET_CORE_REGION` rewrites it in image pixels.
 - **`QC_IMAGES` on prestitched input needs a channel named `DAPI`.** `--nuclear-pattern` is not
   exposed as a parameter.
+- **On `-resume`, a tissue rerun that finds no tissue writes no ROI**, so `SET_CORE_REGION`
+  may still cut the core to an earlier `region_of_interest_tissue` copy.
+- **InstanSeg nuclei look sparse on test15 (K10a).** In a 180 µm window of core001, 92 outlines
+  where DAPI_4 shows far more nuclei. It segments on all five DNA channels, and tissue changes
+  between cycles; check that before tuning.
 
 ### Known limitations
 
@@ -180,6 +211,8 @@ dearray-first happens, item 4 becomes "dearray the naive mosaic once per `dna` c
 - **Segmentation-time area filtering is off by decision.** `min_area_pixels2 = null` means
   sopa's CLI uses 0. Filtering belongs after aggregation (Cell filtering, above). Note:
   `sopa/cli/resolve.py` takes `min_area` in µm², the segmentation CLI in px².
+- **TMA cores can be split into several labels.** On `P06E05_TMA1` at k=6 some cores are 2–3
+  labels (top right: 1/2/3, 4/7, 5/6), so one core becomes several samples.
 - **Resource profiles are estimates** except `size_tiny`; rewrite from large-slide runs (`-with-tower`).
 
 ### Tooling
@@ -190,6 +223,8 @@ dearray-first happens, item 4 becomes "dearray the naive mosaic once per `dna` c
   Use a one-patch crop of exemplar-001: stubs cover the wiring, and Cellpose-SAM takes 40 to
   55 min per 1600 px patch under Rosetta. See [CONTRIBUTING](docs/CONTRIBUTING.md#on-the-mac).
 - **`bin/set_channel_names.py` element selection is untested.** Make it a pure function; test it.
+- **`tests/unit/test_set_core_region_sopa.py` calls sopa's private `StainingSegmentation._run_patch`.**
+  Recheck it on every sopa bump.
 - **nf-metro.** The map needs 2.1.0, pinned only in CONTRIBUTING. Decide whether the
   pre-subtraction edge into QC belongs on the map.
 - **Offer upstream to sopa** (decisions.md, Segmentation): `--image-key` for staining

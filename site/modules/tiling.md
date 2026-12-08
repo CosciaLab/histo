@@ -15,7 +15,8 @@ segmented, many patches at a time.
   of a patch in pixels. Aim for 16 to 200 patches; see [Patch size](../inputs/parameters.md#patch-size).
   Keep it the same when you compare runs, since it changes results at patch borders.
 - [`patch_overlap_pixel`](../inputs/parameters-full.md#patch_overlap_pixel), default 100: about
-  twice a cell diameter.
+  twice a cell diameter. A patch clipped narrower than this (a sliver at a region's edge) is
+  not segmented; its pixels are usually inside a neighbour's overlap.
 - [`use_tissue_segmentation`](../inputs/parameters-full.md#use_tissue_segmentation), with
   [`level`](../inputs/parameters-full.md#level), [`mode`](../inputs/parameters-full.md#mode) and
   [`tissue_segmentation_kwargs`](../inputs/parameters-full.md#tissue_segmentation_kwargs): skip

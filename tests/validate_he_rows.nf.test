@@ -1,0 +1,137 @@
+// An H&E row is one per sample and rides on that sample's IF cycles; its flags must agree.
+
+nextflow_function {
+
+    name "validateHeRows"
+    script "../subworkflows/local/utils_nfcore_histo_pipeline/main.nf"
+    function "validateHeRows"
+    tag "unit"
+    tag "validation"
+
+    test("one HE row with its IF cycles passes") {
+        when {
+            params { use_he = true; use_preprocessing = true }
+            function {
+                """
+                input[0] = [
+                    [ [ id: 's1', cycle_number: 1, modality: 'IF' ], 'c1.tif', [], [], 'm.csv' ],
+                    [ [ id: 's1', modality: 'HE' ], 'he.tif', [], [], [] ]
+                ]
+                """
+            }
+        }
+        then {
+            assert function.success
+        }
+    }
+
+    test("an empty IF_or_HE counts as IF") {
+        when {
+            params { use_he = false; use_preprocessing = true }
+            function {
+                """
+                input[0] = [
+                    [ [ id: 's1', cycle_number: 1, modality: null ], 'c1.tif', [], [], 'm.csv' ],
+                    [ [ id: 's1', cycle_number: 2, modality: '' ], 'c2.tif', [], [], 'm.csv' ]
+                ]
+                """
+            }
+        }
+        then {
+            assert function.success
+        }
+    }
+
+    test("two HE rows for one sample are rejected") {
+        when {
+            params { use_he = true; use_preprocessing = true }
+            function {
+                """
+                input[0] = [
+                    [ [ id: 's1', cycle_number: 1, modality: 'IF' ], 'c1.tif', [], [], 'm.csv' ],
+                    [ [ id: 's1', modality: 'HE' ], 'he1.tif', [], [], [] ],
+                    [ [ id: 's1', modality: 'HE' ], 'he2.tif', [], [], [] ]
+                ]
+                """
+            }
+        }
+        then {
+            assert function.failed
+            assert function.stdout.any { it.contains("Sample 's1': at most one HE row") }
+        }
+    }
+
+    test("an HE row without IF cycles is rejected") {
+        when {
+            params { use_he = true; use_preprocessing = true }
+            function {
+                """
+                input[0] = [
+                    [ [ id: 's1', cycle_number: 1, modality: 'IF' ], 'c1.tif', [], [], 'm.csv' ],
+                    [ [ id: 's1', modality: 'HE' ], 'he1.tif', [], [], [] ],
+                    [ [ id: 's2', modality: 'HE' ], 'he2.tif', [], [], [] ]
+                ]
+                """
+            }
+        }
+        then {
+            assert function.failed
+            assert function.stdout.any { it.contains("Sample 's2': an HE row needs the sample's IF cycles") }
+        }
+    }
+
+    test("an HE row without use_he is rejected") {
+        when {
+            params { use_he = false; use_preprocessing = true }
+            function {
+                """
+                input[0] = [
+                    [ [ id: 's1', cycle_number: 1, modality: 'IF' ], 'c1.tif', [], [], 'm.csv' ],
+                    [ [ id: 's1', modality: 'HE' ], 'he1.tif', [], [], [] ]
+                ]
+                """
+            }
+        }
+        then {
+            assert function.failed
+            assert function.stdout.any { it.contains('HE rows need use_he') }
+        }
+    }
+
+    test("use_he without an HE row is rejected") {
+        when {
+            params { use_he = true; use_preprocessing = true }
+            function {
+                """
+                input[0] = [
+                    [ [ id: 's1', cycle_number: 1, modality: 'IF' ], 'c1.tif', [], [], 'm.csv' ]
+                ]
+                """
+            }
+        }
+        then {
+            assert function.failed
+            assert function.stdout.any { it.contains('use_he is set but no samplesheet row has IF_or_HE = HE') }
+        }
+    }
+
+    test("with use_he, samples without an HE row are rejected together") {
+        when {
+            params { use_he = true; use_preprocessing = true }
+            function {
+                """
+                input[0] = [
+                    [ [ id: 's1', cycle_number: 1, modality: 'IF' ], 'c1.tif', [], [], 'm.csv' ],
+                    [ [ id: 's1', modality: 'HE' ], 'he1.tif', [], [], [] ],
+                    [ [ id: 's2', cycle_number: 1, modality: 'IF' ], 'c2.tif', [], [], 'm.csv' ],
+                    [ [ id: 's3', cycle_number: 1, modality: null ], 'c3.tif', [], [], 'm.csv' ]
+                ]
+                """
+            }
+        }
+        then {
+            assert function.failed
+            assert function.stdout.any { it.contains("use_he needs one HE row per sample; none for: s2, s3") }
+        }
+    }
+}

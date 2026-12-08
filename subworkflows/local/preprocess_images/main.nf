@@ -7,7 +7,8 @@ include { BACKSUB    } from '../../../modules/nf-core/backsub/main'
 include { COREOGRAPH } from '../../../modules/nf-core/coreograph/main'
 include { COREOGRAPH_DETECT } from '../../../modules/local/coreograph_detect/main'
 include { COREOGRAPH_SELECT } from '../../../modules/local/coreograph_select/main'
-include { dearrayChannel    } from '../utils_nfcore_histo_pipeline'
+include { CORE_REGIONS      } from '../../../modules/local/core_regions/main'
+include { dearrayChannel; flagValue } from '../utils_nfcore_histo_pipeline'
 
 workflow PREPROCESS_IMAGES {
     take:
@@ -73,11 +74,50 @@ workflow PREPROCESS_IMAGES {
                     if (choice.warning) {
                         log.warn("${meta.id}: ${choice.warning}")
                     }
-                    // conf/modules.config reads downsample_factor to build COREOGRAPH's args.
-                    [meta + [downsample_factor: choice.downsample_factor as Integer], image]
+                    // conf/modules.config reads downsample_factor and dearray_buffer to build COREOGRAPH's args.
+                    [meta + [downsample_factor: choice.downsample_factor as Integer, dearray_buffer: choice.buffer], image]
                 }
         }
         COREOGRAPH(ch_to_dearray)
+        // Back to the slide's [id:] meta: the sweep adds dearray keys.
+        ch_centroids = COREOGRAPH.out.centroids.map { meta, txt -> [meta.subMap('id'), txt] }
+
+        // CORE_REGIONS input per slide: COREOGRAPH's outputs and its input share one meta, so join on it.
+        ch_dearray_outputs = COREOGRAPH.out.centroids
+            .join(ch_to_dearray)
+            .join(COREOGRAPH.out.cores)
+        if (!params.coreograph_args) {
+            // Labels from the sweep at the chosen factor: key both sides on [slide id, k];
+            // join drops the other factors' labels, which have no partner.
+            ch_sweep_labels = COREOGRAPH_DETECT.out.labels
+                .map { meta, mask, _centroids -> [[meta.subMap('id'), (mask.name =~ /_k(\d+)_coremask/)[0][1] as Integer], mask] }
+            ch_core_regions = ch_dearray_outputs
+                .map { meta, centroids, slide, cores -> [[meta.subMap('id'), meta.downsample_factor], meta, centroids, slide, cores] }
+                .join(ch_sweep_labels)
+                .map { _key, meta, centroids, slide, cores, labels -> [meta, labels, centroids, slide, cores] }
+        }
+        else {
+            // conf/modules.config reads dearray_channel for the overlay; same default as Coreograph.
+            ch_core_regions = COREOGRAPH.out.coremask
+                .join(ch_dearray_outputs)
+                .map { meta, labels, centroids, slide, cores ->
+                    [meta + [dearray_channel: flagValue(params.coreograph_args, ['--channel']) ?: 0], labels, centroids, slide, cores]
+                }
+        }
+        CORE_REGIONS(ch_core_regions)
+
+        // A clipped core loses edge cells, and the script's own warning only reaches .command.err.
+        // subscribe: a side effect on its own branch of the channel, so the region join is not held up.
+        CORE_REGIONS.out.report.subscribe { meta, _png, summary ->
+            def clipped = new groovy.json.JsonSlurper().parse(summary).clipped
+            if (clipped) {
+                def ids = clipped.collect { n -> "${meta.id}_core${String.format('%03d', n as Integer)}" }.join(', ')
+                log.warn(
+                    "${meta.id}: cores ${ids} are clipped by their crop; cells at their edges are lost. " +
+                    "See preprocessing/dearray/regions/${meta.id}_core_regions.png"
+                )
+            }
+        }
 
         // Core id comes from the patched module's {slide}_core001 filename; strip both
         // .tif and .ome.tif (Coreograph 2.4.6), or ".ome" leaks into ids and zarr names.
@@ -102,10 +142,20 @@ workflow PREPROCESS_IMAGES {
             .map { meta, _core -> [[id: meta.slide], meta] }
             .combine(ch_markersheet.map { meta, sheet -> [meta.subMap('id'), sheet] }, by: 0)
             .map { _slide, core_meta, sheet -> [core_meta, sheet] }
+
+        // transpose: one [slide meta, region] per core. Re-keyed to the core's meta by core id,
+        // which the region file name carries; failOnMismatch stops a core without a region.
+        ch_regions = CORE_REGIONS.out.regions
+            .transpose()
+            .map { _slide, region -> [region.name.replaceFirst(/_region\.json$/, ''), region] }
+            .join(ch_dearrayed.map { meta, _core -> [meta.id, meta] }, failOnMismatch: true)
+            .map { _id, region, meta -> [meta, region] }
     }
     else {
         ch_dearrayed = ASHLAR.out.tif
         ch_dearrayed_markers = ch_markersheet
+        ch_regions = channel.empty()
+        ch_centroids = channel.empty()
     }
 
     // Background subtraction. The sheet is passed as written; backsub keeps unknown columns.
@@ -141,4 +191,7 @@ workflow PREPROCESS_IMAGES {
     markers      = ch_effective_markers  // channel: [ val(meta), path(csv) ] the channels each image actually has
     unsubtracted = ch_unsubtracted    // channel: [ val(meta), path(tif) ] Ashlar's output, pre-subtraction
     registration_qc = ASHLAR.out.qc   // channel: [ val(meta), path(dir) ] Ashlar QC, one per Ashlar task
+    regions      = ch_regions         // channel: [ val(meta), path(json) ] one per TMA core, keyed like images; empty otherwise
+    stitched     = ASHLAR.out.tif     // channel: [ val(meta), path(tif) ] the slide, before dearray and backsub
+    centroids    = ch_centroids       // channel: [ val(meta), path(txt) ] Coreograph's, one per slide; empty without dearray
 }

@@ -1,0 +1,53 @@
+name: "he_registration"
+description: |
+  The H&E track. Converts each sample's H&E, runs GrandQC, places the stitched mIF slide on it,
+  crops the H&E per core (or once for a whole slide), registers with VALIS, checks the
+  registration and warps the H&E onto the N× mIF grid. A registration that does not finish falls
+  back to the placement, so every image still gets a warped H&E.
+keywords:
+  - h&e
+  - registration
+  - valis
+  - spatialdata
+components:
+  - bftools/showinf
+  - bioformats2raw
+  - raw2ometiff
+  - he_describe
+  - he_qc
+  - he_place
+  - he_crop
+  - he_register
+  - he_registration_qc
+  - he_warp
+input:
+  - ch_he:
+      description: "[ val(meta), path(he) ] one H&E per sample; meta.id is the sample (the slide on a TMA)"
+  - ch_stitched:
+      description: "[ val(meta), path(tif) ] the stitched slide, before dearray and backsub"
+  - ch_markersheet:
+      description: "[ val(meta), path(csv) ] the sample's marker sheet as written; indexes the stitched slide"
+  - ch_centroids:
+      description: "[ val(meta), path(txt) ] Coreograph's centroids per slide; empty without dearray"
+  - ch_images:
+      description: "[ val(meta), path(tif) ] the image of each store: one per sample, or per TMA core"
+  - ch_markers:
+      description: "[ val(meta), path(csv) ] each image's own marker sheet (after backsub)"
+  - mif_um:
+      description: "mIF pixel size, µm (pixel_size)"
+  - margin_um:
+      description: "H&E margin around each core, µm (he_margin_um)"
+output:
+  - warped:
+      description: "[ val(meta), path(zarr) ] HE_WARP's store with image `he`, one per image; meta as ch_images"
+  - qc:
+      description: |
+        [ val(meta), path(he_qc), path(registration_qc) or [], path(he_warp.json), path(placement.json) ]
+        per image: the slide's GrandQC, the image's registration QC ([] when it did not finish), the warp
+        summary and the slide's placement
+  - versions:
+      description: "[ path(versions.yml) ] of the local modules; the nf-core ones use the versions topic"
+authors:
+  - "@josenimo"
+maintainers:
+  - "@josenimo"

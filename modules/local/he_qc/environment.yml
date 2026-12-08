@@ -1,0 +1,10 @@
+channels:
+  - conda-forge
+dependencies:
+  - python=3.11
+  - pip
+  # Built from tools/containers/grandqc; the weights are in the image, not conda.
+  - pip:
+      - torch==2.0.1
+      - segmentation-models-pytorch==0.3.1
+      - timm==0.4.12

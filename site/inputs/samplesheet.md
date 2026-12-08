@@ -45,6 +45,37 @@ slide02,1,/data/myproject/raw/slide02/cycle01.ome.tiff,/data/myproject/sheets/ma
 % source: docs/usage.md#inputs
 % source: subworkflows/local/utils_nfcore_histo_pipeline/main.nf:234-288
 
+## Adding the H&E
+
+With [`use_he`](parameters.md#h-e), give each slide's H&E as one more row of the cycle sheet, with
+`HE` in an `IF_or_HE` column. Cycle rows leave that column empty (or write `IF`).
+
+| sample  | IF_or_HE | cycle_number | image_tiles                                  | marker_sheet                               |
+| ------- | -------- | ------------ | -------------------------------------------- | ------------------------------------------ |
+| slide01 |          | 1            | /data/myproject/raw/slide01/cycle01.ome.tiff | /data/myproject/sheets/markers_slide01.csv |
+| slide01 |          | 2            | /data/myproject/raw/slide01/cycle02.ome.tiff | /data/myproject/sheets/markers_slide01.csv |
+| slide01 | HE       |              | /data/myproject/raw/slide01/he.czi           |                                            |
+
+:::{dropdown} As CSV, to copy
+
+```csv
+sample,IF_or_HE,cycle_number,image_tiles,marker_sheet
+slide01,,1,/data/myproject/raw/slide01/cycle01.ome.tiff,/data/myproject/sheets/markers_slide01.csv
+slide01,,2,/data/myproject/raw/slide01/cycle02.ome.tiff,/data/myproject/sheets/markers_slide01.csv
+slide01,HE,,/data/myproject/raw/slide01/he.czi,
+```
+
+:::
+
+- The H&E row needs only `sample` and `image_tiles`: no cycle number or marker sheet.
+- **Every sample needs exactly one H&E row** when `use_he` is on. An H&E row without `use_he`
+  stops the run, so nothing is silently left out.
+- The H&E is one `.czi` file with a single scene.
+
+% source: assets/schema_input_cycle.json (IF_or_HE)
+% source: subworkflows/local/utils_nfcore_histo_pipeline/main.nf (validateHeRows)
+% source: docs/usage.md#inputs
+
 ## Stitched-image sheet
 
 For images stitched elsewhere, with [`use_preprocessing: false`](parameters-full.md#use_preprocessing):

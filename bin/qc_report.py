@@ -439,8 +439,9 @@ def heat_legend(upper: int) -> str:
     return f'<div class="legend">{zero}{swatches}</div>'
 
 
-def status_row(label: str, ok: bool, detail: str) -> str:
-    state = "good" if ok else "critical"
+def status_row(label: str, ok: bool, detail: str, warn: bool = False) -> str:
+    """A check's row; `warn` draws a failure as a warning, for a run that goes on regardless."""
+    state = "good" if ok else "warning" if warn else "critical"
     return (
         f'<div class="statusrow"><span class="badge" style="color:{STATUS[state]}">'
         f'{GLYPH[state]}</span><span class="statuslabel">{esc(label)}</span>'
@@ -1248,6 +1249,182 @@ def registration_section(reg: dict[str, Any] | None) -> str:
 """
 
 
+def load_he(he_dir: Path) -> dict[str, Any]:
+    """Read one store's H&E QC as the QC subworkflow stages it; registration_qc/ is absent when HE_REGISTER did not finish."""
+
+    def read(name: str) -> dict[str, Any] | None:
+        p = he_dir / name
+        return json.loads(p.read_text()) if p.exists() else None
+
+    images = {
+        "overlay": he_dir / "he_qc" / "overlay.jpg",
+        "overview": he_dir / "registration_qc" / "overview.jpg",
+        "crops": he_dir / "registration_qc" / "crops.jpg",
+    }
+    return {
+        "grandqc": read("he_qc/he_qc.json"),
+        "registration_qc": read("registration_qc/summary.json"),
+        "warp": read("he_warp.json"),
+        "placement": read("placement.json"),
+        # Stub images are empty files.
+        "images": {k: str(p) for k, p in images.items() if p.exists() and p.stat().st_size},
+    }
+
+
+def he_stage(he: dict[str, Any]) -> str:
+    """The map the warped H&E went through, as a reader should see it."""
+    stage = (he.get("warp") or {}).get("stage_used") or (he.get("registration_qc") or {}).get("stage_used")
+    return "placement only" if stage == "placement" else str(stage or "unknown")
+
+
+def he_status(he: dict[str, Any]) -> tuple[str, str | None]:
+    """Registration status (ok, failed or did_not_finish) and its error."""
+    reg = he.get("registration_qc") or {}
+    return (he.get("warp") or {}).get("registration") or reg.get("status") or "unknown", reg.get("error")
+
+
+def he_landmarks(he: dict[str, Any]) -> tuple[float | None, str | None]:
+    """Auto-landmark median (µm) and "n of N" landmarks found at the stage used."""
+    reg = he.get("registration_qc") or {}
+    stage = reg.get("stage_used")
+    return (reg.get("auto_landmark_median_um") or {}).get(stage), landmarks_found(reg, stage)
+
+
+def landmarks_found(reg: dict[str, Any], stage: str | None) -> str | None:
+    """Landmarks found of those tried at one stage, as "n of N"; None if not measured."""
+    n = (reg.get("auto_landmark_n") or {}).get(stage)
+    tried = (reg.get("auto_landmark_tried") or {}).get(stage)
+    if n is None:
+        return None
+    return f"{n} of {tried}" if tried is not None else str(n)
+
+
+def or_dash(v: float | None, spec: str = ".2f", unit: str = "") -> str:
+    return "–" if v is None else f"{format(v, spec)}{unit}"
+
+
+def he_section(he: dict[str, Any] | None) -> str:
+    """Render the H&E: GrandQC, coarse placement, registration and its automatic QC."""
+    if he is None:
+        return ""
+    reg = he.get("registration_qc") or {}
+    place = he.get("placement") or {}
+    gqc = he.get("grandqc")
+    images = he.get("images") or {}
+    stage = he_stage(he)
+    status, error = he_status(he)
+
+    status_detail = {
+        "ok": "finished",
+        "failed": f"failed: {error or 'no error recorded'}; the stages that finished are kept",
+        "did_not_finish": "did not finish (killed or crashed; see the HE_REGISTER task log)",
+    }.get(status, status)
+    rows = [
+        status_row("Registration finished", status == "ok", status_detail),
+        status_row(
+            "H&E registered to this image, not only placed",
+            stage != "placement only",
+            f"finest map used: {stage}"
+            if stage != "placement only"
+            else "placement only: the H&E follows the coarse whole-slide placement, with no correction for this image",
+            warn=True,
+        ),
+    ]
+    if place:
+        ambiguous = bool(place.get("ambiguous"))
+        rows.append(
+            status_row(
+                "Coarse placement is unambiguous",
+                not ambiguous,
+                f"gap {place['gap']:.2f}: the next distinct pose scored {place['gap']:.0%} below the best"
+                + ("; ambiguous" if ambiguous else "")
+                + (", check the overview below" if ambiguous and "overview" in images else ""),
+                warn=True,
+            )
+        )
+
+    median, n = he_landmarks(he)
+    tiles_html = [
+        tile("Map used", stage, "finest stage available"),
+        tile(
+            "Auto-landmark median",
+            or_dash(median, unit=" µm"),
+            f"{n} landmarks found" if n is not None else "not measured",
+        ),
+        tile("Round trip p95", or_dash(reg.get("round_trip_p95_um"), unit=" µm"), "mIF → H&E → mIF"),
+        tile(
+            "Folded tissue", or_dash(reg.get("folded_tissue_percent"), unit="%"), "where the map folds over"
+        ),
+    ]
+    landmark_rows = [
+        [esc(s), or_dash(v, unit=" µm"), landmarks_found(reg, s) or "–"]
+        for s, v in (reg.get("auto_landmark_median_um") or {}).items()
+    ]
+    landmark_table = (
+        details(
+            "Auto-landmark median per stage", table(["Stage", "Median", "Landmarks found"], landmark_rows)
+        )
+        if landmark_rows
+        else ""
+    )
+    figs = []
+    if "overview" in images:
+        figs.append(
+            figure(
+                inline_png(Path(images["overview"])),
+                "mIF DNA (inverted) &middot; H&amp;E on the mIF grid &middot; checkerboard of the two",
+                "edges should run on across the squares",
+            )
+        )
+    if "crops" in images:
+        figs.append(
+            figure(
+                inline_png(Path(images["crops"])), "160 µm windows at full resolution", "same three panels"
+            )
+        )
+    gallery = f'<div class="gallery">{"".join(figs)}</div>' if figs else ""
+
+    grandqc = ""
+    if gqc:
+        class_rows = [
+            [esc(c["name"]), or_dash(c["area_percent_of_tissue"], ".1f", "%")] for c in gqc.get("classes", [])
+        ]
+        overlay = (
+            # Capped: the whole slide, repeated in every core's report.
+            f'<div class="gallery" style="max-width:560px">'
+            f"{figure(inline_png(Path(images['overlay'])), 'GrandQC classes over the H&amp;E')}</div>"
+            if "overlay" in images
+            else ""
+        )
+        grandqc = f"""
+<section>
+  <h3>H&amp;E artefacts (GrandQC)</h3>
+  <p class="note">Over the whole H&amp;E slide, so every core of a TMA shows the same.
+  Tissue covers {or_dash(gqc.get("tissue_fraction"), ".0%")} of the slide.
+  Advisory only: GrandQC is not validated on Zeiss scans or post-mIF H&amp;E (a grey or tinted
+  background inflates tissue and artefacts), so check the overlay; nothing is dropped on it.</p>
+  {table(["Class", "Share of tissue"], class_rows)}
+  {overlay}
+</section>
+"""
+
+    return f"""
+<section>
+  <h2>H&amp;E registration</h2>
+  <p class="note">The H&amp;E is placed on the whole mIF slide, then VALIS registers it to
+  this image in stages (rigid, then non-rigid); the warped H&amp;E in the store uses the
+  finest stage that finished. Automatic landmarks match mIF nuclei to hematoxylin and cannot
+  see errors larger than their search window, so these numbers are indicators; only
+  hand-drawn landmarks (<code>tools/he_landmark_error.py</code>) measure accuracy.</p>
+  <div class="tiles">{"".join(tiles_html)}</div>
+  {"".join(rows)}
+  {landmark_table}
+  {gallery}
+</section>
+{grandqc}
+"""
+
+
 def figure(src: str, caption: str, sub: str = "") -> str:
     subline = f'<div class="figsub">{sub}</div>' if sub else ""
     return (
@@ -1651,6 +1828,7 @@ def build(
     images: dict[str, Any] | None = None,
     asset_dir: Path | None = None,
     registration: dict[str, Any] | None = None,
+    he: dict[str, Any] | None = None,
 ) -> str:
     img = metrics["image"]
     cells = metrics["cells"]
@@ -1839,7 +2017,7 @@ def build(
 
 {cycle_ratio_section(metrics["cycle_ratio"]) if metrics.get("cycle_ratio") else ""}
 
-{registration_section(registration)}
+{registration_section(registration)}{he_section(he)}
 
 <section>
   <h2>Cell area distribution</h2>
@@ -1884,13 +2062,19 @@ def main() -> int:
         type=Path,
         help="Ashlar --qc-output directory; its overlays are inlined like the crops.",
     )
+    ap.add_argument(
+        "--he",
+        type=Path,
+        help="the store's H&E QC: he_qc/, registration_qc/ (absent when HE_REGISTER did not finish), he_warp.json, placement.json.",
+    )
     args = ap.parse_args()
 
     metrics = json.loads(args.metrics.read_text())
     images = json.loads(args.images.read_text()) if args.images else None
     asset_dir = args.images.parent if args.images else None
     registration = load_registration(args.registration) if args.registration else None
-    page = build(metrics, images, asset_dir, registration)
+    he = load_he(args.he) if args.he else None
+    page = build(metrics, images, asset_dir, registration, he)
     args.out.write_text(page)
 
     print(f"[qc_report] {args.out} ({len(page.encode()) / 1024:.0f} KB)")

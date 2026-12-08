@@ -70,15 +70,16 @@ the starting point for that analysis in tools such as [scanpy](https://scanpy.re
 
 % source: README.md#what-it-does
 
-## mIF today, H&E planned
+## H&E of the same section
 
-Today the pipeline reads fluorescence images only. Support for H&E (brightfield) slides is planned
-as a separate path through the same pipeline, so that mIF and H&E sections of the same tissue can
-be processed side by side. It is not available yet; the
-[ROADMAP](https://github.com/CosciaLab/histo/blob/dev/ROADMAP.md) tracks it.
+If the section was stained with H&E after the mIF rounds, the pipeline can line the H&E up with
+the mIF and store it next to the mIF image, pixel for pixel. Cells, outlines and anything you
+draw on the H&E then sit in the same place. It is optional and off by default; see
+[H&E registration](../modules/he-registration.md). The pipeline does not segment or analyse the
+H&E itself.
 
-% source: README.md:5
-% source: ROADMAP.md:135-136
+% source: README.md:5-6
+% source: docs/usage.md#hematoxylin-and-eosin
 
 ## Where to go next
 

@@ -8,8 +8,9 @@ process QC_METRICS {
 :         'community.wave.seqera.io/library/python_sopa:54a97bc5a187152d' }"
 
     input:
-    // unsubtracted (pre-backsub image) and markers are optional; pass [] to omit.
-    tuple val(meta), path(sdata_path), path(unsubtracted), path(markers)
+    // unsubtracted (pre-backsub image), markers and he are optional; pass [] to omit. he lists
+    // the store's H&E QC (he_qc/, registration_qc/, he_warp.json, placement.json), staged into he/.
+    tuple val(meta), path(sdata_path), path(unsubtracted), path(markers), path(he, stageAs: "he/*")
 
     output:
     tuple val(meta), path("${meta.sample}_${meta.method}_qc.json"), emit: metrics
@@ -20,6 +21,7 @@ process QC_METRICS {
     def args = task.ext.args ?: ""
     def before = unsubtracted ? "--before-image ${unsubtracted}" : ""
     def sheet = markers ? "--markers ${markers}" : ""
+    def he_dir = he ? "--he he" : ""
     """
     qc_metrics.py \\
         --sdata ${sdata_path} \\
@@ -27,6 +29,7 @@ process QC_METRICS {
         --out ${meta.sample}_${meta.method}_qc.json \\
         ${sheet} \\
         ${before} \\
+        ${he_dir} \\
         ${args}
 
     cat <<-END_VERSIONS > versions.yml

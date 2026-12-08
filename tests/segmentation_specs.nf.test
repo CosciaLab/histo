@@ -138,6 +138,22 @@ nextflow_function {
         }
     }
 
+    // A clipped patch narrower than the overlap crashed InstanSeg (test16, TMA1_core020 patch 18).
+    test("patches narrower than the overlap are skipped by both methods") {
+        when {
+            function {
+                """
+                input[0] = [ use_cellpose: true, cellpose_channels: 'DAPI', use_instanseg: true,
+                             patch_overlap_pixel: 100 ]
+                """
+            }
+        }
+        then {
+            assert function.success
+            assert function.result*.segmentation_kwargs.min_patch_size == [100, 100]
+        }
+    }
+
     test("instanseg_kwargs text goes into the InstanSeg specs only") {
         when {
             function {

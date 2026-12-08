@@ -29,6 +29,24 @@ could merge 78 of 80 cores and exit 0.
 **Elements are named `{core_id}__{original}`**, skipping the prefix if already present. The
 double underscore is because core IDs contain single ones.
 
+### TMA core regions
+
+**Each core is segmented only in its own region, not its whole crop.** On `P06E05_TMA1` (v9)
+every one of 68 crops held another core, so cells were counted twice. Cores there are 1.18
+diameters (D) apart centre to centre, so no square crop holds a whole core and excludes its
+neighbours on every core; crop size alone cannot fix it. Regions are the sweep's core labels
+(Coreograph's own core mask with `coreograph_args`) grown by D/2, each pixel to the nearest
+core, so they are disjoint by construction. `SET_CORE_REGION` writes one as `region_of_interest`,
+which sopa's patching already honours.
+
+**Missing cores weigh three times in the sweep score.** Unweighted, v9 chose k=7: neighbours
+merged into blobs (68 of 78 cores) and Coreograph sized crops from the 99th-percentile blob,
+3.07 D. The weighted score picks k=6 (79 cores) and crops of 2.0 D.
+
+**The buffer is chosen, not fixed:** crops hold 95 % of regions whole, capped at 2 D, and cores
+the crop still cuts are named in `{slide}_core_regions.json` and in a run-log warning pointing at
+`{slide}_core_regions.png`.
+
 ## Channel names
 
 Ashlar writes no marker names, backsub writes them, Coreograph drops them. sopa then reads the
@@ -303,6 +321,46 @@ method only.
 
 **Pixel units.** Areas and lengths are px and px², as `area` was. Pixel size in the Zarr is
 deferred (ROADMAP).
+
+## H&E
+
+**Warped pixels in the store, not a transform.** spatialdata 0.9 has no displacement-field
+transform (NGFF 0.6 defines one, but spatialdata only reads it), and an affine alone leaves
+overlays and annotations off by the non-rigid residual, silently. So `HE_WARP` moves the pixels
+once, and the native H&E is published beside the store.
+
+**Integer N.** `Scale(1/N)` with integer N and no translation puts N × N H&E pixels exactly in
+each mIF pixel, edges aligned (spatialdata centres pixel i at i + 0.5). A non-integer scale
+works, but extents no longer match the mIF. The H&E keeps its resolution; pyramid level 1 is on
+the mIF grid.
+
+**Fall back to the placement.** Runs are unattended and every store gets `he`. A crashed, killed
+or failed VALIS run never stops the run: the core is warped through the coarse placement and the
+report names the stage used. An ambiguous placement is reported, not stopped on.
+
+**Rigid is the placement.** VALIS is given the placement as its rigid stage and does not refine
+it; non-rigid does the correction. The rigid map is checked against the placement.
+
+**No micro stage.** VALIS micro registration made every test15 core worse (landmark median
+0.3–0.5 µm non-rigid against 2.5–14 µm micro, VALIS 1.2.2; MathOnco/valis #253), and the
+finest-stage rule would have used it. Non-rigid is enough for now.
+
+**Per core, on crops.** The mIF core boxes are mapped onto the H&E through one whole-slide
+placement; the H&E is not dearrayed. VALIS on a whole slide needed 256 GB and up to 24 h.
+
+**GrandQC only, descriptive.** Foundation models give embeddings, not artefact scores, and the
+strongest forbid redistributing weights. GrandQC segments tissue and artefacts, but was not
+validated on Zeiss scans or post-mIF H&E, so it never gates a run or drops a core. One QC tool
+for now; HistoQC later (ROADMAP). CC BY-NC-SA 4.0: its weights may sit in a private academic
+image, with attribution.
+
+**Levente's `valis_pipeline` (commit 6df4c18)** is adapted and credited in each script's
+header. His share was unavailable for much of the build, so the internals of placement,
+registration, its QC and the warp were redesigned from the spec; comparing them is on the ROADMAP.
+
+**VALIS from the lab's fork.** `josenimo/valis` carries our VALIS fixes in its source and builds
+the image (pinned by digest) that this pipeline and Levente's both use, instead of each patching
+VALIS at run time. Its `README.histo.md` lists the fixes.
 
 ## Containers
 

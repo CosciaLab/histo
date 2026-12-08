@@ -1,0 +1,83 @@
+name: "he_warp"
+description: |
+  Pull the H&E crop through the finest mIF -> H&E map (nonrigid, rigid, placement) onto a
+  grid N times finer than the mIF (N: smallest integer with mIF µm / N <= H&E µm), bilinearly, and
+  write it as a SpatialData store with one image, "he": (3, N·H, N·W) uint8, channels r, g, b,
+  Scale(1/N) to "global". Outside the H&E: white. Without a registration directory (HE_REGISTER
+  did not finish), it uses crop.json's placement.
+keywords:
+  - h&e
+  - registration
+  - warp
+  - spatialdata
+tools:
+  - "spatialdata":
+      description: "An open and universal framework for processing spatial omics data"
+      homepage: "https://spatialdata.scverse.org"
+      documentation: "https://spatialdata.scverse.org"
+      tool_dev_url: "https://github.com/scverse/spatialdata"
+      doi: "10.1038/s41592-024-02212-x"
+      licence:
+        - "BSD-3-Clause"
+      identifier: ""
+input:
+  - - meta:
+        type: map
+        description: |
+          Groovy Map containing sample information
+          e.g. [ id:'slide1_core001', slide:'slide1' ]
+    - mif_core_tif:
+        type: file
+        description: mIF core OME-TIFF from Coreograph, or the stitched slide; only its shape is read
+        pattern: "*.{ome.tif,ome.tiff,tif,tiff}"
+    - mif_um:
+        type: float
+        description: mIF pixel size, µm
+    - he_crop_tif:
+        type: file
+        description: he_crop.ome.tif from HE_CROP (pyramidal RGB, YXS)
+        pattern: "he_crop.ome.tif"
+    - he_frame_json:
+        type: file
+        description: he_frame.json from HE_DESCRIBE; its um_per_px must match crop.json's he_um
+        pattern: "he_frame.json"
+    - crop_json:
+        type: file
+        description: crop.json from HE_CROP (mif_core_to_he_crop_um, mif_um, he_um)
+        pattern: "crop.json"
+    - registration_dir:
+        type: directory
+        description: registration/ from HE_REGISTER, or [] when that task did not finish and was ignored
+        pattern: "registration"
+output:
+  zarr:
+    - - meta:
+          type: map
+          description: |
+            Groovy Map containing sample information
+            e.g. [ id:'slide1_core001', slide:'slide1' ]
+      - ${meta.id}_he.zarr:
+          type: directory
+          description: SpatialData store with one image element, "he"; pyramid [N, 2, 2, …]
+          pattern: "*_he.zarr"
+  json:
+    - - meta:
+          type: map
+          description: |
+            Groovy Map containing sample information
+            e.g. [ id:'slide1_core001', slide:'slide1' ]
+      - he_warp.json:
+          type: file
+          description: |
+            stage_used (nonrigid | rigid | placement), registration (ok | failed | did_not_finish),
+            n, output_um, shape [3, N·H, N·W]
+          pattern: "he_warp.json"
+  versions:
+    - versions.yml:
+        type: file
+        description: File containing software versions
+        pattern: "versions.yml"
+authors:
+  - "@josenimo"
+maintainers:
+  - "@josenimo"

@@ -16,10 +16,14 @@ single file. To read it in Python, see
 {sample}.zarr/
 ├── images/
 │   ├── <image>            the image, channels named from the marker sheet
-│   └── <image>_projected  with keep_projection: the nuclear and cell channels Cellpose saw
+│   ├── <image>_projected  with keep_projection: the nuclear and cell channels Cellpose saw
+│   └── he                 with use_he: the H&E, lined up with the mIF image
 ├── shapes/
 │   ├── image_patches      the patch grid segmentation ran on
-│   ├── region_of_interest with use_tissue_segmentation: the tissue outline
+│   ├── region_of_interest where segmentation ran: the tissue outline with use_tissue_segmentation;
+│   │                      on a TMA, the core's region, cut to the tissue outline when
+│   │                      tissue segmentation ran
+│   ├── region_of_interest_tissue  on a TMA with use_tissue_segmentation: the tissue outline
 │   ├── {m}_cells          cell outlines, with segment_cells
 │   ├── {m}_nuclei         nucleus outlines, with segment_nuclei
 │   └── {m}_cytoplasm      each cell minus its nucleus, with both targets
@@ -90,6 +94,36 @@ never dropped.
 
 % source: docs/output.md#spatialdata-directory
 
+## The H&E image
+
+With [`use_he`](../inputs/parameters-full.md#use_he), `images/he` is the H&E of the same section,
+moved and bent to lie on the mIF image. Up to the alignment error, a spot on the H&E is the same
+spot of tissue on the mIF, so cell outlines fit over it, and anything you draw on it fits the cells.
+
+| Question                 | Answer                                                                                                |
+| ------------------------ | ----------------------------------------------------------------------------------------------------- |
+| What is it?              | A colour picture: three channels, `r`, `g` and `b`, values 0 to 255                                   |
+| How big?                 | N times the mIF image on each side, so no H&E detail is lost. N is 2 for 0.325 µm mIF and 0.22 µm H&E |
+| Lined up how?            | Each mIF pixel holds N × N H&E pixels. With N above 1, the first zoomed-out level is the mIF size     |
+| Outside the H&E?         | White                                                                                                 |
+| How well is it lined up? | Shown per core in the [QC report](reports.md#h-e-registration); the store does not say                |
+| On a TMA                 | One per core in the merged store: `{core_id}__he`                                                     |
+| The H&E as scanned       | Not in the store: `he/{sample}.ome.tif`                                                               |
+
+Using it in Python:
+
+- **H&E model settings in pixels scale by N.** A nucleus 10 pixels wide in the mIF is 10 × N
+  pixels wide here. Check N in `registration/{id}/he_warp.json`.
+- **To compare with mIF pixels, use the first zoomed-out level**, or average N × N blocks. Some
+  spatialdata functions pick one H&E pixel instead and land a fraction of a pixel off.
+- **Save shapes from an H&E model in pixels of the mIF**, the `global` coordinate system.
+- One spatialdata function, `aggregate`, fails on this image in a store read from disk (a known
+  spatialdata bug, #1205).
+
+% source: docs/output.md#the-he-image
+% source: bin/he_warp.py
+% source: bin/add_he.py
+
 ## TMA stores
 
 A dearrayed TMA gives one `{slide}_merged.zarr` per slide instead of one store per core, with
@@ -107,8 +141,8 @@ names unique, for example with `anndata.concat(..., index_unique="-")`.
 
 Shapes and tables named `{cellpose,instanseg}_{cells,nuclei,cytoplasm,table}` belong to the
 pipeline: a run replaces those it writes and removes the rest. With VirTues, a run also replaces
-`{cellpose,instanseg}_virtues`, `virtues_niches`, `virtues_niches_table` and `virtues_tissue`. Do
-not give your own additions these names.
+`{cellpose,instanseg}_virtues`, `virtues_niches`, `virtues_niches_table` and `virtues_tissue`, and
+with `use_he` the image `he`. Do not give your own additions these names.
 
 % source: docs/output.md#spatialdata-directory
 % source: bin/write_features.py

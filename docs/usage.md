@@ -34,6 +34,17 @@ column rather than a parameter: one run can carry samples with different channel
 Optional `dfp` and `ffp` columns supply pre-computed illumination profiles. If you give them for one
 cycle you must give them for all; otherwise BaSiCPy computes them.
 
+The optional `IF_or_HE` column adds the same section's H&E (see
+[Hematoxylin and eosin](#hematoxylin-and-eosin)): one more row with `HE`, needing only `sample`
+and `image_tiles`. Empty means `IF`, a cycle.
+
+```csv
+sample,IF_or_HE,cycle_number,image_tiles,marker_sheet
+mysample,,1,/abs/path/cycle01.ome.tiff,/abs/path/markers_mysample.csv
+mysample,,2,/abs/path/cycle02.ome.tiff,/abs/path/markers_mysample.csv
+mysample,HE,,/abs/path/mysample_he.czi,
+```
+
 **Marker sheet**, one row per channel, `channel_number` running 1..N without gaps:
 
 ```csv
@@ -89,7 +100,16 @@ with different layouts separately. Check `preprocessing/dearray/sweep/{slide}_sw
 the log warns when even the best factor is off by more than 10 % in count or 25 % in diameter.
 
 To run Coreograph exactly as you say instead, set `coreograph_args`, for example
-`'--downsampleFactor 4 --channel 0 --buffer 2'`. The sweep is then skipped.
+`'--downsampleFactor 4 --channel 0 --buffer 2'`. The sweep is then skipped, and so is the
+automatic `--buffer`. `--tissue` is rejected: it sizes each crop separately, which core regions
+do not support.
+
+On a tight array a crop also holds parts of its neighbours, so each core is segmented only in its
+own region: its detected outline grown by half a core diameter, each pixel going to the nearest
+core. Regions never overlap, so no area is segmented twice; a cell lying on the boundary between
+touching cores can still be split. The sweep sets `--buffer` so crops hold these regions, up to
+two core diameters. Projection percentiles and VirTues tissue statistics also come from the region
+only. Check `preprocessing/dearray/regions/{slide}_core_regions.png`.
 
 ### When stitching or registration looks wrong
 
@@ -140,9 +160,10 @@ pipeline stops at startup rather than letting that happen, for every boolean it 
 | `segment_nuclei`           | `false`              | You want nuclei, linked to their cells.                                                                     |
 | `use_nimbus`               | `false`              | You want a per-cell marker positivity score. Needs `pixel_size` and `segment_cells`. See [Nimbus](#nimbus). |
 | `use_virtues`              | `false`              | You want 512-number embeddings per cell, tissue square and core. See [VirTues](#virtues).                   |
+| `use_he`                   | `false`              | You have an H&E of the same section, to register onto the mIF. See [H&E](#hematoxylin-and-eosin).           |
 | `use_gpu`                  | `false`              | On the cluster: one GPU per segmentation patch. See [GPU segmentation](#gpu-segmentation).                  |
 | `patch_width_pixel`        | `2000`               | Your slide is larger than a few TMA cores. See below.                                                       |
-| `patch_overlap_pixel`      | `100`                | Set to roughly twice a cell diameter.                                                                       |
+| `patch_overlap_pixel`      | `100`                | Set to roughly twice a cell diameter. Clipped patches narrower than this are skipped.                       |
 | `use_tissue_segmentation`  | `false`              | Large empty areas you want skipped.                                                                         |
 
 Every parameter and its default is in two generated files.
@@ -286,8 +307,8 @@ which is the one that fails first and least helpfully.
 Tasks that write a sample's store in place (e.g. `WRITE_SEGMENTATIONS`) are cached like any
 other. After a later run has changed the store, `-resume` back to earlier parameters reuses those
 tasks and does not restore the earlier store; nor does a Cellpose patch task find the projection
-a later run deleted ("projection removed by an earlier run"). Rerun those samples without
-`-resume`.
+a later run deleted ("projection removed by an earlier run"). Likewise, a store from a `use_he`
+run keeps its `he` when resumed without `use_he`. Rerun those samples without `-resume`.
 
 ### GPU segmentation
 
@@ -359,6 +380,30 @@ segmentation method. Output is in
   a slide with no tissue at all stops with a message naming it.
 - The weights (`sp32`) are CC BY-NC 4.0.
 
+### Hematoxylin and eosin
+
+`use_he: true` registers each sample's H&E, stained on the same section after the mIF cycles, to
+the mIF and adds it to the store as image `he`, on the mIF pixel grid. Output is in
+[output.md](https://github.com/CosciaLab/histo/blob/dev/docs/output.md#the-he-image).
+
+- Required, or the run stops at startup: `use_preprocessing`, `pixel_size`, and exactly one `HE`
+  row per sample (see [Inputs](#inputs)).
+- The H&E is one single-scene `.czi` per slide. A file with more scenes stops the run at
+  `HE_DESCRIBE`, naming them.
+- `he_margin_um` (default 500): H&E kept around each core, or the slide, before registering.
+- A failed or killed registration never stops the run: that core's H&E follows the coarse
+  placement, and the QC report says so.
+- `HE_REGISTER` resources follow the `size_*` profile, for a TMA core or a whole slide. On
+  test15 (a 4.5 × 5 mm subset) either took about 1 minute and 10 GB. `size_huge` asks 256 GB for a
+  whole slide, above the `slurm` profile's 172 GB cap, so a large slide may fall back to the
+  placement unless you raise the memory in a `-c` config for a large-memory partition.
+- QC only reports: GrandQC artefacts and registration indicators never stop a run. Only landmarks
+  drawn by hand measure accuracy: `tools/he_landmark_error.py`, on the published mIF image and
+  `he/{sample}.ome.tif` (see
+  [output.md](https://github.com/CosciaLab/histo/blob/dev/docs/output.md#hematoxylin-and-eosin)).
+- Needs the VALIS and GrandQC images; see
+  [Staging images](#staging-images-into-the-shared-cache).
+
 ### Fetching images
 
 On a well-connected Linux machine:
@@ -399,8 +444,10 @@ rsync -av --ignore-existing ~/histo-download/singularity-images/ "$NXF_SINGULARI
 ```
 
 Our own images (`docker.io/josenimo/sopa:2.3.0-1`, `docker.io/josenimo/nimbus:0.0.5`,
-`docker.io/josenimo/virtues:d2c25e1-2`) are staged the same way. The Nimbus image is needed for
-`use_nimbus` and the VirTues image for `use_virtues`; each has its weights inside.
+`docker.io/josenimo/virtues:d2c25e1-2`, `ghcr.io/josenimo/valis` (1.2.2, by digest; see `containers.tsv`),
+`docker.io/josenimo/grandqc:002688d-2`) are staged the same way. The Nimbus image is needed for
+`use_nimbus`, the VirTues image for `use_virtues`, and the VALIS and GrandQC images for `use_he`;
+the model images have their weights inside.
 
 To build one SIF yourself, from a registry or a `docker save` tar, submit
 `tools/build_sif.sbatch` after sourcing the histo `setup.sh`. It builds straight into

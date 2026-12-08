@@ -23,11 +23,28 @@
                         "installed_by": ["modules"],
                         "patch": "modules/nf-core/basicpy/basicpy.diff"
                     },
+                    "bftools/showinf": {
+                        "branch": "master",
+                        "git_sha": "7b3452a23773f687ededb4befd037920e5a51341",
+                        "installed_by": ["modules"]
+                    },
+                    "bioformats2raw": {
+                        "branch": "master",
+                        "git_sha": "7b3452a23773f687ededb4befd037920e5a51341",
+                        "installed_by": ["modules"],
+                        "patch": "modules/nf-core/bioformats2raw/bioformats2raw.diff"
+                    },
                     "coreograph": {
                         "branch": "master",
                         "git_sha": "23c5535328a9837510b9e2dafd5eef457aee7719",
                         "installed_by": ["modules"],
                         "patch": "modules/nf-core/coreograph/coreograph.diff"
+                    },
+                    "raw2ometiff": {
+                        "branch": "master",
+                        "git_sha": "7b3452a23773f687ededb4befd037920e5a51341",
+                        "installed_by": ["modules"],
+                        "patch": "modules/nf-core/raw2ometiff/raw2ometiff.diff"
                     }
                 }
             },

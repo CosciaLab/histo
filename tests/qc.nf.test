@@ -36,8 +36,16 @@ nextflow_workflow {
                     [ id: 'testsample' ],
                     file("\${projectDir}/tests/stub_data", checkIfExists: true)
                 ])
+                // The H&E QC is a file list per store; any files stand in for it.
+                input[4] = Channel.of([
+                    [ id: 'testsample' ],
+                    [
+                        file("\${projectDir}/tests/stub_data/cycle01.ome.tiff", checkIfExists: true),
+                        file("\${projectDir}/tests/stub_data/markers.csv", checkIfExists: true)
+                    ]
+                ])
                 // QC runs once per sample and method, on that method's table.
-                input[4] = ['cellpose']
+                input[5] = ['cellpose']
                 """
             }
         }
@@ -76,7 +84,8 @@ nextflow_workflow {
                     [ id: 'testsample' ],
                     file("\${projectDir}/tests/stub_data", checkIfExists: true)
                 ])
-                input[4] = ['cellpose', 'instanseg']
+                input[4] = Channel.empty()
+                input[5] = ['cellpose', 'instanseg']
                 """
             }
         }
@@ -107,8 +116,9 @@ nextflow_workflow {
                 ])
                 input[2] = Channel.empty()
                 input[3] = Channel.empty()
+                input[4] = Channel.empty()
                 // QC runs once per sample and method, on that method's table.
-                input[4] = ['cellpose']
+                input[5] = ['cellpose']
                 """
             }
         }
@@ -135,8 +145,9 @@ nextflow_workflow {
                 input[1] = Channel.empty()
                 input[2] = Channel.empty()
                 input[3] = Channel.empty()
+                input[4] = Channel.empty()
                 // QC runs once per sample and method, on that method's table.
-                input[4] = ['cellpose']
+                input[5] = ['cellpose']
                 """
             }
         }
@@ -171,8 +182,9 @@ nextflow_workflow {
                 )
                 input[2] = Channel.empty()
                 input[3] = Channel.empty()
+                input[4] = Channel.empty()
                 // QC runs once per sample and method, on that method's table.
-                input[4] = ['cellpose']
+                input[5] = ['cellpose']
                 """
             }
         }
@@ -218,8 +230,13 @@ nextflow_workflow {
                     [ id: 'slide' ],
                     file("\${projectDir}/tests/stub_data", checkIfExists: true)
                 ])
+                // The H&E QC is per core, unlike Ashlar's: each core's must reach its own report.
+                input[4] = Channel.of(
+                    [ [ id: 'slide_core001' ], [ file("\${projectDir}/tests/stub_data/cycle01.ome.tiff", checkIfExists: true) ] ],
+                    [ [ id: 'slide_core002' ], [ file("\${projectDir}/tests/stub_data/cycle02.ome.tiff", checkIfExists: true) ] ]
+                )
                 // QC runs once per sample and method, on that method's table.
-                input[4] = ['cellpose']
+                input[5] = ['cellpose']
                 """
             }
         }

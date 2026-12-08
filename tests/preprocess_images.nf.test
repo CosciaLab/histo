@@ -51,7 +51,10 @@ nextflow_workflow {
                 { assert workflow.out.markers.size() == 1 },
                 // Ashlar QC (use_qc defaults to true), keyed like Ashlar's own task.
                 { assert workflow.out.registration_qc.size() == 1 },
-                { assert workflow.out.registration_qc[0][1].endsWith('testsample_ashlar_qc') }
+                { assert workflow.out.registration_qc[0][1].endsWith('testsample_ashlar_qc') },
+                // H&E places on the stitched slide; no dearray, no centroids.
+                { assert workflow.out.stitched.collect { it[0] } == [[id: 'testsample']] },
+                { assert workflow.out.centroids.size() == 0 }
             )
         }
     }
@@ -101,6 +104,13 @@ nextflow_workflow {
                 { assert metas.every { it.downsample_factor == 5 } },
                 // And the channel it was dearrayed on: the sheet's first dna channel.
                 { assert metas.every { it.dearray_channel == 0 } },
+                // And the crop buffer COREOGRAPH cut it with (the select stub picks 2.0).
+                { assert metas.every { it.dearray_buffer == 2.0 } },
+                // One region per core, keyed exactly like the images, so histo.nf can join them.
+                { assert workflow.out.regions.collect { it[0] }.sort(false) { it.id } == metas.sort(false) { it.id } },
+                { assert workflow.out.regions.every { it[1].endsWith("${it[0].id}_region.json") } },
+                // The stub clips no core, so its summary is read without a clipping warning.
+                { assert !workflow.stdout.any { it.contains('are clipped by their crop') } },
                 // The Coreograph stub emits two cores, so one slide becomes two samples.
                 { assert workflow.out.images.size() == 2 },
                 // No file extension in core IDs: they become zarr names and merged element prefixes.
@@ -114,7 +124,11 @@ nextflow_workflow {
                 { assert workflow.out.markers.every { it[1].endsWith('markers.csv') } },
                 // Ashlar runs before dearraying: one QC directory for the slide, not per core.
                 { assert workflow.out.registration_qc.size() == 1 },
-                { assert workflow.out.registration_qc[0][0].id == 'testslide' }
+                { assert workflow.out.registration_qc[0][0].id == 'testslide' },
+                // H&E cores are boxed from the slide's centroids, keyed by the bare slide id.
+                { assert workflow.out.stitched.collect { it[0] } == [[id: 'testslide']] },
+                { assert workflow.out.centroids.collect { it[0] } == [[id: 'testslide']] },
+                { assert workflow.out.centroids[0][1].endsWith('testslide_centroids.txt') }
             )
         }
     }
@@ -171,6 +185,8 @@ nextflow_workflow {
                 // Cores still know their slide after passing through backsub.
                 { assert workflow.out.images.every { it[0].slide == 'testslide' } },
                 { assert workflow.out.images.every { it[0].downsample_factor == 5 } },
+                // Regions are keyed by the pre-backsub core meta, which backsub passes through unchanged.
+                { assert workflow.out.regions.collect { it[0] }.sort(false) { it.id } == workflow.out.images.collect { it[0] }.sort(false) { it.id } },
 
                 // backsub's sheet is per core; keyed by slide, the join keeps only one core.
                 { assert workflow.out.markers.size() == 2 },
@@ -253,7 +269,7 @@ nextflow_workflow {
         }
     }
 
-    test("two slides each get their own sweep") {
+    test("two slides each get their own sweep; a dotted slide id survives") {
 
         when {
             params {
@@ -278,13 +294,13 @@ nextflow_workflow {
                         []
                     ],
                     [
-                        [ id: 'slideB', cycle_number: 1 ],
+                        [ id: 'slide.B', cycle_number: 1 ],
                         file("\${projectDir}/tests/stub_data/cycle01.ome.tiff", checkIfExists: true),
                         [],
                         []
                     ],
                     [
-                        [ id: 'slideB', cycle_number: 2 ],
+                        [ id: 'slide.B', cycle_number: 2 ],
                         file("\${projectDir}/tests/stub_data/cycle02.ome.tiff", checkIfExists: true),
                         [],
                         []
@@ -296,7 +312,7 @@ nextflow_workflow {
                         file("\${projectDir}/tests/stub_data/markers.csv", checkIfExists: true)
                     ],
                     [
-                        [ id: 'slideB' ],
+                        [ id: 'slide.B' ],
                         file("\${projectDir}/tests/stub_data/markers.csv", checkIfExists: true)
                     ]
                 )
@@ -315,9 +331,10 @@ nextflow_workflow {
                 { assert ran.count { it.contains('COREOGRAPH_SELECT') } == 2 },
                 { assert ran.count { it ==~ /.*:COREOGRAPH \(.*\)/ } == 2 },
                 { assert metas.collect { it.id }.sort() == [
-                    'slideA_core001', 'slideA_core002', 'slideB_core001', 'slideB_core002',
+                    'slide.B_core001', 'slide.B_core002', 'slideA_core001', 'slideA_core002',
                 ] },
-                { assert metas.every { it.id.startsWith(it.slide + '_core') } }
+                { assert metas.every { it.id.startsWith(it.slide + '_core') } },
+                { assert workflow.out.regions.collect { it[0].id }.sort() == metas.collect { it.id }.sort() }
             )
         }
     }
@@ -364,7 +381,11 @@ nextflow_workflow {
                 { assert !ran.any { it.contains('COREOGRAPH_DETECT') || it.contains('COREOGRAPH_SELECT') } },
                 { assert workflow.out.images.size() == 2 },
                 { assert workflow.out.images.every { !it[0].containsKey('downsample_factor') } },
-                { assert workflow.out.images.every { !it[0].containsKey('dearray_channel') } }
+                { assert workflow.out.images.every { !it[0].containsKey('dearray_channel') } },
+                // Regions still come from Coreograph's own coremask, one per core.
+                { assert ran.count { it.contains('CORE_REGIONS') } == 1 },
+                { assert workflow.out.regions.collect { it[0].id }.sort() == ['testslide_core001', 'testslide_core002'] },
+                { assert workflow.out.centroids.collect { it[0] } == [[id: 'testslide']] }
             )
         }
     }

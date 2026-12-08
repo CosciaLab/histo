@@ -7,7 +7,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `preprocessing/dearray/regions/`: each TMA core's region (`{core}_region.json`), a per-slide
+  summary (`{slide}_core_regions.json`) and an overlay (`{slide}_core_regions.png`).
+- `use_he`: registers a same-section H&E to the mIF and adds it to each store as image `he`, on
+  the mIF pixel grid at N× resolution. The H&E is one more samplesheet row, `IF_or_HE` = `HE`;
+  every sample needs one. Converted with Bio-Formats (single-scene `.czi`), QC'd with GrandQC,
+  placed on the whole slide, then registered per core with VALIS (the lab's fork, 1.2.2). A failed or killed registration
+  falls back to the placement and never stops the run. `he_margin_um` sets the crop margin.
+  Needs `use_preprocessing` and `pixel_size`.
+- H&E sections in the QC report and a per-core table in the slide report. Native H&E, GrandQC and
+  registration maps and QC are published to `he/` and `registration/`.
+- `tools/he_landmark_error.py`: registration error at QuPath landmarks, run by hand.
 - `skills/histo-params/SKILL.md`: a guide any AI assistant reads to help write or check `params.yml` and the sheets.
+
+### Changed
+
+- The TMA sweep score weighs core count three times: `3 × count_error + diam_error + size_cv`.
+  The chosen factor can change.
+- Coreograph's `--buffer` is chosen per slide so crops hold each core's region, up to two core
+  diameters. The sweep TSV gains `buffer` and `crop_needed_px`; `selection.json` gains `buffer`.
+- On a TMA, projection percentiles and VirTues tissue statistics come from the core's region only.
+- `coreograph_args` with `--tissue` is rejected.
+
+### Fixed
+
+- TMA cells were counted twice when a crop held parts of neighbouring cores (every crop on
+  `P06E05_TMA1`). Each core is now segmented only within its own region (`region_of_interest`).
+- A patch clipped to a sliver narrower than `patch_overlap_pixel` is skipped (sopa's
+  `min_patch_size`). A 20 px sliver crashed InstanSeg on the GPU.
 
 ## v3.2.0 - [2026-11-27]
 

@@ -1,0 +1,113 @@
+# H&E registration: the H&E on the mIF
+
+## What it does
+
+When the section imaged for mIF is then stained with H&E, the two images show the same cells,
+but shifted, turned and slightly stretched. This step lines the H&E up with the mIF image and
+adds it to each store as an image called `he`. Cell outlines from the mIF then fit over the
+H&E, and annotations drawn on the H&E fit the mIF cells. It also checks the H&E for artefacts
+such as folds and blur.
+
+It does not segment or measure the H&E: run H&E models on the store afterwards.
+
+% source: docs/decisions.md#he
+% source: docs/usage.md#hematoxylin-and-eosin
+
+## Parameters
+
+- [`use_he`](../inputs/parameters-full.md#use_he): turns it on. Each sample needs its H&E in the
+  [samplesheet](../inputs/samplesheet.md#adding-the-h-e).
+- [`pixel_size`](../inputs/parameters-full.md#pixel_size), required: your mIF image's µm per pixel.
+- [`use_preprocessing`](../inputs/parameters-full.md#use_preprocessing), required (the default):
+  the rough placement needs the whole stitched mIF.
+- [`he_margin_um`](../inputs/parameters-full.md#he_margin_um): µm of H&E kept around each core
+  before fine alignment, default 500.
+
+The pipeline stops at startup if one of these is missing.
+
+% source: nextflow_schema.json (he_integration)
+% source: subworkflows/local/utils_nfcore_histo_pipeline/main.nf (validateHeRows, use_he checks)
+
+## How it works
+
+| Step        | What happens                                                                                          |
+| ----------- | ----------------------------------------------------------------------------------------------------- |
+| Convert     | The `.czi` is read with Bio-Formats and written as one OME-TIFF. Tiles sit where the scanner put them |
+| Check       | GrandQC marks tissue and artefacts on the whole H&E                                                   |
+| Place       | The whole mIF slide is found on the whole H&E, roughly, by matching where nuclei are dense            |
+| Crop        | Each mIF core's area is cut from the H&E, with a margin                                               |
+| Align       | VALIS bends the H&E crop onto the core's last-round nuclear stain                                     |
+| Check again | Nuclei matched automatically in both images show how close the alignment is                           |
+| Warp        | The H&E is redrawn on the mIF grid, N times finer, and added to the store before the QC report        |
+
+On a tissue microarray each core is aligned on its own, in parallel; a whole slide is aligned in
+one piece. The H&E track runs beside segmentation and joins it just before the QC report.
+
+**A failed alignment never stops the run.** If VALIS fails, or does not finish (stopped or
+crashed), that core's H&E follows the rough placement instead, and the QC report says so. Every
+store gets an `he`. A whole slide can need more memory than the cluster profile allows, and
+then gets the rough placement.
+
+**Nothing is decided from the QC.** Artefacts and alignment checks are reported, never used to
+stop a run or drop a core.
+
+**N** is the smallest whole number that keeps the H&E's detail: for 0.325 µm mIF pixels and
+0.22 µm H&E pixels, N = 2. What `he` is, and how to use it: [The H&E image](../outputs/zarr.md#the-h-e-image).
+
+% source: docs/output.md#hematoxylin-and-eosin
+% source: docs/decisions.md#he
+% source: conf/slurm.config (HE_REGISTER)
+
+## Outputs
+
+| Where                    | What                                                                        |
+| ------------------------ | --------------------------------------------------------------------------- |
+| `images/he` in the store | The H&E lined up with the mIF                                               |
+| `he/{sample}.ome.tif`    | The H&E as scanned, not lined up                                            |
+| `he/{sample}_he_qc/`     | GrandQC: artefact shares (`he_qc.json`), a class mask and an overlay        |
+| `registration/{slide}/`  | The rough placement of the slide (`placement.json`, `placement.jpg`)        |
+| `registration/{core}/`   | Per core: the crop, the alignment maps, their checks and pictures           |
+| The QC report            | An H&E section per core; on a TMA, a table of all cores in the slide report |
+
+File by file: [output.md](../reference/output.md).
+
+% source: docs/output.md#hematoxylin-and-eosin
+% source: conf/modules.config:80-141
+
+## Checking the alignment
+
+The automatic checks are hints. The real measure is matching points placed by hand in QuPath:
+
+1. Open the core, `preprocessing/dearray/{slide}_coreNNN.ome.tif` (a whole slide:
+   `preprocessing/registration/{sample}.ome.tif`), and the H&E as scanned, `he/{sample}.ome.tif`.
+2. Place points on the same structures in both, with the same names: `L1`, `L2`, … Name every
+   point, and use each name once per image.
+3. Export each image's points with File > Export objects as GeoJSON.
+4. Run `tools/he_landmark_error.py <outdir>/registration/<core or sample> mif.geojson he.geojson`.
+   It prints the error in µm for each alignment stage.
+
+% source: tools/he_landmark_error.py
+
+## Open points
+
+- Not yet checked on real data: how well it aligns, and whether bending the H&E changes what an
+  H&E model finds.
+- GrandQC was tested on other scanners, not Zeiss, and not on H&E stained after mIF: read its
+  numbers as a guide.
+
+% source: ROADMAP.md (H&E follow-ups)
+
+## Read more
+
+- VALIS: [doi:10.1038/s41467-023-40218-9](https://doi.org/10.1038/s41467-023-40218-9).
+  [VALIS on GitHub](https://github.com/MathOnco/valis). MIT.
+- GrandQC: [doi:10.1038/s41467-024-54769-y](https://doi.org/10.1038/s41467-024-54769-y).
+  [GrandQC on GitHub](https://github.com/cpath-ukk/grandqc). CC BY-NC-SA 4.0: non-commercial use only.
+- Runs the lab's [VALIS fork](https://github.com/josenimo/valis), with fixes for H&E against mIF.
+- Adapted from `valis_pipeline` by Levente Temesvári-Nagy, a master's student in the lab.
+
+Version used:
+
+```{include} ../_generated/modules/he-registration.md
+
+```

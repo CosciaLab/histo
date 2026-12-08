@@ -11,6 +11,7 @@ workflow QC {
     ch_markers       // channel: [ val(meta), path(csv) ], or an empty channel
     ch_unsubtracted  // channel: [ val(meta), path(tif) ], or an empty channel
     ch_registration  // channel: [ val(meta), path(dir) ] Ashlar QC keyed by Ashlar's meta.id, or empty
+    ch_he            // channel: [ val(meta), [ path, ... ] ] each store's H&E QC files, keyed by meta.id, or empty
     methods          // list: segmentation methods that ran; QC runs once per sample and method
 
     main:
@@ -36,20 +37,28 @@ workflow QC {
         .filter { row -> row[1] != null }
         .map { row -> [row[1], row.size() > 2 && row[2] ? row[2] : []] }
 
+    // The H&E QC is per store (sample, or TMA core), matched on id the same way; [] without use_he.
+    def ch_sample_he = ch_sample_input
+        .map { meta, _sdata, _tif, _markers -> [meta.id, meta] }
+        .join(ch_he.map { meta, files -> [meta.id, files] }, remainder: true)
+        .filter { row -> row[1] != null }
+        .map { row -> [row[1], row.size() > 2 && row[2] ? row[2] : []] }
+
     // One row per sample and method; meta.table names the table the QC scripts read.
     // toString(): a GString key never equals a String one, which would break the joins below.
-    def ch_qc_input = ch_sample_input.flatMap { meta, sdata, tif, markers ->
-        methods.collect { method -> [meta + [method: method, table: "${method}_table".toString()], sdata, tif, markers] }
+    def ch_qc_input = ch_sample_input.join(ch_sample_he).flatMap { meta, sdata, tif, markers, he ->
+        methods.collect { method -> [meta + [method: method, table: "${method}_table".toString()], sdata, tif, markers, he] }
     }
-    def ch_registration_input = ch_sample_registration.flatMap { meta, dir ->
-        methods.collect { method -> [meta + [method: method, table: "${method}_table".toString()], dir] }
+    def ch_registration_input = ch_sample_registration.join(ch_sample_he).flatMap { meta, dir, he ->
+        methods.collect { method -> [meta + [method: method, table: "${method}_table".toString()], dir, he] }
     }
 
+    // The metrics carry the H&E numbers too, so MERGE_REPORT gets them with each core's metrics.
     QC_METRICS(ch_qc_input)
     ch_versions = ch_versions.mix(QC_METRICS.out.versions)
 
     if (params.use_qc_images) {
-        QC_IMAGES(ch_qc_input.map { meta, sdata, _tif, markers -> [meta, sdata, markers] })
+        QC_IMAGES(ch_qc_input.map { meta, sdata, _tif, markers, _he -> [meta, sdata, markers] })
         ch_versions = ch_versions.mix(QC_IMAGES.out.versions)
         ch_report_input = QC_METRICS.out.metrics.join(QC_IMAGES.out.images)
     }
@@ -57,7 +66,7 @@ workflow QC {
         ch_report_input = QC_METRICS.out.metrics.map { meta, metrics -> [meta, metrics, []] }
     }
 
-    // Same meta on both sides, so a plain join; every row has a registration entry ([] if none).
+    // Same meta on both sides, so a plain join; every row has a registration and an H&E entry ([] if none).
     ch_report_input = ch_report_input.join(ch_registration_input)
 
     QC_REPORT(ch_report_input)
