@@ -192,6 +192,9 @@ dearray-first happens, item 4 becomes "dearray the naive mosaic once per `dna` c
   about 1/16 of the tissue, top left. Use `to_image_pixels` from `bin/virtues_stats.py`.
 - **`QC_IMAGES` on prestitched input needs a channel named `DAPI`.** `--nuclear-pattern` is not
   exposed as a parameter.
+- **InstanSeg nuclei look sparse on test15 (K10a).** In a 180 µm window of core001, 92 outlines
+  where DAPI_4 shows far more nuclei. It segments on all five DNA channels, and tissue changes
+  between cycles; check that before tuning.
 
 ### Known limitations
 
