@@ -181,6 +181,18 @@ def toNumber(String name, value) {
     error("${name} must be a number, got '${value}'")
 }
 
+// Patch indices 0..n_patches-1 in consecutive batches of at most per_task, one task each.
+def patchBatches(int n_patches, int per_task) {
+    if (n_patches < 1) {
+        error("n_patches must be at least 1, got ${n_patches}")
+    }
+    if (per_task < 1) {
+        error("patches_per_task must be at least 1, got ${per_task}")
+    }
+    // collate(3) turns [0, 1, 2, 3] into [[0, 1, 2], [3]]: the last batch keeps the remainder.
+    return (0..<n_patches).collate(per_task)
+}
+
 // GB one InstanSeg patch task asks for. Per megapixel at the model's 0.5 µm/px, peak_rss is flat
 // to ~4 channels, then ~0.25 GB per channel (test7, dropbox run 00009); ~1.2x headroom.
 def instansegMemoryGB(int n_channels, patch_width, pixel_size) {
