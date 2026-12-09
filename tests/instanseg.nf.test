@@ -77,7 +77,7 @@ nextflow_pipeline {
             def col = { name -> rows[0].findIndexOf { it == name } }
             def segment = rows.tail().findAll { it[col('name')].contains('SEGMENT_PATCHES_INSTANSEG') }
             def memory = segment.collect { it[col('memory')] }
-            // CPU: 1 h plus 15 min per patch, for 2 patches (conf/base.config).
+            // CPU: 1 h plus 15 min per 2000 px patch, scaled by area (conf/base.config): 2 × 15 min × 6.25.
             def time = segment.collect { it[col('time')] }
 
             assertAll(
@@ -85,7 +85,7 @@ nextflow_pipeline {
                 { assert names("SEGMENT_PATCHES_INSTANSEG").size() == 1 },
                 { assert names("RESOLVE").size() == 1 },
                 { assert memory == ['4 GB'] },
-                { assert time == ['1h 30m'] }
+                { assert time == ['4h 7m 30s'] }
             )
         }
     }

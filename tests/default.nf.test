@@ -59,4 +59,28 @@ nextflow_pipeline {
             )
         }
     }
+
+    test("a wider patch gets more time per patch") {
+
+        config "./time_10h.config"
+
+        when {
+            params {
+                outdir = "$outputDir"
+                patch_width_pixel = 4000
+            }
+        }
+
+        then {
+            // CPU: 1 h plus 15 min per 2000 px patch, times the area ratio 4: 1 h + 2 × 15 min × 4.
+            def rows = new File("$metaDir/trace.csv").readLines()*.split('\t')
+            def col = { name -> rows[0].findIndexOf { it == name } }
+            def time = rows.tail().findAll { it[col('name')].contains('SEGMENT_PATCHES_CELLPOSE') }.collect { it[col('time')] }
+
+            assertAll(
+                { assert workflow.success },
+                { assert time == ['3h'] }
+            )
+        }
+    }
 }
