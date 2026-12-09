@@ -379,6 +379,16 @@ or a discarded tile, so the fork dumps the aligners before writing the mosaic.
 **The cache check computes Nextflow's exact filename.** Matching on tool and version once
 reported an image as cached under another URI's name, and Nextflow still went to the network.
 
+## SLURM
+
+**A failed sbatch is retried, never resubmitted.** sbatch can report an error after SLURM has
+accepted the job (test17: `Socket timed out on send/recv operation`). Nextflow's resubmission
+reruns `sbatch` in the same work dir, so two jobs share it. `executor.retry.maxAttempts = 1`
+turns resubmission off; `errorStrategy` retries the failure as a new attempt in a fresh work
+dir, with resources scaled as on any retry, and the orphan job finishes in the old dir.
+`maxRetries` is 2 so that a submission retry leaves one for a resource kill. Bash `-C` stays:
+it made the twin job fail loudly instead of overwriting the other job's files.
+
 ## Testing
 
 **Properties, not checksums.** Cellpose output shifts with version and hardware. Channel names,

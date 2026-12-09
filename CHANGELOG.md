@@ -28,9 +28,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   diameters. The sweep TSV gains `buffer` and `crop_needed_px`; `selection.json` gains `buffer`.
 - On a TMA, projection percentiles and VirTues tissue statistics come from the core's region only.
 - `coreograph_args` with `--tissue` is rejected.
+- `maxRetries` is 2 (3 under `size_huge`), so a task killed for resources may run a third time.
 
 ### Fixed
 
+- An sbatch timeout no longer stops the run: the task is retried in a fresh work dir.
 - TMA cells were counted twice when a crop held parts of neighbouring cores (every crop on
   `P06E05_TMA1`). Each core is now segmented only within its own region (`region_of_interest`).
 - A patch clipped to a sliver narrower than `patch_overlap_pixel` is skipped (sopa's

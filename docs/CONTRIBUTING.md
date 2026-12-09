@@ -16,7 +16,7 @@ a GitHub issue; contact the maintainer if you want to use it.
 
 ## Testing
 
-Four tiers, cheapest first. CI runs unit tests and `--tag stub,validation`; neither needs a
+Five tiers, cheapest first. CI runs unit tests and `--tag stub,validation`; neither needs a
 container. `tests/nextflow.config` caps tasks at 2 CPUs and 6 GB to fit the GitHub runner. The docs site
 build and link check also run in CI (see [Docs site](#docs-site)).
 
@@ -89,6 +89,20 @@ nf-test test --tag stub
   `MERGE_REPORT` runs with `use_qc` and not without.
 - `tests/he.nf.test` runs the H&E track on a whole slide and a TMA, checks that no H&E process
   runs without `use_he`, and that a registration that does not finish falls back to the placement.
+
+### Fake SLURM (seconds, by hand)
+
+After changing executor or `errorStrategy` config:
+
+```bash
+tests/fake_slurm/run.sh SEGMENT_PATCH
+```
+
+A `-stub` run through `tests/fake_slurm/bin`, which stands in for `sbatch`, `squeue` and `scancel`.
+The first job whose name matches the regex starts, but its `sbatch` reports
+`Socket timed out`, as on the cluster. The test passes if the run succeeds and that task ran
+again under a new hash. Further arguments go to `nextflow run`; for `HE_REGISTER`, pass the
+params of `tests/he.nf.test` (bare boolean flags, a samplesheet with absolute paths).
 
 ### Pre-release tests (cluster, by hand)
 

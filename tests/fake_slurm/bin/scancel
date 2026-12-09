@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# Fake scancel: nothing to cancel.
+exit 0
