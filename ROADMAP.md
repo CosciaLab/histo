@@ -213,6 +213,10 @@ dearray-first happens, item 4 becomes "dearray the naive mosaic once per `dna` c
   `sopa/cli/resolve.py` takes `min_area` in µm², the segmentation CLI in px².
 - **TMA cores can be split into several labels.** On `P06E05_TMA1` at k=6 some cores are 2–3
   labels (top right: 1/2/3, 4/7, 5/6), so one core becomes several samples.
+- **An sbatch error can leave an orphan job.** The retry runs in a fresh work dir, but a task
+  that writes into an upstream store through a symlink (`ADD_HE`, sopa's in-place steps) can
+  race the orphan on the same Zarr, and the run may still succeed. Not seen yet; `scancel` the
+  orphan or make such writes atomic if it is.
 - **Resource profiles are estimates** except `size_tiny`; rewrite from large-slide runs (`-with-tower`).
 
 ### Tooling

@@ -385,7 +385,9 @@ reported an image as cached under another URI's name, and Nextflow still went to
 accepted the job (test17: `Socket timed out on send/recv operation`). Nextflow's resubmission
 reruns `sbatch` in the same work dir, so two jobs share it. `executor.retry.maxAttempts = 1`
 turns resubmission off; `errorStrategy` retries the failure as a new attempt in a fresh work
-dir, with resources scaled as on any retry, and the orphan job finishes in the old dir.
+dir, with resources scaled as on any retry. The orphan job still runs in the old dir. A task
+that writes into an upstream store through a symlink (`ADD_HE`, sopa's in-place steps) can race
+its retry on the same Zarr; resubmission raced the same way (ROADMAP, Known limitations).
 `maxRetries` is 2 so that a submission retry leaves one for a resource kill. Bash `-C` stays:
 it made the twin job fail loudly instead of overwriting the other job's files.
 
