@@ -21,6 +21,9 @@ import zarr
 from scipy import ndimage
 from skimage.measure import find_contours
 
+# Crop file sides may differ from the computed crop by this much (rounding).
+CROP_TOL_PX = 2
+
 
 def grow_labels(labels: np.ndarray, distance: float) -> np.ndarray:
     """Each background pixel within `distance` of a label takes the nearest label.
@@ -99,7 +102,8 @@ def crop_size_px(centroids: np.ndarray, shapes: list[tuple[int, int]], slide_hw:
 
     A side within the slide is the crop size d; one cut at the near edge is c + d/2, at the
     far edge n - c + d/2. Every crop can be cut (a small slide, few cores), so each side
-    proposes all three and the d that reproduces every file best wins, the larger on a tie.
+    proposes all three. The d that reproduces most sides within CROP_TOL_PX wins, then the
+    smallest total error, then the larger d.
     """
     sides = [
         (float(c[a]), hw[a], slide_hw[a]) for c, hw in zip(centroids, shapes, strict=True) for a in (0, 1)
@@ -109,7 +113,12 @@ def crop_size_px(centroids: np.ndarray, shapes: list[tuple[int, int]], slide_hw:
     def errors(d: int) -> list[int]:
         return [abs(coreograph_crop(c, d, n)[1] - f) for c, f, n in sides]
 
-    return min(candidates, key=lambda d: (max(errors(d)), sum(errors(d)), -d))
+    def score(d: int) -> tuple[int, int, int]:
+        e = errors(d)
+        # Counting matches, not the worst error, keeps one bad file from pulling d off the rest.
+        return -sum(x <= CROP_TOL_PX for x in e), sum(e), -d
+
+    return min(candidates, key=score)
 
 
 def to_full_res(rc: np.ndarray, s: int) -> np.ndarray:
@@ -237,7 +246,7 @@ def main(argv: list[str] | None = None) -> None:
         crop_y, crop_x = (coreograph_crop(float(c[a]), d, slide_hw[a]) for a in (0, 1))
         origin, expected = [crop_y[0], crop_x[0]], [crop_y[1], crop_x[1]]
         crop_hw = list(shapes[i])
-        if any(abs(e - a) > 2 for e, a in zip(expected, crop_hw, strict=True)):
+        if any(abs(e - a) > CROP_TOL_PX for e, a in zip(expected, crop_hw, strict=True)):
             mismatched.append(f"core {i}: file {crop_hw}, expected {expected}")
         # Label pixel i covers full-res [i*s - s/2, i*s + s/2), cut to the slide.
         box = label_boxes[i - 1]

@@ -1,6 +1,7 @@
 """Tests for growing Coreograph core labels into disjoint regions (core_regions.py)."""
 
 import json
+import re
 
 import numpy as np
 import pytest
@@ -149,6 +150,9 @@ def test_crop_size_px_every_crop_clipped():
                           [9501.18523, 12094.97153]])  # fmt: skip
     shapes = [(8294, 8601), (7717, 8422), (9400, 9498), (8553, 7877)]
     assert crop_size_px(centroids, shapes, (13126, 15044)) == 9856
+    for c, hw in zip(centroids, shapes, strict=True):
+        ys, xs = coreograph_slices(c, 9856, (13126, 15044))
+        assert (ys.stop - ys.start, xs.stop - xs.start) == hw
 
 
 # d=1000: wider than the slide's height and every crop cut on x too, so no crop shows d.
@@ -247,6 +251,18 @@ def test_shape_mismatch_exits(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     with pytest.raises(SystemExit, match="crop rule may have changed"):
         main(argv)
+
+
+def test_shape_mismatch_names_only_bad_core(tmp_path, monkeypatch):
+    argv = write_tma(tmp_path)
+    core = tmp_path / "S_core003.ome.tif"
+    with tifffile.TiffFile(core) as tif:
+        h, w = tif.series[0].shape[-2:]
+    tifffile.imwrite(core, np.zeros((2, h + 20, w + 40), np.uint16), ome=True, metadata={"axes": "CYX"})
+    monkeypatch.chdir(tmp_path)
+    with pytest.raises(SystemExit) as exc:
+        main(argv)
+    assert re.findall(r"core (\d+):", str(exc.value)) == ["3"]
 
 
 def test_scale_mismatch_exits(tmp_path, monkeypatch):
