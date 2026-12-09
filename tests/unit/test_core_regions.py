@@ -5,7 +5,7 @@ import json
 import numpy as np
 import pytest
 import tifffile
-from core_regions import background_level, crop_needed_px, grow_labels, image_hw, main
+from core_regions import background_level, crop_needed_px, crop_size_px, grow_labels, image_hw, main
 from skimage.measure import points_in_poly, regionprops
 
 R = 10
@@ -143,9 +143,19 @@ def run(tmp_path, monkeypatch, argv):
     return regions, json.loads((tmp_path / "S_core_regions.json").read_text())
 
 
-@pytest.mark.parametrize("d", [320, 220])
+def test_crop_size_px_every_crop_clipped():
+    """test17 K10a subset: all four crops are cut by the slide, so no file is 9856 px on a side."""
+    centroids = np.array([[3366.11672, 3673.13627], [2789.44592, 11549.51608], [8653.93559, 4570.07604],
+                          [9501.18523, 12094.97153]])  # fmt: skip
+    shapes = [(8294, 8601), (7717, 8422), (9400, 9498), (8553, 7877)]
+    assert crop_size_px(centroids, shapes, (13126, 15044)) == 9856
+
+
+# d=1000: wider than the slide's height and every crop cut on x too, so no crop shows d.
+@pytest.mark.parametrize("d", [320, 220, 1000])
 def test_origins_reproduce_coreograph(tmp_path, monkeypatch, d):
-    regions, _ = run(tmp_path, monkeypatch, write_tma(tmp_path, d))
+    regions, slide = run(tmp_path, monkeypatch, write_tma(tmp_path, d))
+    assert slide["crop_px"] == d
     centroids = np.loadtxt(tmp_path / "C.txt")
     for n, c in enumerate(centroids, start=1):
         ys, xs = coreograph_slices(c, d, SLIDE_HW)

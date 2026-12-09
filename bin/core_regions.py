@@ -86,6 +86,32 @@ def image_hw(path: Path) -> tuple[int, int]:
         return int(page.imagelength), int(page.imagewidth)
 
 
+def coreograph_crop(c: float, d: int, n: int) -> tuple[int, int]:
+    """(origin, length) of Coreograph's crop on one axis of n px; the far edge comes from the
+    unclamped near edge (UNetCoreograph.py 2.4.6 L1121-1132)."""
+    lo = round(c - d / 2)
+    origin = max(0, lo)
+    return origin, min(lo + d, n) - origin
+
+
+def crop_size_px(centroids: np.ndarray, shapes: list[tuple[int, int]], slide_hw: tuple[int, int]) -> int:
+    """Coreograph's crop side, solved from the crop files rather than read off the largest one.
+
+    A side within the slide is the crop size d; one cut at the near edge is c + d/2, at the
+    far edge n - c + d/2. Every crop can be cut (a small slide, few cores), so each side
+    proposes all three and the d that reproduces every file best wins, the larger on a tie.
+    """
+    sides = [
+        (float(c[a]), hw[a], slide_hw[a]) for c, hw in zip(centroids, shapes, strict=True) for a in (0, 1)
+    ]
+    candidates = {round(v) for c, f, n in sides for v in (f, 2 * (f - c), 2 * (f - n + c)) if v > 0}
+
+    def errors(d: int) -> list[int]:
+        return [abs(coreograph_crop(c, d, n)[1] - f) for c, f, n in sides]
+
+    return min(candidates, key=lambda d: (max(errors(d)), sum(errors(d)), -d))
+
+
 def to_full_res(rc: np.ndarray, s: int) -> np.ndarray:
     """Label (row, col) to full-res pixels: Coreograph downsamples by nearest, so label i is pixel i*s."""
     return np.asarray(rc) * s
@@ -203,15 +229,13 @@ def main(argv: list[str] | None = None) -> None:
     grown = grow_labels(labels, 0.5 * diameter)
 
     shapes = {i: image_hw(f) for i, f in cores.items()}
-    d = max(max(hw) for hw in shapes.values())
+    d = crop_size_px(centroids, [shapes[i] for i in range(1, n + 1)], slide_hw)
     label_boxes = ndimage.find_objects(labels)
     results, mismatched = [], []
     for i in range(1, n + 1):
         c = centroids[i - 1]
-        lo = [round(float(c[a]) - d / 2) for a in (0, 1)]
-        origin = [max(0, v) for v in lo]
-        # Coreograph sets the far edge from the unclamped near edge (L1121-1132).
-        expected = [min(lo[a] + d, slide_hw[a]) - origin[a] for a in (0, 1)]
+        crop_y, crop_x = (coreograph_crop(float(c[a]), d, slide_hw[a]) for a in (0, 1))
+        origin, expected = [crop_y[0], crop_x[0]], [crop_y[1], crop_x[1]]
         crop_hw = list(shapes[i])
         if any(abs(e - a) > 2 for e, a in zip(expected, crop_hw, strict=True)):
             mismatched.append(f"core {i}: file {crop_hw}, expected {expected}")
