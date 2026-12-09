@@ -114,11 +114,11 @@ The image is cut into square patches; see [Tiled segmentation](../modules/tiling
 2000 px**, unless memory or results call for another: larger patches change results at patch
 edges and in how each patch's brightness is scaled, and have not been tested yet.
 
-The width does not decide how many jobs run at once;
+The width does not decide how many jobs there are;
 [`patches_per_task`](parameters-full.md#patches_per_task) does. Each job segments up to 32
 patches for one method and target, so a TMA core is usually one job. A 30 000 × 20 000 px slide
-has about 15 × 10 = 150 patches: about 5 jobs. For more jobs at once on a whole slide, lower
-`patches_per_task`.
+has about 16 × 11 = 176 patches, since neighbours overlap: about 6 jobs. For more jobs on a whole
+slide, lower `patches_per_task`. How many run at once is up to the cluster.
 
 - InstanSeg's memory grows with patch area × channels: at 2000 px, 0.65 µm/px and 8 channels, a
   patch asks for 19 GB. Above 64 GB the run warns and suggests a smaller width that fits.
