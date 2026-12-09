@@ -12,8 +12,11 @@ segmented, many patches at a time.
 ## Parameters
 
 - [`patch_width_pixel`](../inputs/parameters-full.md#patch_width_pixel), default 2000: the side
-  of a patch in pixels. Aim for 16 to 200 patches; see [Patch size](../inputs/parameters.md#patch-size).
-  Keep it the same when you compare runs, since it changes results at patch borders.
+  of a patch in pixels. Keep the default unless memory or results call for another; see
+  [Patch size](../inputs/parameters.md#patch-size). Keep it the same when you compare runs, since
+  it changes results at patch borders.
+- [`patches_per_task`](../inputs/parameters-full.md#patches_per_task), default 32: how many
+  patches one cluster job segments. Lower it for more jobs at once on a whole slide.
 - [`patch_overlap_pixel`](../inputs/parameters-full.md#patch_overlap_pixel), default 100: about
   twice a cell diameter. A patch clipped narrower than this (a sliver at a region's edge) is
   not segmented; its pixels are usually inside a neighbour's overlap.
@@ -24,7 +27,7 @@ segmented, many patches at a time.
 - [`min_area_pixels2`](../inputs/parameters-full.md#min_area_pixels2): drop objects smaller than
   this, in px². Unset, nothing is dropped.
 
-% source: nextflow_schema.json:236-301
+% source: nextflow_schema.json:241-313
 % source: docs/usage.md#choosing-patch-width-pixel
 % source: docs/decisions.md#parameters
 
@@ -57,7 +60,8 @@ In this pipeline, in order:
    with Otsu's method. Patches are clipped to the outline, and patches without tissue are dropped.
 2. **Patches.** One grid per sample, shared by every method and target.
 3. **Segmentation.** Each patch is segmented by [Cellpose](cellpose.md) or
-   [InstanSeg](instanseg.md), for cells, nuclei or both, each patch as its own cluster job.
+   [InstanSeg](instanseg.md), for cells, nuclei or both. One cluster job segments up to
+   `patches_per_task` patches, so a TMA core is usually one job.
 4. **Joining.** The patches of one segmentation are joined in a fixed order, overlaps resolved,
    and the cells numbered, so a rerun gives the same ids.
 
@@ -66,7 +70,7 @@ A sample with no patches, or a segmentation that finds no cells, stops the run a
 % source: workflows/histo.nf:82-103
 % source: https://github.com/prism-oncology/sopa/blob/v2.2.9/sopa/segmentation/_tissue.py#L148
 % source: subworkflows/local/segmentation/main.nf:34-40
-% source: subworkflows/local/segmentation/main.nf:71-105
+% source: subworkflows/local/segmentation/main.nf:71-108
 % source: bin/resolve_segmentation.py:1-80
 % source: docs/decisions.md#segmentation
 
@@ -86,8 +90,8 @@ shows the grid; see [Reports](../outputs/reports.md).
   machine.
 
 Tiling is the core reason for this pipeline's design. Inputs range from 5 to 100 GB; with tiling,
-the memory a job needs follows the patch, not the slide, and patches run in parallel on a
-cluster.
+the memory a job needs follows the patch, not the slide, and batches of patches run in parallel
+on a cluster.
 
 % source: docs/decisions.md#architecture
 % source: docs/decisions.md#parameters

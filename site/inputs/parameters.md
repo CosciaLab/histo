@@ -109,51 +109,47 @@ use_projection: true
 
 ### Patch size
 
-The image is cut into square patches that are segmented in parallel; see
-[Tiled segmentation](../modules/tiling.md). [`patch_width_pixel`](parameters-full.md#patch_width_pixel)
-sets their width. The default, 2000 px, suits TMA cores and small slides. **Set it for anything
-larger**: aim for 16 to 200 patches.
+The image is cut into square patches; see [Tiled segmentation](../modules/tiling.md).
+[`patch_width_pixel`](parameters-full.md#patch_width_pixel) sets their width. **Keep the default,
+2000 px**, unless memory or results call for another: larger patches change results at patch
+edges and in how each patch's brightness is scaled, and have not been tested yet.
 
-| Stitched image (px) | 2000 | 5000 | 8000 | 10000 |
-| ------------------- | ---- | ---- | ---- | ----- |
-| 3 000 × 3 000       | 4    | 1    | 1    | 1     |
-| 25 000 × 25 000     | 169  | 25   | 16   | 9     |
-| 50 000 × 50 000     | 625  | 100  | 49   | 25    |
-| 115 000 × 115 000   | 3364 | 529  | 225  | 144   |
+The width does not decide how many jobs run at once;
+[`patches_per_task`](parameters-full.md#patches_per_task) does. Each job segments up to 32
+patches for one method and target, so a TMA core is usually one job. A 30 000 × 20 000 px slide
+has about 15 × 10 = 150 patches: about 5 jobs. For more jobs at once on a whole slide, lower
+`patches_per_task`.
 
-The rule: `patch_width_pixel = √(width × height / patches)`. A 30 000 × 20 000 px image at 70
-patches gives 2928; round to 3000. The image size is in the stitched OME-TIFF's metadata, which
-QuPath or Fiji show when you open it.
-
-- One patch means no parallelism; thousands cost more in scheduling than in work.
-- InstanSeg's memory grows with patch area × channels: at 3000 px, 0.65 µm/px and 8 channels, a
-  patch asks for 39 GB. Above 64 GB the run warns and suggests a width that fits.
+- InstanSeg's memory grows with patch area × channels: at 2000 px, 0.65 µm/px and 8 channels, a
+  patch asks for 19 GB. Above 64 GB the run warns and suggests a smaller width that fits.
 - [`patch_overlap_pixel`](parameters-full.md#patch_overlap_pixel) (default 100): about twice a
   cell diameter.
 - Keep the width the same when you compare runs; it changes results at patch edges.
 
 % source: docs/usage.md#choosing-patch-width-pixel
-% source: modules/local/utils.nf:171-189
-% source: subworkflows/local/segmentation/main.nf:56-69
+% source: modules/local/utils.nf:184-214
+% source: subworkflows/local/segmentation/main.nf:56-77
+% source: nextflow_schema.json:241-275
 % source: docs/decisions.md#parameters
+% source: docs/decisions.md#segmentation
 
 ### GPU
 
 On the cluster, [`use_gpu`](parameters-full.md#use_gpu)`: true` gives each Cellpose and InstanSeg
-patch one GPU. Run with the `slurm` profile; with `mdc` as well, it asks for an A40. See
+job one GPU. Run with the `slurm` profile; with `mdc` as well, it asks for an A40. See
 [GPU](../getting-started/usage-guide.md#gpu) for other clusters.
 
 - InstanSeg on a GPU takes at most 10 channels for now. With more in the marker sheet, name 10
   or fewer in [`instanseg_channels`](parameters-full.md#instanseg_channels), e.g.
   `"DNA_1 CD45 PanCK CD3 CD8"`; the run checks at startup.
-- A patch without a usable GPU fails; it does not quietly fall back to the CPU.
+- A job without a usable GPU fails; it does not quietly fall back to the CPU.
 - Not on a Mac.
 
 % source: docs/usage.md#gpu-segmentation
 % source: conf/gpu.config
 % source: subworkflows/local/utils_nfcore_histo_pipeline/main.nf:378-389
 % source: subworkflows/local/utils_nfcore_histo_pipeline/main.nf:678-683
-% source: modules/local/segment_patches/main.nf:19-21
+% source: modules/local/segment_patches/main.nf:20-23
 
 ### Skip empty glass
 

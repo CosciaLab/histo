@@ -161,8 +161,9 @@ pipeline stops at startup rather than letting that happen, for every boolean it 
 | `use_nimbus`               | `false`              | You want a per-cell marker positivity score. Needs `pixel_size` and `segment_cells`. See [Nimbus](#nimbus). |
 | `use_virtues`              | `false`              | You want 512-number embeddings per cell, tissue square and core. See [VirTues](#virtues).                   |
 | `use_he`                   | `false`              | You have an H&E of the same section, to register onto the mIF. See [H&E](#hematoxylin-and-eosin).           |
-| `use_gpu`                  | `false`              | On the cluster: one GPU per segmentation patch. See [GPU segmentation](#gpu-segmentation).                  |
-| `patch_width_pixel`        | `2000`               | Your slide is larger than a few TMA cores. See below.                                                       |
+| `use_gpu`                  | `false`              | On the cluster: one GPU per segmentation task. See [GPU segmentation](#gpu-segmentation).                   |
+| `patch_width_pixel`        | `2000`               | Memory or results call for another width; not for speed. See below.                                         |
+| `patches_per_task`         | `32`                 | You want more segmentation tasks in parallel on a whole slide. See below.                                   |
 | `patch_overlap_pixel`      | `100`                | Set to roughly twice a cell diameter. Clipped patches narrower than this are skipped.                       |
 | `use_tissue_segmentation`  | `false`              | Large empty areas you want skipped.                                                                         |
 
@@ -188,19 +189,15 @@ methods with two targets cost four segmentations.
 
 ### Choosing `patch_width_pixel`
 
-This decides whether segmentation parallelises, and it is not automatic. The default, 2000 px
-with 100 px overlap, suits TMA cores and small slides; set it for anything larger. Aim for
-**16 to 200 patches**: `patch_width_pixel = sqrt(width * height / target_patches)`.
+The patch width sets segmentation quality and memory, not parallelism. Keep the default, 2000 px
+with 100 px overlap, unless memory or results call for another: larger patches change results at
+patch edges and in per-patch normalisation, and are not benchmarked yet.
 
-| Stitched image | 2000 | 5000 | 8000 | 10000 |
-| -------------- | ---- | ---- | ---- | ----- |
-| 3k × 3k        | 4    | 1    | 1    | 1     |
-| 25k × 25k      | 169  | 25   | 16   | 9     |
-| 50k × 50k      | 625  | 100  | 49   | 25    |
-| 115k × 115k    | 3364 | 529  | 225  | 144   |
+Parallelism is ⌈patches / `patches_per_task`⌉ tasks per image, method and target, with
+patches ≈ ⌈width / p⌉ × ⌈height / p⌉. A TMA core is usually one task; a whole slide gets one task
+per 32 patches, so 115k × 115k px at 2000 px is about 3364 patches and 106 tasks. For more tasks
+on a whole slide, lower `patches_per_task`.
 
-One patch means no parallelism at all. Each task segments up to `patches_per_task` patches
-(default 32), so a TMA core is one task and 3364 patches are 106; lower it for more parallel tasks.
 InstanSeg's memory follows the patch: each task asks for 2 GB + megapixels × max(1.3, 0.3 ×
 channels), megapixels counted at its model's 0.5 µm/px. At the default 2000 px and 0.65 µm/px that
 is 13 GB for 5 channels and 78 GB for 37; fewer `instanseg_channels` or a smaller patch ask for less.

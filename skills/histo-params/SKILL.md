@@ -65,7 +65,7 @@ in the pipeline's own files, which you fetch.
   one. Skip questions an earlier answer made irrelevant.
 - **Write only values that differ from the schema default**, each with a one-line `#` comment
   saying why. A missing default in the schema means off or unset. A value you work out from a
-  rule (e.g. patch width) that equals the default stays out too.
+  rule that equals the default stays out too.
 - **Unknowns.** A path the user does not know yet goes in as a placeholder with a `# TODO`
   comment. A question they cannot answer leaves that setting at its default; the final summary
   lists both.
@@ -107,10 +107,9 @@ decided (a `parameters.md` section, or the schema).
    - Which method, or both? "Methods and targets"; comparing both is in the same section.
    - Which channels? Match names from the marker sheet or OME-XML; with Cellpose and many
      membrane markers, consider projection. "Methods and targets", "Many markers with Cellpose".
-10. **Image size → patches.** Read `SizeX` and `SizeY` of the stitched image. For raw cycles the
-    stitched size is not in the files: ask, or estimate from the scanned area, and say it is an
-    estimate. With a TMA, segmentation runs per core, so use the core size, not the slide's.
-    Compute the width with the rule in "Patch size".
+10. **Patch size.** Keep the default `patch_width_pixel`; it sets quality and memory, not speed.
+    Change it only when InstanSeg needs less memory ("Patch size"; the run warns above 64 GB).
+    For more parallel jobs on a whole slide, lower `patches_per_task` instead.
 11. **Empty glass.** Is much of the image glass with no tissue? "Skip empty glass".
 12. **GPU.** Will they run on a cluster with GPUs? Check the channel count against the limit
     stated there. "GPU".

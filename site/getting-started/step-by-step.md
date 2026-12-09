@@ -117,15 +117,16 @@ pixel_size: 0.65
 
 - `input`: the samplesheet from step 3.
 - `outdir`: where the results go. The folder is created for you.
-- For a slide larger than a few mm, also set `patch_width_pixel`; see
-  [patch size](../inputs/parameters.md#patch-size).
+- `patch_width_pixel` can stay at its default for any image size, unless InstanSeg needs less
+  memory; see [patch size](../inputs/parameters.md#patch-size).
 
 Other choices, such as Cellpose instead, nuclei as well as cells, or a TMA:
 [Parameters](../inputs/parameters.md).
 
 % source: docs/usage.md#parameters
 % source: docs/usage.md#choosing-patch-width-pixel
-% source: modules/local/utils.nf:196-201
+% source: modules/local/utils.nf:196-207
+% source: modules/local/utils.nf:221-226
 
 ## 6. Start the run
 

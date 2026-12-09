@@ -56,7 +56,7 @@ a small loss of accuracy on very small cells [@doi:10.1101/2025.04.28.651001]. T
 built into the container, so nothing is downloaded during a run.
 
 % source: doi:10.1101/2025.04.28.651001
-% source: modules/local/segment_patches/main.nf:6-24
+% source: modules/local/segment_patches/main.nf:6-26
 % source: docs/decisions.md#parameters
 
 :::{note} Figure pending
@@ -69,7 +69,7 @@ segmented both cells and nuclei, they are [linked](linking.md). Cellpose-SAM is 
 GPU: about 24 s per 1200 px crop on an Apple GPU.
 
 % source: docs/decisions.md#channel-projection
-% source: subworkflows/local/segmentation/main.nf:71-105
+% source: subworkflows/local/segmentation/main.nf:71-108
 
 **Inputs and outputs.** In: one patch of the image, as one or two channels: a cell channel and a
 nuclear channel for cells, the nuclear channel alone for nuclei. Out: polygons in the store,

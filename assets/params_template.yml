@@ -325,9 +325,8 @@
 ## -----------------------------------------------------------------------------
 ## patch_width_pixel
 ## -----------------------------------------------------------------------------
-##     Width and height of each segmentation patch, in pixels. Choose it so
-##     the image yields roughly 16 to 200 patches: patch_width = sqrt(width *
-##     height / target_patches).
+##     Width and height of each segmentation patch, in pixels; keep the
+##     default unless memory or results call for another.
 ##     Type: number
 ## -----------------------------------------------------------------------------
 # patch_width_pixel: 2000.0
