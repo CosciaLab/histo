@@ -193,10 +193,11 @@ The patch width sets segmentation quality and memory, not parallelism. Keep the 
 with 100 px overlap, unless memory or results call for another: larger patches change results at
 patch edges and in per-patch normalisation, and are not benchmarked yet.
 
-Parallelism is ⌈patches / `patches_per_task`⌉ tasks per image, method and target, with
-patches ≈ ⌈width / p⌉ × ⌈height / p⌉. A TMA core is usually one task; a whole slide gets one task
-per 32 patches, so 115k × 115k px at 2000 px is about 3364 patches and 106 tasks. For more tasks
-on a whole slide, lower `patches_per_task`.
+There are ⌈patches / `patches_per_task`⌉ tasks per image, method and target. A W × H px image has
+about ⌈(W − o) / (p − o)⌉ × ⌈(H − o) / (p − o)⌉ patches, with p = `patch_width_pixel` and
+o = `patch_overlap_pixel`. A TMA core is usually one task; a whole slide gets one task per 32
+patches, so 115k × 115k px at the defaults is about 3700 patches and 117 tasks. For more tasks on
+a whole slide, lower `patches_per_task`; how many run at once is up to the cluster.
 
 InstanSeg's memory follows the patch: each task asks for 2 GB + megapixels × max(1.3, 0.3 ×
 channels), megapixels counted at its model's 0.5 µm/px. At the default 2000 px and 0.65 µm/px that
