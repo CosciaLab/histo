@@ -98,14 +98,15 @@ patch_width_pixel: 1500
 - [`pixel_size`](../inputs/parameters-full.md#pixel_size) is the size of
   one pixel in µm. For exemplar-001 it is 0.65, as recorded in the image's metadata.
 - [`patch_width_pixel`](../inputs/parameters-full.md#patch_width_pixel) cuts the image into
-  1500-pixel squares, here 3 × 2 patches, segmented side by side. See
+  1500-pixel squares, here 3 × 2 patches, all segmented in one job. See
   [Patch size](../inputs/parameters.md#patch-size).
 
 Cells are segmented by default; nuclei are not. Everything else stays at its default: no
 background subtraction, no TMA dearray.
 
 % source: conf/test_exemplar001.config
-% source: modules/local/utils.nf:196-201
+% source: modules/local/utils.nf:221-226
+% source: nextflow_schema.json:260-267
 % source: nextflow_schema.json (segment_cells default true)
 
 ## Run

@@ -110,12 +110,13 @@ one exemplar core, 2 channels peaked at 15 GB and 37 at 130 GB. See `instansegMe
 
 **Size profiles are one file**, `conf/sizes.config`, with its own `profiles` scope.
 
-**Tiled segmentation is not scaled by size profile on CPU.** Its cost follows `patch_width_pixel`.
-GPU tasks are, as a stopgap: larger slides usually get larger patches. A tile-size benchmark
-replaces both (ROADMAP).
+**Tiled segmentation is not scaled by size profile on CPU.** A task's cost follows
+`patch_width_pixel` and `patches_per_task`, not the slide. Cellpose's GPU tasks are: tiny and small
+slides ask for 1 CPU and 8 GB, an unmeasured guess until a tile-size benchmark replaces both
+(ROADMAP).
 
 **GPU through one switch, `use_gpu`.** It sets Nextflow's `accelerator` on Cellpose and InstanSeg
-patch tasks, and `SEGMENT_PATCH` derives the device from it, so the two cannot disagree. InstanSeg
+patch tasks, and `SEGMENT_PATCHES` derives the device from it, so the two cannot disagree. InstanSeg
 on GPU is capped at 10 channels, checked at startup, until its GPU memory is measured (ROADMAP).
 The SLURM executor ignores `accelerator`, so `slurm` and `mdc` translate it into `--gres`. MDC asks
 for A40s: the sopa image's CUDA 13 has no V100 kernels, and only A40 nodes have Ceph. A CUDA check
@@ -137,8 +138,17 @@ blur and equalise InstanSeg's input.
 writers race on its root metadata: last writer wins, silently. So patch, resolve, link and
 aggregate tasks read the store and write files; `WRITE_SEGMENTATIONS` alone writes them in.
 
+**One task per batch of patches, not per patch.** A per-patch GPU job spent ~18.5 s on fixed
+overhead against 8–20 s of compute, and one slide needed ~7,500 jobs (test17). A task now segments
+`patches_per_task` consecutive patches (default 32) with the model loaded once: a TMA core (≤ 28
+patches) is one task per spec, a whole slide ⌈patches / 32⌉. Time grows with the batch; memory
+does not, as one patch is in memory at a time. `patches_per_task: 1` gives one task per patch.
+
+**Per-patch parquets stay.** Each batch still writes `{index}.parquet` per patch, so `RESOLVE`
+gets the same files, sorted by patch index, as before batching, and cell ids do not change.
+
 **An explicit image key.** sopa's CLI segments the image named by `cell_segmentation_image`,
-which two methods on two images cannot share. `segment_patch.py` passes `image_key` to
+which two methods on two images cannot share. `segment_patches.py` passes `image_key` to
 `StainingSegmentation` instead of flipping the attribute. Ids are built on the attribute's image,
 so a method's cells and nuclei share a prefix whatever image each segmented.
 
@@ -378,6 +388,18 @@ or a discarded tile, so the fork dumps the aligners before writing the mosaic.
 
 **The cache check computes Nextflow's exact filename.** Matching on tool and version once
 reported an image as cached under another URI's name, and Nextflow still went to the network.
+
+## SLURM
+
+**A failed sbatch is retried, never resubmitted.** sbatch can report an error after SLURM has
+accepted the job (test17: `Socket timed out on send/recv operation`). Nextflow's resubmission
+reruns `sbatch` in the same work dir, so two jobs share it. `executor.retry.maxAttempts = 1`
+turns resubmission off; `errorStrategy` retries the failure as a new attempt in a fresh work
+dir, with resources scaled as on any retry. The orphan job still runs in the old dir. Any task
+that writes into a store in place (e.g. `ADD_HE`, sopa's in-place steps) can race its retry on
+the same Zarr; resubmission raced the same way (ROADMAP, Known limitations).
+`maxRetries` is 2 so that a submission retry leaves one for a resource kill. Bash `-C` stays:
+it made the twin job fail loudly instead of overwriting the other job's files.
 
 ## Testing
 

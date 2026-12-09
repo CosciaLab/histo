@@ -84,8 +84,8 @@ def test_module_facts_ashlar():
 
 
 def test_module_facts_conda_pin_beats_image_tag():
-    md = render_module_facts([REPO / "modules/local/segment_patch"], REPO / "containers.tsv")
-    assert "2.3.0" in md and "SEGMENT_PATCH" in md
+    md = render_module_facts([REPO / "modules/local/segment_patches"], REPO / "containers.tsv")
+    assert "2.3.0" in md and "SEGMENT_PATCHES" in md
 
 
 def test_module_without_meta_or_container_row():

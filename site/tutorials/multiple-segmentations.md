@@ -67,8 +67,8 @@ patch_width_pixel: 1500
 - [`segment_nuclei`](../inputs/parameters-full.md#segment_nuclei) adds nuclei to the cells.
   Each nucleus is then [linked](../modules/linking.md) to its cell, and the cytoplasm is the cell
   minus its nuclei.
-- With 1500-pixel patches, 3 × 2 patches, two methods and two targets: 24 segmentation tasks.
-  Each InstanSeg cell task asks for about 16 GB of memory (12 channels).
+- With 1500-pixel patches the image is 3 × 2 patches, all segmented in one task per method and
+  target: 4 segmentation tasks. Each InstanSeg cell task asks for about 16 GB of memory (12 channels).
 
 % source: docs/usage.md#two-channel-segmentation-use-projection
 % source: tests/exemplar_data/markers_exemplar001.csv

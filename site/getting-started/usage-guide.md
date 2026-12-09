@@ -115,7 +115,6 @@ use_cellpose: true
 use_projection: true
 
 segment_nuclei: true
-patch_width_pixel: 3000
 ```
 
 Why each line: [Parameters](../inputs/parameters.md). More complete runs:
@@ -155,34 +154,35 @@ nextflow log <run_name> -f name,status,exit,workdir -F 'status == "FAILED"'
 
 ## GPU
 
-`use_gpu: true` gives each Cellpose and InstanSeg patch one GPU. Run it with `slurm`; with `mdc`
-too, each patch gets an A40 in the `gpu` partition.
+`use_gpu: true` gives each Cellpose and InstanSeg job one GPU. Run it with `slurm`; with `mdc`
+too, each job gets an A40 in the `gpu` partition.
 
-- **At most 16 patches per method run at once.**
+- **At most 16 jobs per method run at once.** Each job segments up to `patches_per_task` patches.
 - **InstanSeg on GPU takes at most 10 channels**, until its GPU memory is measured. Name 10 or
   fewer in `instanseg_channels`, or the run stops at startup.
-- **No silent fallback.** A patch without a usable GPU fails with
+- **No silent fallback.** A job without a usable GPU fails with
   `use_gpu: CUDA is not usable in this task`, rather than running slowly on CPU.
 - **Not on a Mac**: Docker there has no GPU.
 
 % source: docs/usage.md#gpu-segmentation
 % source: conf/gpu.config
 % source: conf/mdc.config
-% source: modules/local/segment_patch/main.nf:19
+% source: nextflow_schema.json:260-267
+% source: modules/local/segment_patches/main.nf:21
 
 On another cluster whose GPUs sit in their own partition, name it in a config file given with
 `-c`; replace `gpu` with your partition. Not needed with `mdc`:
 
 ```groovy
 process {
-    withName: 'SEGMENT_PATCH_(CELLPOSE|INSTANSEG)' {
+    withName: 'SEGMENT_PATCHES_(CELLPOSE|INSTANSEG)' {
         queue = 'gpu'
     }
 }
 ```
 
-To check a patch used the GPU, open its work folder's `.command.out`: the `[segment_patch]` line
-ends with `device cuda`.
+To check a job used the GPU, open its work folder's `.command.out`: the first `[segment_patches]`
+line ends with `device cuda`, and each patch line after it gives its time and peak GPU memory.
 
 % source: conf/slurm.config:16-17
-% source: bin/segment_patch.py:145
+% source: bin/segment_patches.py:194

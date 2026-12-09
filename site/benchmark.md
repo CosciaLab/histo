@@ -80,7 +80,7 @@ everywhere; TissueNet nuclei pay the most.
 To reproduce a run from before v3.2, set the old values and `pretrained_model: cpsam` in your
 params file. InstanSeg is unaffected.
 
-% source: bin/segment_patch.py:24-48
+% source: bin/segment_patches.py:26-50
 % source: nextflow.config:60-63
 
 ## Limits

@@ -143,8 +143,8 @@ nextflow_pipeline {
                 { assert workflow.success },
                 { assert ran.sort() == [
                     'AGGREGATE', 'ASHLAR', 'BASICPY', 'BASICPY', 'MAKE_IMAGE_PATCHES', 'PUBLISH_SPATIALDATA',
-                    'QC_IMAGES', 'QC_METRICS', 'QC_REPORT', 'RESOLVE', 'SEGMENT_PATCH_CELLPOSE',
-                    'SEGMENT_PATCH_CELLPOSE', 'SET_CHANNEL_NAMES', 'TO_SPATIALDATA', 'WRITE_SEGMENTATIONS',
+                    'QC_IMAGES', 'QC_METRICS', 'QC_REPORT', 'RESOLVE', 'SEGMENT_PATCHES_CELLPOSE',
+                    'SET_CHANNEL_NAMES', 'TO_SPATIALDATA', 'WRITE_SEGMENTATIONS',
                 ] },
                 { assert !path("$outputDir/he").exists() },
                 { assert !path("$outputDir/registration").exists() }
@@ -183,8 +183,8 @@ nextflow_pipeline {
 
             assertAll(
                 { assert workflow.success },
-                // 143 is a retry exit: retried once, failed again, then ignored.
-                { assert failed.findAll { it.contains("HE_REGISTER") }.size() == 2 },
+                // 143 is a retry exit: retried twice (maxRetries), failed again, then ignored.
+                { assert failed.findAll { it.contains("HE_REGISTER") }.size() == 3 },
                 { assert names("HE_REGISTER").isEmpty() },
                 { assert names("HE_REGISTRATION_QC").isEmpty() },
                 { assert names("HE_WARP").size() == 1 },

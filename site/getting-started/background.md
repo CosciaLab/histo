@@ -120,13 +120,14 @@ table is what you analyse. See [Outputs](../outputs/outputs.md).
 
 ### Whole slides
 
-- **Size is not the limit**, but the patch size must be set for large images: aim for 16 to 200
-  patches. See [patch size](../inputs/parameters.md#patch-size).
+- **Size is not the limit.** Keep the default patch size; a large slide is split into more
+  parallel jobs for you. See [patch size](../inputs/parameters.md#patch-size).
 - **Empty glass can be skipped** with tissue detection, which is off by default. See
   [skip empty glass](../inputs/parameters.md#skip-empty-glass).
 - **Background subtraction is optional**, and can also be done later on the measured table.
 
 % source: docs/usage.md#choosing-patch-width-pixel
+% source: nextflow_schema.json:241-275
 % source: site/modules/tiling.md
 % source: site/modules/backsub.md
 

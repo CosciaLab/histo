@@ -17,10 +17,10 @@ tool logs, not our figures).
    patches, CPU and GPU, and fit CPUs, memory, GPU memory and time to tile area. Replaces the
    size-profile stopgap for GPU tasks, InstanSeg's 10-channel GPU cap and the fixed 4 CPUs for
    segmentation. Crops and configs are ready outside the repo.
-2. **Automatic `patch_width_pixel`.** A first step reads the image size from its metadata and picks
-   the width that gives 300–400 patches, capped for resources, logged and overridable. Reverses a
-   decision (decisions.md, Parameters): a value derived from the image alone is the same on any
-   hardware. Needs item 1 for the cap.
+2. **Segmentation batch size.** Measure per-patch time on the cluster (`conf/base.config`: the CPU
+   rate is a guess, the GPU rate 3× test17's 39 s) and memory over a 32-patch batch, then revisit
+   the default `patches_per_task` of 32. Below ~512 patches per spec it leaves GPUs idle (16 run
+   at once); `ceil(patches / 16)` would not.
 
 ### 3.4 onward: learned features
 
@@ -213,6 +213,13 @@ dearray-first happens, item 4 becomes "dearray the naive mosaic once per `dna` c
   `sopa/cli/resolve.py` takes `min_area` in µm², the segmentation CLI in px².
 - **TMA cores can be split into several labels.** On `P06E05_TMA1` at k=6 some cores are 2–3
   labels (top right: 1/2/3, 4/7, 5/6), so one core becomes several samples.
+- **An sbatch error can leave an orphan job.** The retry runs in a fresh work dir, but any task
+  that writes into a store in place (e.g. `ADD_HE`, sopa's in-place steps) can race the orphan
+  on the same Zarr, and the run may still succeed. Not seen yet; `scancel` the orphan or make
+  such writes atomic if it is.
+- **Submission retries share `maxRetries` with resource retries** and run without backoff, so a
+  long slurmctld outage can still stop a run. Option: `maxRetries` 4, with resource kills
+  retried only up to attempt 3.
 - **Resource profiles are estimates** except `size_tiny`; rewrite from large-slide runs (`-with-tower`).
 
 ### Tooling
@@ -228,7 +235,7 @@ dearray-first happens, item 4 becomes "dearray the naive mosaic once per `dna` c
 - **nf-metro.** The map needs 2.1.0, pinned only in CONTRIBUTING. Decide whether the
   pre-subtraction edge into QC belongs on the map.
 - **Offer upstream to sopa** (decisions.md, Segmentation): `--image-key` for staining
-  segmentation, then drop `bin/segment_patch.py`; hole-aware rasterize.
+  segmentation, then drop `bin/segment_patches.py`; hole-aware rasterize.
 
 ### From 2.0
 

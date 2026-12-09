@@ -1,17 +1,19 @@
-process SEGMENT_PATCH {
+process SEGMENT_PATCHES {
     label "process_single"
-    tag "${meta.sample}:${spec.name}:${index}"
+    tag "${meta.sample}:${spec.name}:${indices.first()}-${indices.last()}"
 
     conda "${moduleDir}/environment.yml"
     // Weights are baked into the image: no download at run time, and the cluster may be offline.
     container "docker.io/josenimo/sopa:2.3.0-1"
 
     input:
-    // sdata_path is only read; spec is a map from segmentationSpecs (modules/local/utils.nf).
-    tuple val(meta), path(sdata_path), val(spec), val(index), val(n_patches)
+    // sdata_path is only read; spec is a map from segmentationSpecs (modules/local/utils.nf);
+    // indices is one batch from patchBatches; n_batches is passed through for grouping.
+    tuple val(meta), path(sdata_path), val(spec), val(indices), val(n_batches)
 
     output:
-    tuple val(meta), val(spec), path("${index}.parquet"), val(n_patches)
+    // One {i}.parquet per index; a single file arrives downstream as a Path, several as a list.
+    tuple val(meta), val(spec), path("*.parquet"), val(n_batches)
     path "versions.yml"
 
     script:
@@ -26,12 +28,12 @@ process SEGMENT_PATCH {
     ${spec_json}
     END_SPEC
 
-    segment_patch.py \\
+    segment_patches.py \\
         --sdata ${sdata_path} \\
         --spec spec.json \\
-        --patch-index ${index} \\
+        --patch-indices ${indices.join(' ')} \\
         --device ${device} \\
-        --output ${index}.parquet
+        --out-dir .
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":
@@ -43,7 +45,7 @@ process SEGMENT_PATCH {
 
     stub:
     """
-    touch ${index}.parquet
+    touch ${indices.collect { i -> "${i}.parquet" }.join(' ')}
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":

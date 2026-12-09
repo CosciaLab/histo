@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   registration maps and QC are published to `he/` and `registration/`.
 - `tools/he_landmark_error.py`: registration error at QuPath landmarks, run by hand.
 - `skills/histo-params/SKILL.md`: a guide any AI assistant reads to help write or check `params.yml` and the sheets.
+- `patches_per_task` (default 32): patches one segmentation task segments, with the model loaded once.
 
 ### Changed
 
@@ -28,9 +29,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   diameters. The sweep TSV gains `buffer` and `crop_needed_px`; `selection.json` gains `buffer`.
 - On a TMA, projection percentiles and VirTues tissue statistics come from the core's region only.
 - `coreograph_args` with `--tissue` is rejected.
+- SLURM `submitRateLimit` is 50 per minute (was 10), so many short tasks, such as a TMA's per-core
+  segmentation, are not throttled.
+- `maxRetries` is 2 (3 under `size_huge`), so a task killed for resources may run a third time.
+- Segmentation runs 32 patches per task, not one: a TMA core is one task per method and target.
+  `patches_per_task: 1` restores one task per patch.
+- Segmentation task time grows with the batch and, above 2000 px, with patch area. A params file
+  with a large `patch_width_pixel` should drop it or lower `patches_per_task`: at 5000 px a
+  32-patch CPU task asks for 51 h.
+- `SEGMENT_PATCH_*` processes are `SEGMENT_PATCHES_*`; custom configs selecting the old names no longer
+  apply, and `-resume` from an earlier run segments again.
 
 ### Fixed
 
+- One sbatch timeout no longer stops the run: the task is retried in a fresh work dir.
 - TMA cells were counted twice when a crop held parts of neighbouring cores (every crop on
   `P06E05_TMA1`). Each core is now segmented only within its own region (`region_of_interest`).
 - A patch clipped to a sliver narrower than `patch_overlap_pixel` is skipped (sopa's

@@ -47,8 +47,9 @@
 # show_hidden: null          # Display hidden parameters in the help message (only works when --help or --help_full are provided).
 
 ## Patches
-# patch_width_pixel: 2000.0   # Width and height of each segmentation patch, in pixels.
+# patch_width_pixel: 2000.0   # Width and height of each segmentation patch, in pixels; keep the default unless memory or results call for another.
 # patch_overlap_pixel: 100.0  # Overlap between neighbouring patches, in pixels.
+# patches_per_task: 32        # Patches segmented by one task.
 # use_gpu: null               # One GPU per Cellpose and InstanSeg patch task.
 
 ## Tissue segmentation

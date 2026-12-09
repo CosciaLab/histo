@@ -81,8 +81,6 @@ use_backsub: true
 
 use_cellpose: true
 cellpose_channels: "CD45 DNA_1"
-
-patch_width_pixel: 8000
 ```
 
 - [`use_backsub`](../inputs/parameters-full.md#use_backsub) turns subtraction on. See
@@ -90,11 +88,13 @@ patch_width_pixel: 8000
 - [`cellpose_channels`](../inputs/parameters-full.md#cellpose_channels) gives
   [Cellpose](../modules/cellpose.md) one membrane marker and the DNA stain, nuclear stain last.
   A channel that `remove` drops cannot be used here; the run stops at the start if it is.
-- `patch_width_pixel: 8000` assumes a stitched image of about 100 000 × 60 000 pixels: about 100
-  patches. See [Patch size](../inputs/parameters.md#patch-size).
+- The patch size stays at its default, 2000 px: a stitched image of about 100 000 × 60 000 pixels
+  gives about 1500 patches, segmented in about 47 parallel jobs. See
+  [Patch size](../inputs/parameters.md#patch-size).
 
 % source: docs/usage.md#parameters
 % source: docs/usage.md#choosing-patch-width-pixel
+% source: nextflow_schema.json:241-267
 % source: site/modules/cellpose.md
 
 ## Run

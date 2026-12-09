@@ -12,31 +12,31 @@ off by default. Each column's segmentation is an example: any methods and target
 Read down a column to get one run's process list, in order. The QC steps and
 `COMPARE_SEGMENTATIONS` read the store without writing to it, so they run alongside publishing.
 
-| Station                   |              mIF slide               | WSI, background subtracted |      TMA, dearrayed       |
-| ------------------------- | :----------------------------------: | :------------------------: | :-----------------------: |
-| Segmentation              | Cellpose + InstanSeg, cells + nuclei |      Cellpose, cells       | InstanSeg, cells + nuclei |
-| `BASICPY`                 |                  x                   |             x              |             x             |
-| `ASHLAR`                  |                  x                   |             x              |             x             |
-| `COREOGRAPH`              |                                      |                            |             x             |
-| `CORE_REGIONS`            |                                      |                            |         per slide         |
-| `BACKSUB`                 |                                      |             x              |         optional          |
-| `TO_SPATIALDATA`          |                  x                   |             x              |             x             |
-| `SET_CHANNEL_NAMES`       |                  x                   |             x              |             x             |
-| `SET_CORE_REGION`         |                                      |                            |             x             |
-| `MAKE_IMAGE_PATCHES`      |                  x                   |             x              |             x             |
-| `SEGMENT_PATCH_CELLPOSE`  |          per patch × target          |         per patch          |                           |
-| `SEGMENT_PATCH_INSTANSEG` |          per patch × target          |                            |    per patch × target     |
-| `RESOLVE`                 |         per method × target          |             x              |        per target         |
-| `LINK_COMPARTMENTS`       |              per method              |                            |             x             |
-| `AGGREGATE`               |              per method              |             x              |             x             |
-| `WRITE_SEGMENTATIONS`     |                  x                   |             x              |             x             |
-| `MERGE_SPATIALDATA`       |                                      |                            |             x             |
-| `PUBLISH_SPATIALDATA`     |                  x                   |             x              |       x, per slide        |
-| `QC_METRICS`              |              per method              |             x              |             x             |
-| `QC_IMAGES`               |              per method              |             x              |             x             |
-| `QC_REPORT`               |              per method              |             x              |             x             |
-| `COMPARE_SEGMENTATIONS`   |                  x                   |                            |                           |
-| `MERGE_REPORT`            |                                      |                            |             x             |
+| Station                     |              mIF slide               | WSI, background subtracted |      TMA, dearrayed       |
+| --------------------------- | :----------------------------------: | :------------------------: | :-----------------------: |
+| Segmentation                | Cellpose + InstanSeg, cells + nuclei |      Cellpose, cells       | InstanSeg, cells + nuclei |
+| `BASICPY`                   |                  x                   |             x              |             x             |
+| `ASHLAR`                    |                  x                   |             x              |             x             |
+| `COREOGRAPH`                |                                      |                            |             x             |
+| `CORE_REGIONS`              |                                      |                            |         per slide         |
+| `BACKSUB`                   |                                      |             x              |         optional          |
+| `TO_SPATIALDATA`            |                  x                   |             x              |             x             |
+| `SET_CHANNEL_NAMES`         |                  x                   |             x              |             x             |
+| `SET_CORE_REGION`           |                                      |                            |             x             |
+| `MAKE_IMAGE_PATCHES`        |                  x                   |             x              |             x             |
+| `SEGMENT_PATCHES_CELLPOSE`  |          per batch × target          |         per batch          |                           |
+| `SEGMENT_PATCHES_INSTANSEG` |          per batch × target          |                            |    per batch × target     |
+| `RESOLVE`                   |         per method × target          |             x              |        per target         |
+| `LINK_COMPARTMENTS`         |              per method              |                            |             x             |
+| `AGGREGATE`                 |              per method              |             x              |             x             |
+| `WRITE_SEGMENTATIONS`       |                  x                   |             x              |             x             |
+| `MERGE_SPATIALDATA`         |                                      |                            |             x             |
+| `PUBLISH_SPATIALDATA`       |                  x                   |             x              |       x, per slide        |
+| `QC_METRICS`                |              per method              |             x              |             x             |
+| `QC_IMAGES`                 |              per method              |             x              |             x             |
+| `QC_REPORT`                 |              per method              |             x              |             x             |
+| `COMPARE_SEGMENTATIONS`     |                  x                   |                            |                           |
+| `MERGE_REPORT`              |                                      |                            |             x             |
 
 Everything after `COREOGRAPH`, `BACKSUB` included, runs once per core on the TMA path, except
 `CORE_REGIONS`.

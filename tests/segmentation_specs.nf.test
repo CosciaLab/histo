@@ -120,7 +120,7 @@ nextflow_function {
         }
     }
 
-    // The *_kwargs text is parsed and merged by segment_patch.py, not here.
+    // The *_kwargs text is parsed and merged by segment_patches.py, not here.
     test("Cellpose method_kwargs: diameter 30, nulls dropped, free-form kwargs kept as text") {
         when {
             function {
