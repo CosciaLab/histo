@@ -30,6 +30,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `coreograph_args` with `--tissue` is rejected.
 - SLURM `submitRateLimit` is 50 per minute (was 10), so per-patch segmentation jobs are not throttled.
 - `maxRetries` is 2 (3 under `size_huge`), so a task killed for resources may run a third time.
+- Segmentation runs `patches_per_task` patches per task (default 32), not one: a TMA core is one
+  task per method and target. `patches_per_task: 1` restores one task per patch. Task time grows
+  with the batch.
 - `SEGMENT_PATCH_*` processes are `SEGMENT_PATCHES_*`; custom configs selecting the old names no longer apply.
 
 ### Fixed

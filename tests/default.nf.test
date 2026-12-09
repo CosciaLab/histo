@@ -34,8 +34,8 @@ nextflow_pipeline {
                 // No marker sheet on this path, so no channel renaming.
                 { assert names("SET_CHANNEL_NAMES").isEmpty() },
 
-                // Two patches at 5000 px; one would mean tiling silently collapsed.
-                { assert names("SEGMENT_PATCHES_CELLPOSE").size() == 2 },
+                // Two patches at 5000 px, in one batch of patches_per_task.
+                { assert names("SEGMENT_PATCHES_CELLPOSE").size() == 1 },
                 { assert names("SEGMENT_PATCHES_INSTANSEG").isEmpty() },
                 { assert names("RESOLVE").size() == 1 },
                 { assert names("AGGREGATE").size() == 1 },

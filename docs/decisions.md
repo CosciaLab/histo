@@ -137,6 +137,15 @@ blur and equalise InstanSeg's input.
 writers race on its root metadata: last writer wins, silently. So patch, resolve, link and
 aggregate tasks read the store and write files; `WRITE_SEGMENTATIONS` alone writes them in.
 
+**One task per batch of patches, not per patch.** A per-patch GPU job spent ~18.5 s on fixed
+overhead against 8–20 s of compute, and one slide needed ~7,500 jobs (test17). A task now segments
+`patches_per_task` consecutive patches (default 32) with the model loaded once: a TMA core (≤ 28
+patches) is one task per spec, a whole slide ⌈patches / 32⌉. Time grows with the batch; memory
+does not, as one patch is in memory at a time. `patches_per_task: 1` gives one task per patch.
+
+**Per-patch parquets stay.** Each batch still writes `{index}.parquet` per patch, so `RESOLVE`
+gets the same files, sorted by patch index, as before batching, and cell ids do not change.
+
 **An explicit image key.** sopa's CLI segments the image named by `cell_segmentation_image`,
 which two methods on two images cannot share. `segment_patches.py` passes `image_key` to
 `StainingSegmentation` instead of flipping the attribute. Ids are built on the attribute's image,

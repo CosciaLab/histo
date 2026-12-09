@@ -64,9 +64,9 @@ nextflow_pipeline {
                 { assert names("ASHLAR").size() == 1 },
                 { assert names("BASICPY").size() == 3 },
 
-                // More than one patch, so boundary resolution is exercised.
-                { assert names("SEGMENT_PATCHES_CELLPOSE").size() > 1 },
-                { assert names("SEGMENT_PATCHES_INSTANSEG").size() > 1 },
+                // Patches come in batches of patches_per_task, so one task may hold them all.
+                { assert names("SEGMENT_PATCHES_CELLPOSE").size() >= 1 },
+                { assert names("SEGMENT_PATCHES_INSTANSEG").size() >= 1 },
                 { assert names("LINK_COMPARTMENTS").size() == 2 },
                 { assert names("WRITE_SEGMENTATIONS").size() == 1 },
 

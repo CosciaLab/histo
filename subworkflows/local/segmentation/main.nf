@@ -1,4 +1,4 @@
-// Segmentation for every spec (method x target), tiled: one task per patch, then resolve,
+// Segmentation for every spec (method x target), tiled: one task per batch of patches_per_task patches, then resolve,
 // link nuclei to cells (methods with both targets), aggregate per method, and one write into the store per sample.
 
 // One module under two names, so config selectors, GPU and memory stay per method and the
@@ -9,7 +9,7 @@ include { RESOLVE                                  } from '../../../modules/loca
 include { LINK_COMPARTMENTS                        } from '../../../modules/local/link_compartments'
 include { AGGREGATE                                } from '../../../modules/local/aggregate'
 include { WRITE_SEGMENTATIONS                      } from '../../../modules/local/write_segmentations'
-include { defaultInstansegChannels; instansegMaxPatchWidth; instansegMemoryGB; pixelSize } from '../../../modules/local/utils'
+include { defaultInstansegChannels; instansegMaxPatchWidth; instansegMemoryGB; patchBatches; pixelSize; toNumber } from '../../../modules/local/utils'
 
 workflow SEGMENTATION {
     take:
@@ -68,12 +68,14 @@ workflow SEGMENTATION {
             }
         }
 
-    // One task per spec and patch.
+    // One task per spec and batch of consecutive patch indices; patches_per_task 1 gives one per patch.
+    def per_task = toNumber('patches_per_task', params.patches_per_task)
     def ch_patch_tasks = ch_sample_specs
         .flatMap { meta, sdata, spec, n_patches ->
-            (0..<n_patches).collect { index -> [meta, sdata, spec, index, n_patches] }
+            def batches = patchBatches(n_patches, per_task)
+            batches.collect { indices -> [meta, sdata, spec, indices, batches.size()] }
         }
-        .branch { _meta, _sdata, spec, _index, _n_patches ->
+        .branch { _meta, _sdata, spec, _indices, _n_batches ->
             cellpose: spec.method == 'cellpose'
             instanseg: spec.method == 'instanseg'
         }
@@ -83,14 +85,16 @@ workflow SEGMENTATION {
     (ch_instanseg_parquets, versions) = SEGMENT_PATCHES_INSTANSEG(ch_patch_tasks.instanseg)
     ch_versions = ch_versions.mix(versions)
 
-    // groupKey carries the patch count, so groupTuple emits a spec's patches as soon as all have
+    // groupKey carries the batch count, so groupTuple emits a spec's batches as soon as all have
     // arrived instead of waiting for every sample.
     def ch_spec_patches = ch_cellpose_parquets
         .mix(ch_instanseg_parquets)
-        .map { meta, spec, parquet, n_patches -> [groupKey([meta.sdata_dir.toString(), spec.name], n_patches), meta, spec, parquet] }
+        .map { meta, spec, parquets, n_batches -> [groupKey([meta.sdata_dir.toString(), spec.name], n_batches), meta, spec, parquets] }
         .groupTuple()
-        // Sorted by patch index: the order sets how cells are numbered, so a rerun gives the same ids.
-        .map { _key, metas, spec_list, parquets ->
+        // A one-patch batch emits a Path, not a list: [batch].flatten() makes either a list, and
+        // collectMany joins them. Sorted by patch index: the order sets how cells are numbered, so a rerun gives the same ids.
+        .map { _key, metas, spec_list, batches ->
+            def parquets = batches.collectMany { batch -> [batch].flatten() }
             [metas[0].sdata_dir.toString(), metas[0], spec_list[0], parquets.sort(false) { parquet -> parquet.baseName.toInteger() }]
         }
 

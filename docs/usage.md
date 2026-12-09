@@ -199,7 +199,8 @@ with 100 px overlap, suits TMA cores and small slides; set it for anything large
 | 50k × 50k      | 625  | 100  | 49   | 25    |
 | 115k × 115k    | 3364 | 529  | 225  | 144   |
 
-One patch means no parallelism at all. Thousands means the scheduler costs more than the work.
+One patch means no parallelism at all. Each task segments up to `patches_per_task` patches
+(default 32), so a TMA core is one task and 3364 patches are 106; lower it for more parallel tasks.
 InstanSeg's memory follows the patch: each task asks for 2 GB + megapixels × max(1.3, 0.3 ×
 channels), megapixels counted at its model's 0.5 µm/px. At the default 2000 px and 0.65 µm/px that
 is 13 GB for 5 channels and 78 GB for 37; fewer `instanseg_channels` or a smaller patch ask for less.
@@ -314,7 +315,7 @@ run keeps its `he` when resumed without `use_he`. Rerun those samples without `-
 
 `use_gpu: true` gives each Cellpose and InstanSeg patch task, and each Nimbus and VirTues task, one GPU.
 With `-profile …,slurm,mdc` that is an A40 (`--gres=gpu:a40:1`): every A40 node has Ceph, and the
-sopa image cannot run on the V100s. At most 16 patches per method run at once. Cellpose tasks get
+sopa image cannot run on the V100s. At most 16 segmentation tasks per method run at once. Cellpose tasks get
 1 CPU and 8 GB on `size_tiny` and `size_small`, else 2 CPUs and 16 GB; InstanSeg tasks keep their
 CPU sizing. A task fails if CUDA is not usable in it, rather than running on CPU. Not on the Mac:
 Docker there has no GPU.

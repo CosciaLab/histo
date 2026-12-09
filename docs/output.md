@@ -24,8 +24,8 @@ Read down a column to get one run's process list, in order. The QC steps and
 | `SET_CHANNEL_NAMES`         |                  x                   |             x              |             x             |
 | `SET_CORE_REGION`           |                                      |                            |             x             |
 | `MAKE_IMAGE_PATCHES`        |                  x                   |             x              |             x             |
-| `SEGMENT_PATCHES_CELLPOSE`  |          per patch × target          |         per patch          |                           |
-| `SEGMENT_PATCHES_INSTANSEG` |          per patch × target          |                            |    per patch × target     |
+| `SEGMENT_PATCHES_CELLPOSE`  |          per batch × target          |         per batch          |                           |
+| `SEGMENT_PATCHES_INSTANSEG` |          per batch × target          |                            |    per batch × target     |
 | `RESOLVE`                   |         per method × target          |             x              |        per target         |
 | `LINK_COMPARTMENTS`         |              per method              |                            |             x             |
 | `AGGREGATE`                 |              per method              |             x              |             x             |

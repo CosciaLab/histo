@@ -10,6 +10,12 @@ nextflow_pipeline {
     tag "stub"
     tag "pipeline"
 
+    // RESOLVE's stub lists its parquets in the order its script gets them, which numbers the cells.
+    def resolveInputs = { work ->
+        def tasks = new File("$work").listFiles().findAll { it.isDirectory() }.collectMany { d -> d.listFiles().findAll { it.isDirectory() } }
+        tasks.collect { new File(it, 'staged_parquets.txt') }.findAll { it.exists() }.collect { it.text.trim() }
+    }
+
     test("both methods segment every patch and get their own QC") {
 
         when {
@@ -29,10 +35,11 @@ nextflow_pipeline {
 
             assertAll(
                 { assert workflow.success },
-                // Two patches at 5000 px, per method.
-                { assert names("SEGMENT_PATCHES_CELLPOSE").size() == 2 },
-                { assert names("SEGMENT_PATCHES_INSTANSEG").size() == 2 },
+                // Two patches at 5000 px, one batch per method.
+                { assert names("SEGMENT_PATCHES_CELLPOSE").size() == 1 },
+                { assert names("SEGMENT_PATCHES_INSTANSEG").size() == 1 },
                 { assert names("RESOLVE").size() == 2 },
+                { assert resolveInputs(workDir) == ['0.parquet 1.parquet', '0.parquet 1.parquet'] },
                 { assert names("AGGREGATE").size() == 2 },
                 // Both tables go into the store in one write.
                 { assert names("WRITE_SEGMENTATIONS").size() == 1 },
@@ -56,6 +63,30 @@ nextflow_pipeline {
         }
     }
 
+    test("patches_per_task 1: one task per patch, and RESOLVE gets the parquets in patch order") {
+
+        when {
+            params {
+                outdir = "$outputDir"
+                use_instanseg = true
+                pixel_size = 0.65
+                instanseg_channels = "DAPI"
+                patches_per_task = 1
+            }
+        }
+
+        then {
+            def ran = workflow.trace.succeeded().collect { it.name }
+
+            assertAll(
+                { assert workflow.success },
+                { assert ran.count { it.contains("SEGMENT_PATCHES_CELLPOSE") } == 2 },
+                { assert ran.count { it.contains("SEGMENT_PATCHES_INSTANSEG") } == 2 },
+                { assert resolveInputs(workDir) == ['0.parquet 1.parquet', '0.parquet 1.parquet'] }
+            )
+        }
+    }
+
     // The schema types *_kwargs as strings; segmentationSpecs once crashed on them (spec content: segmentation_specs.nf.test).
     test("*_kwargs as Python dict text pass validation") {
 
@@ -75,8 +106,8 @@ nextflow_pipeline {
 
             assertAll(
                 { assert workflow.success },
-                { assert ran.count { it.contains("SEGMENT_PATCHES_CELLPOSE") } == 2 },
-                { assert ran.count { it.contains("SEGMENT_PATCHES_INSTANSEG") } == 2 }
+                { assert ran.count { it.contains("SEGMENT_PATCHES_CELLPOSE") } == 1 },
+                { assert ran.count { it.contains("SEGMENT_PATCHES_INSTANSEG") } == 1 }
             )
         }
     }
