@@ -110,9 +110,10 @@ one exemplar core, 2 channels peaked at 15 GB and 37 at 130 GB. See `instansegMe
 
 **Size profiles are one file**, `conf/sizes.config`, with its own `profiles` scope.
 
-**Tiled segmentation is not scaled by size profile on CPU.** Its cost follows `patch_width_pixel`.
-GPU tasks are, as a stopgap: larger slides usually get larger patches. A tile-size benchmark
-replaces both (ROADMAP).
+**Tiled segmentation is not scaled by size profile on CPU.** A task's cost follows
+`patch_width_pixel` and `patches_per_task`, not the slide. Cellpose's GPU tasks are: tiny and small
+slides ask for 1 CPU and 8 GB, an unmeasured guess until a tile-size benchmark replaces both
+(ROADMAP).
 
 **GPU through one switch, `use_gpu`.** It sets Nextflow's `accelerator` on Cellpose and InstanSeg
 patch tasks, and `SEGMENT_PATCHES` derives the device from it, so the two cannot disagree. InstanSeg
@@ -394,9 +395,9 @@ reported an image as cached under another URI's name, and Nextflow still went to
 accepted the job (test17: `Socket timed out on send/recv operation`). Nextflow's resubmission
 reruns `sbatch` in the same work dir, so two jobs share it. `executor.retry.maxAttempts = 1`
 turns resubmission off; `errorStrategy` retries the failure as a new attempt in a fresh work
-dir, with resources scaled as on any retry. The orphan job still runs in the old dir. A task
-that writes into an upstream store through a symlink (`ADD_HE`, sopa's in-place steps) can race
-its retry on the same Zarr; resubmission raced the same way (ROADMAP, Known limitations).
+dir, with resources scaled as on any retry. The orphan job still runs in the old dir. Any task
+that writes into a store in place (e.g. `ADD_HE`, sopa's in-place steps) can race its retry on
+the same Zarr; resubmission raced the same way (ROADMAP, Known limitations).
 `maxRetries` is 2 so that a submission retry leaves one for a resource kill. Bash `-C` stays:
 it made the twin job fail loudly instead of overwriting the other job's files.
 
