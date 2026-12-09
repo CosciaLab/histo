@@ -38,7 +38,7 @@ nextflow_pipeline {
 
             assertAll(
                 { assert workflow.success },
-                { assert names("SEGMENT_PATCH_INSTANSEG").size() == 4 },
+                { assert names("SEGMENT_PATCHES_INSTANSEG").size() == 4 },
                 { assert names("RESOLVE").size() == 2 },
                 { assert names("LINK_COMPARTMENTS").size() == 1 },
                 { assert names("AGGREGATE").size() == 1 },

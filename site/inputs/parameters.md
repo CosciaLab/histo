@@ -153,7 +153,7 @@ patch one GPU. Run with the `slurm` profile; with `mdc` as well, it asks for an 
 % source: conf/gpu.config
 % source: subworkflows/local/utils_nfcore_histo_pipeline/main.nf:378-389
 % source: subworkflows/local/utils_nfcore_histo_pipeline/main.nf:678-683
-% source: modules/local/segment_patch/main.nf:19-21
+% source: modules/local/segment_patches/main.nf:19-21
 
 ### Skip empty glass
 

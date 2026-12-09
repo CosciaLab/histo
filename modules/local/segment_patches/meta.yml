@@ -1,4 +1,4 @@
-name: "segment_patch"
+name: "segment_patches"
 description: Segment one image patch of a SpatialData store with one segmentation spec (Cellpose or InstanSeg), through sopa's Python API.
 keywords:
   - segmentation

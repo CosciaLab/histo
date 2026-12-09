@@ -49,13 +49,13 @@ graph LR
         %%metro direction: RL
         %%metro entry: top | wsi, tma
         PROJECT_CHANNELS([Channel projection])
-        SEGMENT_PATCH_CELLPOSE([Cellpose-SAM])
-        SEGMENT_PATCH_INSTANSEG([InstanSeg])
+        SEGMENT_PATCHES_CELLPOSE([Cellpose-SAM])
+        SEGMENT_PATCHES_INSTANSEG([InstanSeg])
         LINK_COMPARTMENTS([Link nucleus ↔ cell])
 
-        PROJECT_CHANNELS -->|wsi, tma| SEGMENT_PATCH_CELLPOSE
-        SEGMENT_PATCH_CELLPOSE -->|wsi, tma| LINK_COMPARTMENTS
-        SEGMENT_PATCH_INSTANSEG -->|wsi, tma| LINK_COMPARTMENTS
+        PROJECT_CHANNELS -->|wsi, tma| SEGMENT_PATCHES_CELLPOSE
+        SEGMENT_PATCHES_CELLPOSE -->|wsi, tma| LINK_COMPARTMENTS
+        SEGMENT_PATCHES_INSTANSEG -->|wsi, tma| LINK_COMPARTMENTS
     end
 
     subgraph features [Cell features]
@@ -106,7 +106,7 @@ graph LR
 
     BACKSUB -->|wsi, tma| TO_SPATIALDATA
     MAKE_IMAGE_PATCHES -->|wsi, tma| PROJECT_CHANNELS
-    MAKE_IMAGE_PATCHES -->|wsi, tma| SEGMENT_PATCH_INSTANSEG
+    MAKE_IMAGE_PATCHES -->|wsi, tma| SEGMENT_PATCHES_INSTANSEG
     LINK_COMPARTMENTS -->|wsi, tma| AGGREGATE
     LINK_COMPARTMENTS -->|wsi, tma| NIMBUS
     LINK_COMPARTMENTS -->|wsi, tma| VIRTUES

@@ -1,7 +1,7 @@
-"""Tests for bin/segment_patch.py: the image element a spec names and sopa's CLI defaults."""
+"""Tests for bin/segment_patches.py: the image element a spec names and sopa's CLI defaults."""
 
 import pytest
-from segment_patch import (
+from segment_patches import (
     check_weights,
     image_key_for,
     method_arguments,

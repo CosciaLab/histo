@@ -35,8 +35,8 @@ nextflow_pipeline {
                 { assert names("SET_CHANNEL_NAMES").isEmpty() },
 
                 // Two patches at 5000 px; one would mean tiling silently collapsed.
-                { assert names("SEGMENT_PATCH_CELLPOSE").size() == 2 },
-                { assert names("SEGMENT_PATCH_INSTANSEG").isEmpty() },
+                { assert names("SEGMENT_PATCHES_CELLPOSE").size() == 2 },
+                { assert names("SEGMENT_PATCHES_INSTANSEG").isEmpty() },
                 { assert names("RESOLVE").size() == 1 },
                 { assert names("AGGREGATE").size() == 1 },
                 { assert names("WRITE_SEGMENTATIONS").size() == 1 },

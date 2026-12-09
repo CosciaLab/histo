@@ -1,4 +1,4 @@
-process SEGMENT_PATCH {
+process SEGMENT_PATCHES {
     label "process_single"
     tag "${meta.sample}:${spec.name}:${index}"
 
@@ -26,7 +26,7 @@ process SEGMENT_PATCH {
     ${spec_json}
     END_SPEC
 
-    segment_patch.py \\
+    segment_patches.py \\
         --sdata ${sdata_path} \\
         --spec spec.json \\
         --patch-index ${index} \\

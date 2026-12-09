@@ -162,7 +162,7 @@ def main() -> int:
     segmentation = StainingSegmentation(
         sdata, method, spec.get("channels"), image_key=key, **segmentation_arguments(spec)
     )
-    print(f"[segment_patch] {spec['name']} patch {args.patch_index} on image '{key}', device {args.device}")
+    print(f"[segment_patches] {spec['name']} patch {args.patch_index} on image '{key}', device {args.device}")
     with tempfile.TemporaryDirectory() as tmp:
         segmentation.write_patch_cells(tmp, args.patch_index)
         shutil.move(str(Path(tmp) / f"{args.patch_index}.parquet"), args.output)

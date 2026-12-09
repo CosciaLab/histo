@@ -56,7 +56,7 @@ a small loss of accuracy on very small cells [@doi:10.1101/2025.04.28.651001]. T
 built into the container, so nothing is downloaded during a run.
 
 % source: doi:10.1101/2025.04.28.651001
-% source: modules/local/segment_patch/main.nf:6-24
+% source: modules/local/segment_patches/main.nf:6-24
 % source: docs/decisions.md#parameters
 
 :::{note} Figure pending
@@ -76,7 +76,7 @@ nuclear channel for cells, the nuclear channel alone for nuclei. Out: polygons i
 `cellpose_cells` and with nuclei `cellpose_nuclei`, then a table `cellpose_table` after
 [quantification](quantification.md). See [The SpatialData store](../outputs/zarr.md).
 
-% source: bin/segment_patch.py:23-45
+% source: bin/segment_patches.py:23-45
 % source: docs/output.md#spatialdata-directory
 
 ## Similar tools

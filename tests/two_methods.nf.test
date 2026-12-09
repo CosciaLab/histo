@@ -30,8 +30,8 @@ nextflow_pipeline {
             assertAll(
                 { assert workflow.success },
                 // Two patches at 5000 px, per method.
-                { assert names("SEGMENT_PATCH_CELLPOSE").size() == 2 },
-                { assert names("SEGMENT_PATCH_INSTANSEG").size() == 2 },
+                { assert names("SEGMENT_PATCHES_CELLPOSE").size() == 2 },
+                { assert names("SEGMENT_PATCHES_INSTANSEG").size() == 2 },
                 { assert names("RESOLVE").size() == 2 },
                 { assert names("AGGREGATE").size() == 2 },
                 // Both tables go into the store in one write.
@@ -51,7 +51,7 @@ nextflow_pipeline {
                 { assert published.containsAll(['sample_name_comparison.json', 'sample_name_comparison.html']) },
 
                 // A missing entry means a module lost its version capture.
-                { assert path("$outputDir/pipeline_info/histo_software_versions.yml").text.contains('SEGMENT_PATCH_INSTANSEG') }
+                { assert path("$outputDir/pipeline_info/histo_software_versions.yml").text.contains('SEGMENT_PATCHES_INSTANSEG') }
             )
         }
     }
@@ -75,8 +75,8 @@ nextflow_pipeline {
 
             assertAll(
                 { assert workflow.success },
-                { assert ran.count { it.contains("SEGMENT_PATCH_CELLPOSE") } == 2 },
-                { assert ran.count { it.contains("SEGMENT_PATCH_INSTANSEG") } == 2 }
+                { assert ran.count { it.contains("SEGMENT_PATCHES_CELLPOSE") } == 2 },
+                { assert ran.count { it.contains("SEGMENT_PATCHES_INSTANSEG") } == 2 }
             )
         }
     }

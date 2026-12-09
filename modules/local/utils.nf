@@ -104,7 +104,7 @@ def segmentationSpecs(Map args) {
                     cellprob_threshold: toNumber('cellprob_threshold', args.cellprob_threshold),
                     pretrained_model: args.pretrained_model,
                 ].findAll { _k, v -> v != null },
-                // Python dict text as given; segment_patch.py parses it and merges it into method_kwargs.
+                // Python dict text as given; segment_patches.py parses it and merges it into method_kwargs.
                 method_kwargs_extra: args.cellpose_kwargs,
                 segmentation_kwargs: segmentation_kwargs,
                 gpu: args.use_gpu ? true : false,

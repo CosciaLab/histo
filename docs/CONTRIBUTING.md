@@ -95,7 +95,7 @@ nf-test test --tag stub
 After changing executor or `errorStrategy` config:
 
 ```bash
-tests/fake_slurm/run.sh SEGMENT_PATCH
+tests/fake_slurm/run.sh SEGMENT_PATCHES
 ```
 
 A `-stub` run through `tests/fake_slurm/bin`, which stands in for `sbatch`, `squeue` and `scancel`.

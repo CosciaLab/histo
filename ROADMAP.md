@@ -232,7 +232,7 @@ dearray-first happens, item 4 becomes "dearray the naive mosaic once per `dna` c
 - **nf-metro.** The map needs 2.1.0, pinned only in CONTRIBUTING. Decide whether the
   pre-subtraction edge into QC belongs on the map.
 - **Offer upstream to sopa** (decisions.md, Segmentation): `--image-key` for staining
-  segmentation, then drop `bin/segment_patch.py`; hole-aware rasterize.
+  segmentation, then drop `bin/segment_patches.py`; hole-aware rasterize.
 
 ### From 2.0
 

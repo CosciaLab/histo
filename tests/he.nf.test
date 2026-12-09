@@ -143,8 +143,8 @@ nextflow_pipeline {
                 { assert workflow.success },
                 { assert ran.sort() == [
                     'AGGREGATE', 'ASHLAR', 'BASICPY', 'BASICPY', 'MAKE_IMAGE_PATCHES', 'PUBLISH_SPATIALDATA',
-                    'QC_IMAGES', 'QC_METRICS', 'QC_REPORT', 'RESOLVE', 'SEGMENT_PATCH_CELLPOSE',
-                    'SEGMENT_PATCH_CELLPOSE', 'SET_CHANNEL_NAMES', 'TO_SPATIALDATA', 'WRITE_SEGMENTATIONS',
+                    'QC_IMAGES', 'QC_METRICS', 'QC_REPORT', 'RESOLVE', 'SEGMENT_PATCHES_CELLPOSE',
+                    'SEGMENT_PATCHES_CELLPOSE', 'SET_CHANNEL_NAMES', 'TO_SPATIALDATA', 'WRITE_SEGMENTATIONS',
                 ] },
                 { assert !path("$outputDir/he").exists() },
                 { assert !path("$outputDir/registration").exists() }

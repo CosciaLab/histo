@@ -30,7 +30,7 @@ input:
         description: The segmentation spec the patches were segmented with
     - parquets:
         type: file
-        description: One spec's patch polygons from SEGMENT_PATCH, staged as 0.parquet, 1.parquet, ...
+        description: One spec's patch polygons from SEGMENT_PATCHES, staged as 0.parquet, 1.parquet, ...
         pattern: "*.parquet"
 output:
   # main.nf declares no emit names: outputs are positional, in this order.

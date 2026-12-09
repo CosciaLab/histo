@@ -168,21 +168,21 @@ too, each patch gets an A40 in the `gpu` partition.
 % source: docs/usage.md#gpu-segmentation
 % source: conf/gpu.config
 % source: conf/mdc.config
-% source: modules/local/segment_patch/main.nf:19
+% source: modules/local/segment_patches/main.nf:19
 
 On another cluster whose GPUs sit in their own partition, name it in a config file given with
 `-c`; replace `gpu` with your partition. Not needed with `mdc`:
 
 ```groovy
 process {
-    withName: 'SEGMENT_PATCH_(CELLPOSE|INSTANSEG)' {
+    withName: 'SEGMENT_PATCHES_(CELLPOSE|INSTANSEG)' {
         queue = 'gpu'
     }
 }
 ```
 
-To check a patch used the GPU, open its work folder's `.command.out`: the `[segment_patch]` line
+To check a patch used the GPU, open its work folder's `.command.out`: the `[segment_patches]` line
 ends with `device cuda`.
 
 % source: conf/slurm.config:16-17
-% source: bin/segment_patch.py:145
+% source: bin/segment_patches.py:145

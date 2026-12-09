@@ -3,8 +3,8 @@
 
 // One module under two names, so config selectors, GPU and memory stay per method and the
 // trace names the method.
-include { SEGMENT_PATCH as SEGMENT_PATCH_CELLPOSE  } from '../../../modules/local/segment_patch'
-include { SEGMENT_PATCH as SEGMENT_PATCH_INSTANSEG } from '../../../modules/local/segment_patch'
+include { SEGMENT_PATCHES as SEGMENT_PATCHES_CELLPOSE  } from '../../../modules/local/segment_patches'
+include { SEGMENT_PATCHES as SEGMENT_PATCHES_INSTANSEG } from '../../../modules/local/segment_patches'
 include { RESOLVE                                  } from '../../../modules/local/resolve'
 include { LINK_COMPARTMENTS                        } from '../../../modules/local/link_compartments'
 include { AGGREGATE                                } from '../../../modules/local/aggregate'
@@ -78,9 +78,9 @@ workflow SEGMENTATION {
             instanseg: spec.method == 'instanseg'
         }
 
-    (ch_cellpose_parquets, versions) = SEGMENT_PATCH_CELLPOSE(ch_patch_tasks.cellpose)
+    (ch_cellpose_parquets, versions) = SEGMENT_PATCHES_CELLPOSE(ch_patch_tasks.cellpose)
     ch_versions = ch_versions.mix(versions)
-    (ch_instanseg_parquets, versions) = SEGMENT_PATCH_INSTANSEG(ch_patch_tasks.instanseg)
+    (ch_instanseg_parquets, versions) = SEGMENT_PATCHES_INSTANSEG(ch_patch_tasks.instanseg)
     ch_versions = ch_versions.mix(versions)
 
     // groupKey carries the patch count, so groupTuple emits a spec's patches as soon as all have
