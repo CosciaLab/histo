@@ -1,11 +1,10 @@
 process HE_REGISTER {
     label "process_high"
     tag "${meta.id}"
-    // conf/base.config's rule (config cannot share a function); other failures fall back to the placement.
+    // conf/base.config's retries (no shared function), then ignore: the warp falls back to the placement.
     errorStrategy {
-        task.previousException?.message?.startsWith('Error submitting process') ?
-            (task.attempt <= 2 ? 'retry' : 'ignore') :
-            (task.exitStatus in ((130..145) + 104 + (175..177)) && task.attempt == 1 ? 'retry' : 'ignore')
+        (task.previousException?.message?.startsWith('Error submitting process') ||
+            task.exitStatus in ((130..145) + 104 + (175..177))) && task.attempt <= 2 ? 'retry' : 'ignore'
     }
 
     conda "${moduleDir}/environment.yml"

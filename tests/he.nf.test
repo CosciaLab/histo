@@ -183,8 +183,8 @@ nextflow_pipeline {
 
             assertAll(
                 { assert workflow.success },
-                // 143 is a retry exit: retried once, failed again, then ignored.
-                { assert failed.findAll { it.contains("HE_REGISTER") }.size() == 2 },
+                // 143 is a retry exit: retried twice (maxRetries), failed again, then ignored.
+                { assert failed.findAll { it.contains("HE_REGISTER") }.size() == 3 },
                 { assert names("HE_REGISTER").isEmpty() },
                 { assert names("HE_REGISTRATION_QC").isEmpty() },
                 { assert names("HE_WARP").size() == 1 },
