@@ -181,8 +181,8 @@ process {
 }
 ```
 
-To check a patch used the GPU, open its work folder's `.command.out`: the `[segment_patches]` line
-ends with `device cuda`.
+To check a patch used the GPU, open its work folder's `.command.out`: the first `[segment_patches]`
+line ends with `device cuda`, and each patch line after it gives its time and peak GPU memory.
 
 % source: conf/slurm.config:16-17
-% source: bin/segment_patches.py:145
+% source: bin/segment_patches.py:194

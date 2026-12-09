@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Segment one patch with sopa's Python API, on the image element a spec names.
+"""Segment a list of patches with sopa's Python API, on the image element a spec names.
 
 sopa's CLI always reads the store attribute `cell_segmentation_image`; here the spec decides
 ('full' is that image, 'projected' is `<it>_projected`), so one store serves every spec.
 The store is only read. The device comes from the process (`task.accelerator`), not the spec.
+The model and store are loaded once per call, then each patch is written as `<index>.parquet`.
 """
 
 from __future__ import annotations
@@ -15,6 +16,7 @@ import os
 import shutil
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 SEGMENTATION_ATTR = "cell_segmentation_image"  # sopa's SopaAttrs.CELL_SEGMENTATION
@@ -133,12 +135,38 @@ def segmentation_arguments(spec: dict) -> dict:
     return {**SEGMENTATION_DEFAULTS[spec["method"]], **(spec.get("segmentation_kwargs") or {})}
 
 
+def write_patches(
+    segmentation, indices: list[int], out_dir: Path, name: str = "", device: str = "cpu"
+) -> list[Path]:
+    """Write each patch's cells to `out_dir/<index>.parquet`, in order, printing time and GPU peak per patch."""
+    gpu = device == "cuda"
+    if gpu:
+        import torch  # only on cuda: the CPU path and the unit tests run without torch
+    written = []
+    with tempfile.TemporaryDirectory() as tmp:
+        for k, i in enumerate(indices, start=1):
+            if gpu:
+                torch.cuda.reset_peak_memory_stats()
+            start = time.perf_counter()
+            segmentation.write_patch_cells(tmp, i)
+            seconds = time.perf_counter() - start
+            line = f"[segment_patches] {name} patch {i} ({k}/{len(indices)}) {seconds:.1f} s"
+            if gpu:
+                line += f", peak GPU {torch.cuda.max_memory_allocated() / 1e9:.1f} GB"
+            print(line, flush=True)
+            parquet = Path(tmp) / f"{i}.parquet"
+            if not parquet.is_file():
+                raise ValueError(f"sopa wrote no parquet for patch {i}")
+            written.append(Path(shutil.move(str(parquet), str(Path(out_dir) / parquet.name))))
+    return written
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--sdata", required=True)
     parser.add_argument("--spec", required=True, help="JSON file with one segmentation spec")
-    parser.add_argument("--patch-index", type=int, required=True)
-    parser.add_argument("--output", required=True, help="parquet file to write")
+    parser.add_argument("--patch-indices", type=int, nargs="+", required=True)
+    parser.add_argument("--out-dir", required=True, help="directory for one <index>.parquet per patch")
     parser.add_argument("--device", choices=["cpu", "cuda"], required=True)
     args = parser.parse_args()
 
@@ -162,10 +190,9 @@ def main() -> int:
     segmentation = StainingSegmentation(
         sdata, method, spec.get("channels"), image_key=key, **segmentation_arguments(spec)
     )
-    print(f"[segment_patches] {spec['name']} patch {args.patch_index} on image '{key}', device {args.device}")
-    with tempfile.TemporaryDirectory() as tmp:
-        segmentation.write_patch_cells(tmp, args.patch_index)
-        shutil.move(str(Path(tmp) / f"{args.patch_index}.parquet"), args.output)
+    n = len(args.patch_indices)
+    print(f"[segment_patches] {spec['name']}: {n} patches on image '{key}', device {args.device}", flush=True)
+    write_patches(segmentation, args.patch_indices, Path(args.out_dir), spec["name"], args.device)
     return 0
 
 

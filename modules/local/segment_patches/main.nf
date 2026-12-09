@@ -29,9 +29,9 @@ process SEGMENT_PATCHES {
     segment_patches.py \\
         --sdata ${sdata_path} \\
         --spec spec.json \\
-        --patch-index ${index} \\
+        --patch-indices ${index} \\
         --device ${device} \\
-        --output ${index}.parquet
+        --out-dir .
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":

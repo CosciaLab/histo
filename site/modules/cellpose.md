@@ -76,7 +76,7 @@ nuclear channel for cells, the nuclear channel alone for nuclei. Out: polygons i
 `cellpose_cells` and with nuclei `cellpose_nuclei`, then a table `cellpose_table` after
 [quantification](quantification.md). See [The SpatialData store](../outputs/zarr.md).
 
-% source: bin/segment_patches.py:23-45
+% source: bin/segment_patches.py:25-47
 % source: docs/output.md#spatialdata-directory
 
 ## Similar tools

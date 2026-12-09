@@ -68,7 +68,7 @@ returns one target at a time, so nuclei and cells are two passes over every [pat
 Autofluorescence, blank and removed channels are left out, and the image is not smoothed or
 contrast-enhanced first.
 
-% source: bin/segment_patches.py:33-45
+% source: bin/segment_patches.py:37-47
 % source: modules/local/utils.nf:112-131
 % source: modules/local/utils.nf:171-201
 % source: docs/decisions.md#segmentation
