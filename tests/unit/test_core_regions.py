@@ -1,11 +1,12 @@
 """Tests for growing Coreograph core labels into disjoint regions (core_regions.py)."""
 
 import json
+import re
 
 import numpy as np
 import pytest
 import tifffile
-from core_regions import background_level, crop_needed_px, grow_labels, image_hw, main
+from core_regions import background_level, crop_needed_px, crop_size_px, grow_labels, image_hw, main
 from skimage.measure import points_in_poly, regionprops
 
 R = 10
@@ -143,9 +144,22 @@ def run(tmp_path, monkeypatch, argv):
     return regions, json.loads((tmp_path / "S_core_regions.json").read_text())
 
 
-@pytest.mark.parametrize("d", [320, 220])
+def test_crop_size_px_every_crop_clipped():
+    """test17 K10a subset: all four crops are cut by the slide, so no file is 9856 px on a side."""
+    centroids = np.array([[3366.11672, 3673.13627], [2789.44592, 11549.51608], [8653.93559, 4570.07604],
+                          [9501.18523, 12094.97153]])  # fmt: skip
+    shapes = [(8294, 8601), (7717, 8422), (9400, 9498), (8553, 7877)]
+    assert crop_size_px(centroids, shapes, (13126, 15044)) == 9856
+    for c, hw in zip(centroids, shapes, strict=True):
+        ys, xs = coreograph_slices(c, 9856, (13126, 15044))
+        assert (ys.stop - ys.start, xs.stop - xs.start) == hw
+
+
+# d=1000: wider than the slide's height and every crop cut on x too, so no crop shows d.
+@pytest.mark.parametrize("d", [320, 220, 1000])
 def test_origins_reproduce_coreograph(tmp_path, monkeypatch, d):
-    regions, _ = run(tmp_path, monkeypatch, write_tma(tmp_path, d))
+    regions, slide = run(tmp_path, monkeypatch, write_tma(tmp_path, d))
+    assert slide["crop_px"] == d
     centroids = np.loadtxt(tmp_path / "C.txt")
     for n, c in enumerate(centroids, start=1):
         ys, xs = coreograph_slices(c, d, SLIDE_HW)
@@ -237,6 +251,18 @@ def test_shape_mismatch_exits(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     with pytest.raises(SystemExit, match="crop rule may have changed"):
         main(argv)
+
+
+def test_shape_mismatch_names_only_bad_core(tmp_path, monkeypatch):
+    argv = write_tma(tmp_path)
+    core = tmp_path / "S_core003.ome.tif"
+    with tifffile.TiffFile(core) as tif:
+        h, w = tif.series[0].shape[-2:]
+    tifffile.imwrite(core, np.zeros((2, h + 20, w + 40), np.uint16), ome=True, metadata={"axes": "CYX"})
+    monkeypatch.chdir(tmp_path)
+    with pytest.raises(SystemExit) as exc:
+        main(argv)
+    assert re.findall(r"core (\d+):", str(exc.value)) == ["3"]
 
 
 def test_scale_mismatch_exits(tmp_path, monkeypatch):

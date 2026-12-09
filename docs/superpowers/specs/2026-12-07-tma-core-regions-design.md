@@ -73,7 +73,8 @@ TIFFs of the slide (headers only) and the stitched slide (header only).
   no parsing of free-text args. D is the median detected core diameter, so this path needs
   no diameter parameter.
 - Crop origin per core, reproducing Coreograph (`UNetCoreograph.py` L1121-1136): crop size
-  `d` = largest core TIFF width/height on the slide; origin = `max(0, round(c - d/2))`.
+  `d` = the size that reproduces every core TIFF (a side cut by the slide edge still fixes it);
+  origin = `max(0, round(c - d/2))`.
   ±1 px is harmless.
 - Core N is label N (Coreograph numbers cores in label order).
 - Writes per core `{core}_region.geojson` in crop pixel coordinates, clipped to the crop;
