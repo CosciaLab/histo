@@ -67,7 +67,9 @@ On a core of a TMA the tab links to the slide report.
 
 For each cycle, the darkfield (top row) and flatfield (bottom row) BaSiC removed, one small
 picture per channel, and a table of their ranges. The flatfield is the uneven brightness of
-the microscope's field of view; the darkfield is the offset it added.
+the microscope's field of view; the darkfield is the offset it added. When BaSiC did not fit a
+darkfield (all zero), the report says "darkfield not fitted (all zero)" and draws only the
+flatfield.
 
 - **Good:** a smooth flatfield that fades gently toward the edges.
 - **Bad:** a strong gradient, or a pattern with tissue shapes in it: BaSiC learned the sample,

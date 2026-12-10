@@ -413,10 +413,14 @@ def basic_section(basic: list[tuple[Path, Path]], budget: ImageBudget) -> str:
                     "–" if d is None else f"{d.max():.2f}",
                 ]
             )
-        img = basic_composite(dfp, ffp)
+        # An unfitted darkfield is all zero, so there is nothing to draw.
+        fitted = bool(dfp.any())
+        img = basic_composite(dfp, ffp) if fitted else _row([_panel(p) for p in ffp])
         fig = figure(
             budget.add(img),
-            f"Cycle {n}: darkfield (top), flatfield (bottom)",
+            f"Cycle {n}: darkfield (top), flatfield (bottom)"
+            if fitted
+            else f"Cycle {n}: flatfield; darkfield not fitted (all zero)",
             f"one panel per channel, each stretched to its own range &middot; "
             f"{esc(dfp_path.name)}, {esc(ffp_path.name)}",
         )

@@ -54,3 +54,15 @@ def test_unreadable_profile_is_a_note(tmp_path):
     (tmp_path / "f.tif").write_bytes(b"not a tiff")
     ctx = CoreContext(metrics=minimal_metrics(), basic=[(tmp_path / "d.tif", tmp_path / "f.tif")])
     assert "could not be read" in preprocessing.core(ctx).body
+
+
+def test_flat_zero_darkfield_is_named_and_not_drawn(tmp_path):
+    dfp, ffp = profiles(tmp_path, 1)
+    tifffile.imwrite(dfp, np.zeros((2, 64, 64), np.float32))
+    budget_ctx = CoreContext(metrics=minimal_metrics(), basic=[(dfp, ffp)])
+    body = preprocessing.core(budget_ctx).body
+    assert "darkfield not fitted (all zero)" in body
+    assert "darkfield (top)" not in body
+    # Only the flatfield row is drawn: one panel high.
+    img = budget_ctx.budget._images[0]
+    assert img.size[1] == preprocessing.PANEL
