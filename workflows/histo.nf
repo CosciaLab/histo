@@ -18,13 +18,14 @@ include { PROJECT_CHANNELS        } from '../modules/local/project_channels'
 include { PUBLISH_SPATIALDATA     } from '../modules/local/publish_spatialdata'
 include { SEGMENTATION            } from '../subworkflows/local/segmentation'
 include { LEARNED_FEATURES        } from '../subworkflows/local/learned_features'
-include { QC; optionalById        } from '../subworkflows/local/qc'
+include { QC                      } from '../subworkflows/local/qc'
 include { COMPARE_SEGMENTATIONS   } from '../modules/local/compare_segmentations'
 include { HE_REGISTRATION         } from '../subworkflows/local/he_registration'
 include { ADD_HE                  } from '../modules/local/add_he'
 
 
 include { argsCLI; featureSpecs; pixelSize; segmentationSpecs } from '../modules/local/utils'
+include { optionalById } from '../subworkflows/local/utils_nfcore_histo_pipeline'
 /*
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
     RUN MAIN WORKFLOW
