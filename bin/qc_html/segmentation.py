@@ -1,4 +1,4 @@
-"""The Segmentation tab: cell area, cells per patch, crops, and cells per core on a slide."""
+"""The Segmentation tab: cell area, cells per patch, crops, overview, projection, and cells per core on a slide."""
 
 from __future__ import annotations
 
@@ -158,6 +158,93 @@ def patch_section(patches: dict[str, Any] | None) -> str:
 """
 
 
+def overview_section(
+    ov: dict[str, Any] | None, shape_cyx: list[int], asset_dir: Path, budget: ImageBudget
+) -> str:
+    """The whole image with the region segmented outlined, and that region's area."""
+    if not ov or not (asset_dir / ov["file"]).exists():
+        return ""
+    area = ov.get("region_area_px")
+    _, h, w = shape_cyx
+    note = (
+        f"Region segmented: {area:,.0f} px² ({area / (h * w) * 100:.0f}% of the image), outlined in yellow."
+        if area is not None
+        else "No tissue region in the store, so nothing is outlined."
+    )
+    fig = figure(budget.add(asset_dir / ov["file"]), "The whole image, nuclear stain", f"1:{ov['scale']}")
+    return f"""
+<section>
+  <h2>Whole image</h2>
+  <p class="note">{note}</p>
+  <div class="gallery" style="max-width:560px">{fig}</div>
+</section>
+"""
+
+
+def dominant_warning(d: dict[str, Any]) -> str:
+    """project_channels.py's warning, pointing at the preview here instead of its file."""
+    return (
+        f"{d['marker']} is the brightest marker in {d['win_share']:.0%} of '{d['channel']}' pixels, "
+        f"so that channel is mostly {d['marker']}. Check the projection preview; the marker sheet's "
+        "segmentation column can leave it out."
+    )
+
+
+def projection_checks(summary: dict[str, Any]) -> list[str]:
+    return [
+        status_row(f"No marker dominates the {d['channel']} channel", False, dominant_warning(d), warn=True)
+        for d in summary.get("dominant") or []
+    ]
+
+
+def projection_section(proj: dict[str, Any], asset_dir: Path, budget: ImageBudget) -> str:
+    """The two-channel image Cellpose segmented: how it was built, its preview and crops."""
+    s = proj["summary"]
+    figs = []
+    if proj.get("preview") and (asset_dir / proj["preview"]).exists():
+        figs.append(
+            figure(
+                budget.add(asset_dir / proj["preview"]), "Whole image", "nuclear magenta &middot; cell green"
+            )
+        )
+    for c in proj.get("crops") or []:
+        if (asset_dir / c["file"]).exists():
+            figs.append(
+                figure(
+                    budget.add(asset_dir / c["file"]),
+                    f"({c['x0']:,}, {c['y0']:,})",
+                    f"{c['width']}&times;{c['height']} px &middot; cell outlines in red",
+                )
+            )
+    tables = [
+        table(
+            ["Marker", "lo", "hi", "Brightest in"],
+            [[esc(c["marker"]), f"{c['lo']:,.1f}", f"{c['hi']:,.1f}", f"{c['win_share']:.0%}"] for c in used],
+            caption=ch,
+        )
+        for ch, used in s["channels"].items()
+    ]
+    smooth = f", smoothed with a Gaussian of sigma {s['sigma']:g} px" if s.get("sigma") else ""
+    where = ", inside the tissue" if s.get("tissue_masked") else ""
+    dropped = s.get("dropped_constant") or []
+    left_out = f" Left out as constant: {esc(', '.join(dropped))}." if dropped else ""
+    return f"""
+<section>
+  <h2>Projection for Cellpose</h2>
+  <p class="note">Cellpose segmented a two-channel projection, not the stored image. Each
+  marker is rescaled to [0, 1] between its p{s["low_percentile"]:g} and p{s["high_percentile"]:g}
+  (lo and hi below, measured on pyramid level {s["percentile_level"]}{where}){smooth}, then
+  each channel's markers are combined by {esc(s["method"])}. Markers chosen by
+  {esc(s["selected_by"])}.{left_out} "Brightest in" is the share of pixels where the marker
+  is the brightest of its channel; one marker above half decides that channel alone. The crops
+  rebuild the projection in the segmentation overlay's windows at full resolution.</p>
+  {"".join(projection_checks(s))}
+  {"".join(tables)}
+  <div class="gallery">{"".join(figs)}</div>
+</section>
+"""
+
+
 def core_checks(cells: dict[str, Any], patches: dict[str, Any] | None) -> list[str]:
     degenerate_ok = cells["n_below_min_cell_area"] == 0
     rows = [
@@ -187,7 +274,16 @@ def core_checks(cells: dict[str, Any], patches: dict[str, Any] | None) -> list[s
 
 def core(ctx: CoreContext) -> Tab:
     cells, patches = ctx.metrics["cells"], ctx.metrics.get("patches")
-    crops = crops_section(ctx.images, ctx.asset_dir, ctx.budget) if ctx.images and ctx.asset_dir else ""
+    images, asset_dir = (ctx.images or {}), ctx.asset_dir
+    crops = crops_section(images, asset_dir, ctx.budget) if images and asset_dir else ""
+    # On a TMA core the Dearray tab shows the overview, over the core's crop.
+    overview = (
+        overview_section(images.get("overview"), ctx.metrics["image"]["shape_cyx"], asset_dir, ctx.budget)
+        if asset_dir and not ctx.metrics.get("region")
+        else ""
+    )
+    proj = images.get("projection")
+    projection = projection_section(proj, asset_dir, ctx.budget) if proj and asset_dir else ""
     comparison = (
         f"""
 <section>
@@ -199,8 +295,9 @@ def core(ctx: CoreContext) -> Tab:
         if ctx.comparison
         else ""
     )
-    body = area_section(cells) + patch_section(patches) + crops + comparison
-    return Tab("segmentation", "Segmentation", body, core_checks(cells, patches))
+    body = area_section(cells) + patch_section(patches) + overview + crops + projection + comparison
+    checks = core_checks(cells, patches) + (projection_checks(proj["summary"]) if proj else [])
+    return Tab("segmentation", "Segmentation", body, checks)
 
 
 def slide(ctx: SlideContext) -> Tab:

@@ -10,8 +10,11 @@ import re
 
 from merge_report import build as build_slide
 from PIL import Image
+from qc_html import he as he_tab
 from qc_html.he import he_cores_section, he_section, load_he
 from qc_html.images import ImageBudget
+from qc_html.page import CoreContext, SlideContext
+from qc_html.slide_files import load_slide_files
 from qc_report import build
 from test_merge_report import core
 from test_qc_report import minimal_metrics
@@ -173,3 +176,53 @@ def test_merge_report_he_table(tmp_path):
     assert "did not finish" in section
     assert section in build_slide("s", cores)
     assert he_cores_section([core("s_core001")]) == ""
+
+
+def slide_he_dir(tmp_path):
+    """The slide directory's H&E files, as MERGE_REPORT stages them."""
+    d = tmp_path / "slide"
+    (d / "he_qc").mkdir(parents=True)
+    src = he_dir(tmp_path / "src") / "he_qc"
+    (d / "he_qc" / "he_qc.json").write_text((src / "he_qc.json").read_text())
+    (d / "he_qc" / "overlay.jpg").write_bytes(JPEG)
+    (d / "placement.jpg").write_bytes(JPEG)
+    return d
+
+
+def test_slide_he_without_registration_shows_placement(tmp_path):
+    he = {k: v for k, v in load_he(he_dir(tmp_path / "c", unfinished=True)).items() if k != "images"}
+    del he["registration_qc"]
+    cores = [core("s_core001", he=he), core("s_core002")]
+    budget = ImageBudget()
+    tab = he_tab.slide(
+        SlideContext("s", cores, files=load_slide_files(slide_he_dir(tmp_path)), budget=budget)
+    )
+    body = budget.resolve(tab.body)
+    assert "Whole-slide placement" in body and "gap 0.42" in body
+    assert "GrandQC" in body and "6.2%" in body  # restored on the slide
+    assert body.count("data:image/jpeg;base64,") == 2  # placement and GrandQC overlay
+    assert "H&amp;E registration per core" in body
+    assert "GrandQC table are in each core" not in body
+
+
+def test_slide_he_from_files_alone(tmp_path):
+    tab = he_tab.slide(SlideContext("s", [core("a")], files=load_slide_files(slide_he_dir(tmp_path))))
+    assert "Whole-slide placement" in tab.body and "per core" not in tab.body
+    assert he_tab.slide(SlideContext("s", [core("a")], files=load_slide_files(tmp_path / "src"))) is None
+
+
+def test_whole_slide_core_shows_placement(tmp_path):
+    d = he_dir(tmp_path)
+    (d / "placement.jpg").write_bytes(JPEG)
+    he = load_he(d)
+    assert "placement" in he["images"]
+    tab = he_tab.core(CoreContext(metrics=minimal_metrics(), he=he))
+    assert "Whole-slide placement" in tab.body and "GrandQC" in tab.body
+    tma = he_tab.core(CoreContext(metrics=minimal_metrics(), he=he, slide_report="s_slide_report.html"))
+    assert "Whole-slide placement" not in tma.body and "GrandQC" not in tma.body
+
+
+def test_empty_placement_stub_is_absent(tmp_path):
+    d = he_dir(tmp_path)
+    (d / "placement.jpg").touch()
+    assert "placement" not in load_he(d)["images"]

@@ -1,4 +1,4 @@
-"""H&E registration: loading its QC and the per-store and per-slide sections."""
+"""H&E: loading its QC, the whole-slide placement and GrandQC, and the per-store and per-slide sections."""
 
 from __future__ import annotations
 
@@ -23,6 +23,7 @@ def load_he(he_dir: Path) -> dict[str, Any]:
         "overlay": he_dir / "he_qc" / "overlay.jpg",
         "overview": he_dir / "registration_qc" / "overview.jpg",
         "crops": he_dir / "registration_qc" / "crops.jpg",
+        "placement": he_dir / "placement.jpg",
     }
     return {
         "grandqc": read("he_qc/he_qc.json"),
@@ -60,6 +61,51 @@ def landmarks_found(reg: dict[str, Any], stage: str | None) -> str | None:
     if n is None:
         return None
     return f"{n} of {tried}" if tried is not None else str(n)
+
+
+def placement_section(jpg: Path, place: dict[str, Any] | None, budget: ImageBudget) -> str:
+    """The whole mIF slide placed on the whole H&E, the pose registration starts from."""
+    sub = ""
+    if place:
+        sub = f"gap {place['gap']:.2f}" + ("; ambiguous" if place.get("ambiguous") else "")
+    fig = figure(
+        budget.add(jpg), "The H&amp;E with the placed mIF nuclei density in green, outlined in yellow", sub
+    )
+    return f"""
+<section>
+  <h2>Whole-slide placement</h2>
+  <p class="note">Before registration, the whole mIF slide is placed on the whole H&amp;E by
+  matching nuclei density at every rotation, with and without a mirror; registration starts
+  from this pose. The gap is how far the next distinct pose scored below the best: a small gap
+  means two poses fit almost equally well, so check that the green lies on the tissue it should.</p>
+  <div class="gallery" style="max-width:560px">{fig}</div>
+</section>
+"""
+
+
+def grandqc_section(gqc: dict[str, Any], overlay: Path | None, budget: ImageBudget) -> str:
+    """GrandQC's tissue fraction and artefact classes over the whole H&E slide."""
+    class_rows = [
+        [esc(c["name"]), or_dash(c["area_percent_of_tissue"], ".1f", "%")] for c in gqc.get("classes", [])
+    ]
+    fig = (
+        # Capped: a whole-slide overview, not a detail view.
+        f'<div class="gallery" style="max-width:560px">'
+        f"{figure(budget.add(overlay), 'GrandQC classes over the H&amp;E')}</div>"
+        if overlay
+        else ""
+    )
+    return f"""
+<section>
+  <h2>H&amp;E artefacts (GrandQC)</h2>
+  <p class="note">Over the whole H&amp;E slide.
+  Tissue covers {or_dash(gqc.get("tissue_fraction"), ".0%")} of the slide.
+  Advisory only: GrandQC is not validated on Zeiss scans or post-mIF H&amp;E (a grey or tinted
+  background inflates tissue and artefacts), so check the overlay; nothing is dropped on it.</p>
+  {table(["Class", "Share of tissue"], class_rows)}
+  {fig}
+</section>
+"""
 
 
 def he_section(he: dict[str, Any] | None, budget: ImageBudget, grandqc: bool = True) -> str:
@@ -143,29 +189,8 @@ def he_section(he: dict[str, Any] | None, budget: ImageBudget, grandqc: bool = T
         )
     gallery = f'<div class="gallery">{"".join(figs)}</div>' if figs else ""
 
-    grandqc = ""
-    if gqc:
-        class_rows = [
-            [esc(c["name"]), or_dash(c["area_percent_of_tissue"], ".1f", "%")] for c in gqc.get("classes", [])
-        ]
-        overlay = (
-            # Capped: a whole-slide overview, not a detail view.
-            f'<div class="gallery" style="max-width:560px">'
-            f"{figure(budget.add(Path(images['overlay'])), 'GrandQC classes over the H&amp;E')}</div>"
-            if "overlay" in images
-            else ""
-        )
-        grandqc = f"""
-<section>
-  <h3>H&amp;E artefacts (GrandQC)</h3>
-  <p class="note">Over the whole H&amp;E slide, so every core of a TMA shows the same.
-  Tissue covers {or_dash(gqc.get("tissue_fraction"), ".0%")} of the slide.
-  Advisory only: GrandQC is not validated on Zeiss scans or post-mIF H&amp;E (a grey or tinted
-  background inflates tissue and artefacts), so check the overlay; nothing is dropped on it.</p>
-  {table(["Class", "Share of tissue"], class_rows)}
-  {overlay}
-</section>
-"""
+    overlay = Path(images["overlay"]) if "overlay" in images else None
+    grandqc = grandqc_section(gqc, overlay, budget) if gqc else ""
 
     return f"""
 <section>
@@ -240,7 +265,7 @@ def he_cores_section(cores: list[dict[str, Any]]) -> str:
   <p class="note">The map each core's warped H&amp;E went through, finest first:
   non-rigid, rigid, then placement only. Automatic landmarks (found of tried, in brackets) are
   indicators; only hand-drawn landmarks (<code>tools/he_landmark_error.py</code>) measure
-  accuracy. Images and the GrandQC table are in each core's own report.</p>
+  accuracy. Each core's registration images are in its own report.</p>
   {"".join(checks)}
   {table(["Core", "Map used", "Registration", "Auto-landmark median", "Round trip p95", "Folded tissue"], rows)}
 </section>
@@ -248,11 +273,21 @@ def he_cores_section(cores: list[dict[str, Any]]) -> str:
 
 
 def core(ctx: CoreContext) -> Tab | None:
-    # GrandQC covers the whole H&E slide, so on a TMA the slide report draws it once.
-    body = he_section(ctx.he, ctx.budget, grandqc=ctx.slide_report is None)
+    # Placement and GrandQC cover the whole H&E slide, so on a TMA the slide report draws them once.
+    whole_slide = ctx.slide_report is None
+    placement = ((ctx.he or {}).get("images") or {}).get("placement") if whole_slide else None
+    body = placement_section(Path(placement), ctx.he.get("placement"), ctx.budget) if placement else ""
+    body += he_section(ctx.he, ctx.budget, grandqc=whole_slide)
     return Tab("he", "H&E", body) if body else None
 
 
 def slide(ctx: SlideContext) -> Tab | None:
-    body = he_cores_section(ctx.cores)
+    files = ctx.files
+    place = next((c["he"].get("placement") for c in ctx.cores if (c.get("he") or {}).get("placement")), None)
+    body = ""
+    if files and files.placement_jpg:
+        body += placement_section(files.placement_jpg, place, ctx.budget)
+    if files and files.grandqc:
+        body += grandqc_section(files.grandqc, files.grandqc_overlay, ctx.budget)
+    body += he_cores_section(ctx.cores)
     return Tab("he", "H&E", body) if body else None
