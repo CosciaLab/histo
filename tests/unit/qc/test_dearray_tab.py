@@ -145,3 +145,19 @@ def test_core_overview_error_is_a_warning_row(tmp_path):
     tab = dearray.core(CoreContext(metrics=m, images=images, asset_dir=tmp_path))
     assert "ValueError: boom" in tab.body and "&#9888;" in tab.body and "@@img" not in tab.body
     assert any("ValueError: boom" in r for r in tab.checks)
+
+
+def test_undecodable_json_is_absent(tmp_path, capsys):
+    write_regions(tmp_path)
+    (tmp_path / "S_selection.json").write_bytes(b'{"k": "\xff\xfe"}')
+    files = load_slide_files(tmp_path)
+    assert files.selection is None and files.regions is not None
+    err = capsys.readouterr().err
+    assert err.count("\n") == 1 and "S_selection.json" in err
+
+
+def test_unreadable_json_is_absent(tmp_path, capsys):
+    from qc_html.slide_files import _json
+
+    assert _json(tmp_path) is None  # a directory: IsADirectoryError, an OSError
+    assert capsys.readouterr().err.count("\n") == 1

@@ -42,9 +42,9 @@ def _json(p: Path | None) -> dict[str, Any] | None:
         return None
     try:
         return json.loads(p.read_text())
-    except json.JSONDecodeError as e:
+    except (json.JSONDecodeError, UnicodeDecodeError, OSError) as e:
         # One bad slide file costs its section, not the whole report.
-        print(f"[qc_html] skipped malformed JSON: {p} ({e})", file=sys.stderr)
+        print(f"[qc_html] skipped unreadable JSON: {p} ({e})", file=sys.stderr)
         return None
 
 
