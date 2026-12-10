@@ -122,7 +122,7 @@ def test_he_section_placement_only(tmp_path):
     page = render(he)
     assert "placement only" in page
     assert "ValueError: no overlap" in page
-    assert "ambiguous, check the overview below" in page
+    assert "ambiguous, check the registration overview" in page
     assert "the next distinct pose scored 4% below the best" in page
     # A warning row, not a pass: the warning glyph is drawn.
     assert "&#9888;" in page
@@ -255,3 +255,34 @@ def test_slide_names_cores_without_landmarks(tmp_path):
     assert "Every core found automatic landmarks" in section
     assert "none found on 1: s_a" in section
     assert "Every core found automatic landmarks" not in he_cores_section(cores[1:])
+
+
+def test_core_he_rows_reach_overview_and_gap_shows_once(tmp_path):
+    d = no_landmarks(he_dir(tmp_path))
+    (d / "placement.jpg").write_bytes(JPEG)
+    tab = he_tab.core(CoreContext(metrics=minimal_metrics(), he=load_he(d)))
+    labels = [
+        "H&amp;E registration finished",
+        "H&amp;E registered to this image",
+        "H&amp;E placement is unambiguous",
+    ]
+    for label in [*labels, "Automatic landmarks found at the stage used"]:
+        assert any(label in r for r in tab.checks), label
+    assert tab.body.count("gap 0.42") == 1
+    html = build(minimal_metrics(), he=load_he(d))
+    ov = html[html.index('id="panel-overview"') : html.index('id="panel-segmentation"')]
+    assert "H&amp;E registration finished" in ov
+
+
+def test_slide_he_rows_reach_overview_and_gap_shows_once(tmp_path):
+    he = {k: v for k, v in load_he(no_landmarks(he_dir(tmp_path / "c"))).items() if k != "images"}
+    cores = [core("s_core001", he=he), core("s_core002")]
+    tab = he_tab.slide(SlideContext("s", cores, files=load_slide_files(slide_he_dir(tmp_path))))
+    for label in [
+        "Every core&#x27;s H&amp;E registration finished",
+        "Every core&#x27;s H&amp;E registered, not only placed",
+        "Every core found automatic landmarks",
+        "The slide&#x27;s H&amp;E placement is unambiguous",
+    ]:
+        assert any(label in r for r in tab.checks), label
+    assert tab.body.count("gap 0.42") == 1

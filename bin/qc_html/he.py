@@ -69,13 +69,13 @@ def no_landmarks(he: dict[str, Any]) -> bool:
     return (reg.get("auto_landmark_n") or {}).get(reg.get("stage_used")) == 0
 
 
-def placement_section(jpg: Path, place: dict[str, Any] | None, budget: ImageBudget) -> str:
-    """The whole mIF slide placed on the whole H&E, the pose registration starts from."""
-    sub = ""
-    if place:
-        sub = f"gap {place['gap']:.2f}" + ("; ambiguous" if place.get("ambiguous") else "")
+def placement_section(jpg: Path, budget: ImageBudget) -> str:
+    """The whole mIF slide placed on the whole H&E, the pose registration starts from.
+
+    The gap is in the placement status row, so it is not repeated under the figure.
+    """
     fig = figure(
-        budget.add(jpg), "The H&amp;E with the placed mIF nuclei density in green, outlined in yellow", sub
+        budget.add(jpg), "The H&amp;E with the placed mIF nuclei density in green, outlined in yellow"
     )
     return f"""
 <section>
@@ -114,13 +114,9 @@ def grandqc_section(gqc: dict[str, Any], overlay: Path | None, budget: ImageBudg
 """
 
 
-def he_section(he: dict[str, Any] | None, budget: ImageBudget, grandqc: bool = True) -> str:
-    """Render the H&E: GrandQC (when `grandqc`), coarse placement, registration and its automatic QC."""
-    if he is None:
-        return ""
-    reg = he.get("registration_qc") or {}
+def he_checks(he: dict[str, Any]) -> list[str]:
+    """One store's registration status rows; shown in the tab and in Overview's integrity list."""
     place = he.get("placement") or {}
-    gqc = he.get("grandqc") if grandqc else None
     images = he.get("images") or {}
     stage = he_stage(he)
     status, error = he_status(he)
@@ -131,7 +127,7 @@ def he_section(he: dict[str, Any] | None, budget: ImageBudget, grandqc: bool = T
         "did_not_finish": "did not finish (killed or crashed; see the HE_REGISTER task log)",
     }.get(status, status)
     rows = [
-        status_row("Registration finished", status == "ok", status_detail),
+        status_row("H&E registration finished", status == "ok", status_detail),
         status_row(
             "H&E registered to this image, not only placed",
             stage != "placement only",
@@ -145,25 +141,37 @@ def he_section(he: dict[str, Any] | None, budget: ImageBudget, grandqc: bool = T
         ambiguous = bool(place.get("ambiguous"))
         rows.append(
             status_row(
-                "Coarse placement is unambiguous",
+                "H&E placement is unambiguous",
                 not ambiguous,
                 f"gap {place['gap']:.2f}: the next distinct pose scored {place['gap']:.0%} below the best"
                 + ("; ambiguous" if ambiguous else "")
-                + (", check the overview below" if ambiguous and "overview" in images else ""),
+                + (", check the registration overview" if ambiguous and "overview" in images else ""),
                 warn=True,
             )
         )
 
-    median, n = he_landmarks(he)
     if no_landmarks(he):
         rows.append(
             status_row(
                 "Automatic landmarks found at the stage used",
                 False,
-                f"{n}: the registration could not be checked automatically; look at the crops",
+                f"{he_landmarks(he)[1]}: the registration could not be checked automatically; look at the crops",
                 warn=True,
             )
         )
+    return rows
+
+
+def he_section(he: dict[str, Any] | None, budget: ImageBudget, grandqc: bool = True) -> str:
+    """Render the H&E: GrandQC (when `grandqc`), coarse placement, registration and its automatic QC."""
+    if he is None:
+        return ""
+    reg = he.get("registration_qc") or {}
+    gqc = he.get("grandqc") if grandqc else None
+    images = he.get("images") or {}
+    stage = he_stage(he)
+    rows = he_checks(he)
+    median, n = he_landmarks(he)
     tiles_html = [
         tile("Map used", stage, "finest stage available"),
         tile(
@@ -224,6 +232,53 @@ def he_section(he: dict[str, Any] | None, budget: ImageBudget, grandqc: bool = T
 """
 
 
+def he_cores_checks(cores: list[dict[str, Any]]) -> list[str]:
+    """The slide's roll-up of each core's registration; shown in the tab and in Overview."""
+    have = [c for c in cores if c.get("he")]
+    if not have:
+        return []
+    placed = [core_label(c) for c in have if he_stage(c["he"]) == "placement only"]
+    unfinished = [core_label(c) for c in have if he_status(c["he"])[0] != "ok"]
+    place = have[0]["he"].get("placement") or {}
+    checks = [
+        status_row(
+            "Every core's H&E registration finished",
+            not unfinished,
+            f"all {len(have)} cores"
+            if not unfinished
+            else f"{len(unfinished)} of {len(have)}: {', '.join(unfinished)}",
+        ),
+        status_row(
+            "Every core's H&E registered, not only placed",
+            not placed,
+            f"all {len(have)} cores"
+            if not placed
+            else f"placement only on {len(placed)}: {', '.join(placed)}",
+            warn=True,
+        ),
+    ]
+    blind = [core_label(c) for c in have if no_landmarks(c["he"])]
+    if blind:
+        checks.append(
+            status_row(
+                "Every core found automatic landmarks",
+                False,
+                f"none found on {len(blind)}: {', '.join(blind)}; look at their crops",
+                warn=True,
+            )
+        )
+    if place:
+        checks.append(
+            status_row(
+                "The slide's H&E placement is unambiguous",
+                not place.get("ambiguous"),
+                f"gap {place['gap']:.2f}" + ("; ambiguous" if place.get("ambiguous") else ""),
+                warn=True,
+            )
+        )
+    return checks
+
+
 def he_cores_section(cores: list[dict[str, Any]]) -> str:
     """Render each core's H&E registration, from the `he` block of its metrics."""
     have = [c for c in cores if c.get("he")]
@@ -245,45 +300,6 @@ def he_cores_section(cores: list[dict[str, Any]]) -> str:
                 or_dash(reg.get("folded_tissue_percent"), unit="%"),
             ]
         )
-    placed = [core_label(c) for c in have if he_stage(c["he"]) == "placement only"]
-    unfinished = [core_label(c) for c in have if he_status(c["he"])[0] != "ok"]
-    place = have[0]["he"].get("placement") or {}
-    checks = [
-        status_row(
-            "Every core's registration finished",
-            not unfinished,
-            f"all {len(have)} cores"
-            if not unfinished
-            else f"{len(unfinished)} of {len(have)}: {', '.join(unfinished)}",
-        ),
-        status_row(
-            "Every core registered, not only placed",
-            not placed,
-            f"all {len(have)} cores"
-            if not placed
-            else f"placement only on {len(placed)}: {', '.join(placed)}",
-            warn=True,
-        ),
-    ]
-    blind = [core_label(c) for c in have if no_landmarks(c["he"])]
-    if blind:
-        checks.append(
-            status_row(
-                "Every core found automatic landmarks",
-                False,
-                f"none found on {len(blind)}: {', '.join(blind)}; look at their crops",
-                warn=True,
-            )
-        )
-    if place:
-        checks.append(
-            status_row(
-                "The slide's coarse placement is unambiguous",
-                not place.get("ambiguous"),
-                f"gap {place['gap']:.2f}" + ("; ambiguous" if place.get("ambiguous") else ""),
-                warn=True,
-            )
-        )
     return f"""
 <section>
   <h2>H&amp;E registration per core</h2>
@@ -291,7 +307,7 @@ def he_cores_section(cores: list[dict[str, Any]]) -> str:
   non-rigid, rigid, then placement only. Automatic landmarks (found of tried, in brackets) are
   indicators; only hand-drawn landmarks (<code>tools/he_landmark_error.py</code>) measure
   accuracy. Each core's registration images are in its own report.</p>
-  {"".join(checks)}
+  {"".join(he_cores_checks(have))}
   {table(["Core", "Map used", "Registration", "Auto-landmark median", "Round trip p95", "Folded tissue"], rows)}
 </section>
 """
@@ -301,18 +317,17 @@ def core(ctx: CoreContext) -> Tab | None:
     # Placement and GrandQC cover the whole H&E slide, so on a TMA the slide report draws them once.
     whole_slide = ctx.slide_report is None
     placement = ((ctx.he or {}).get("images") or {}).get("placement") if whole_slide else None
-    body = placement_section(Path(placement), ctx.he.get("placement"), ctx.budget) if placement else ""
+    body = placement_section(Path(placement), ctx.budget) if placement else ""
     body += he_section(ctx.he, ctx.budget, grandqc=whole_slide)
-    return Tab("he", "H&E", body) if body else None
+    return Tab("he", "H&E", body, he_checks(ctx.he) if ctx.he else []) if body else None
 
 
 def slide(ctx: SlideContext) -> Tab | None:
     files = ctx.files
-    place = next((c["he"].get("placement") for c in ctx.cores if (c.get("he") or {}).get("placement")), None)
     body = ""
     if files and files.placement_jpg:
-        body += placement_section(files.placement_jpg, place, ctx.budget)
+        body += placement_section(files.placement_jpg, ctx.budget)
     if files and files.grandqc:
         body += grandqc_section(files.grandqc, files.grandqc_overlay, ctx.budget)
     body += he_cores_section(ctx.cores)
-    return Tab("he", "H&E", body) if body else None
+    return Tab("he", "H&E", body, he_cores_checks(ctx.cores)) if body else None
