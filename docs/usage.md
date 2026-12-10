@@ -113,7 +113,7 @@ only. Check `preprocessing/dearray/regions/{slide}_core_regions.png`.
 
 ### When stitching or registration looks wrong
 
-Open the "Stitching and registration" section of the QC report (the slide report on a TMA),
+Open the Preprocessing tab of the QC report (the slide report on a TMA),
 then `preprocessing/registration/{sample}_ashlar_qc/` for detail. What the section shows, and
 what to try in `ashlar_args`:
 

@@ -253,7 +253,7 @@ NaN means "not measured", 0 means "measured, nothing there":
 
 Without a linked nucleus, the other `nucleus_*` shape columns and `nc_ratio` are NaN.
 
-Cells are never dropped. A cell covering no pixel centre is left out of the QC clustering.
+Cells are never dropped.
 
 To select one statistic:
 
@@ -428,14 +428,27 @@ shifted mask in 1.x, so their intensities change ([CHANGELOG](https://github.com
     (see [H&E](#hematoxylin-and-eosin)). It sets no thresholds and
     returns no exit code: the numbers that would justify a threshold need more than one dataset
     behind them.
+  - Background subtraction: `before.matched_by` is `"name"` when the original marker sheet was
+    staged (channels paired by `marker_name`), else `"position"`; `before.removed` lists the
+    channels backsub dropped, which are not compared. `backsub_cells` holds, for up to 10,000
+    cells (fixed seed) in up to 25 windows of 1024 px, each subtracted channel's mean inside
+    the same polygon before and after: `median_before`, `median_after`, `fraction_zero_after`,
+    and `hist2d`, a 32 × 32 histogram of `log1p` means (rows after, columns before) up to
+    `log1p_upper`, whose last bin holds everything above. Absent when no channel has a
+    `background`; `{"error": ...}` when the two images' grids differ.
+  - `region`, on a TMA core: its `{core}_region.json` without the polygons.
 - `qc/{sample}_{method}_qc_report.html`
-  - The same metrics rendered for a person, plus the images. Self-contained: no external
-    scripts, fonts or network access, so it can be copied anywhere and opened offline.
-    Includes segmentation overlays at full resolution across the density range, a cross-cycle
-    nuclear-stain comparison, Ashlar's stitching and registration QC (not on TMA cores; it is
-    on the slide report), the H&E registration with `use_he`, a Leiden clustering tree over a resolution sweep, the
-    cluster-by-marker profile, and representative cells per cluster. Every chart has a table
-    view beneath it.
+  - The same metrics rendered for a person, plus the images, in one tab per step: Overview
+    (cell count, tiles, integrity checks; each other tab adds its own checks here),
+    Preprocessing (BaSiC profiles and Ashlar's QC; whole-slide images only), Dearray (TMA cores:
+    this core's crop and region), Background (per subtracted channel: whole image and two zooms
+    before and after on shared display bounds, and the per-cell density plot), Segmentation
+    (cell area, cells per patch, the whole image with the segmented region, outline crops, the
+    projection inside the crops, a link to the comparison page), H&E (with `use_he`) and Features
+    (channels, zero pixels, cycle ratio, nuclei per cell, Nimbus, VirTues). A tab with nothing to
+    show is left out. Self-contained: no external scripts, fonts or network access. Images are
+    JPEG; a page over 20 MB is shrunk, never failed, with a note saying so. Every chart has a
+    table view beneath it.
 - Stitching and registration QC
   - Not copied into `qc/`: the report's "Stitching and registration" section reads
     `preprocessing/registration/{sample}_ashlar_qc/` (above) and links to its PDF. It shows
@@ -449,19 +462,27 @@ shifted mask in 1.x, so their intensities change ([CHANGELOG](https://github.com
     marker brightest in over half of a channel, which then decides that channel alone; the task
     log warns about it too. The projection is removed from the store unless `keep_projection`.
 - `qc/{sample}_{method}_qc_images/`
-  - The PNGs the report embeds, kept as files so they can be used on their own. Absent when
+  - The JPEGs the report embeds, kept as files so they can be used on their own, indexed by
+    `qc_images.json`: `crops` (outlines in red), `overview` (the nuclear stain at a coarse
+    level, the store's `region_of_interest` outlined in yellow, with `scale` and
+    `region_area_px` in full-resolution pixels), `backsub` (per subtracted channel: thumbnails
+    and two zooms before and after, with their shared display bounds) and `projection` (the
+    projected channels rebuilt inside the crop windows, from `{sample}_projection.json`).
+    `backsub` and `projection` are present only when their inputs were. Absent when
     `use_qc_images: false`.
 - `qc/{slide}_{method}_slide_report.html`
-  - **Dearrayed slides only.** One page for the whole slide, from the per-core metrics: cells
-    per core against the slide total, the integrity checks rolled up so a check passes only
-    when every core passes and the ones that failed are named, mean intensity per channel with
-    one column per core, the slide's stitching and registration QC, and with `use_he` the H&E
-    registration of every core in one table, naming those left at the placement. The per-core
-    intensity table is the comparison a single core's report cannot make: its own page shows a channel
-    against its own histogram, which says whether the channel has signal, not whether it has the
-    same signal as the rest of the slide. Core
-    detail that is only actionable on one core, the crops, the clusters, the per-channel
-    histograms and the patch layout, stays in that core's report rather than being repeated.
+  - **Dearrayed slides only.** The entry point on a TMA: one page for the whole slide, from the
+    per-core metrics and the slide's own files, in the same tabs. Overview: totals, the
+    integrity checks rolled up (a check passes only when every core passes; the others are
+    named) and a link to every core's report, which links back. Preprocessing: BaSiC and Ashlar
+    for the slide. Dearray: the Coreograph sweep with the chosen factor and buffer, the core
+    regions overlay, and per core its crop size, whether the crop clips it, and other cores'
+    centres inside its crop; a note says `tma_map` is Coreograph's per-core refinement, not the
+    sweep's detection. Background: the share of cells pushed to zero, cores × channels, with the
+    zero-pixel table below. Segmentation: cells per core. H&E: the whole-slide placement,
+    GrandQC and the per-core registration table. Features: mean intensity per channel, one
+    column per core, which a core's own page cannot compare. Core detail (crops, per-channel
+    histograms, patch layout) stays in the core's report.
 - `qc/{sample}_comparison.json` and `qc/{sample}_comparison.html`
   - **When both methods segment cells.** Cell counts, median areas (px²), the share of each
     method's cells matched one-to-one at IoU ≥ 0.5, and both outlines on the same three crops
@@ -472,9 +493,9 @@ shifted mask in 1.x, so their intensities change ([CHANGELOG](https://github.com
 The QC report is produced per sample and method (`cellpose`, `instanseg`), which on a dearrayed
 slide means per core and method. `use_qc: false`
 skips it entirely; `use_qc_images: false` keeps the metrics and the charts but drops the
-clustering and the image crops, which are the slow part. Tuning for the image step — the Leiden
-resolution ladder, the arcsinh cofactor, how many crops — goes through `ext.args` for `QC_IMAGES`
-in `conf/modules.config` rather than through pipeline parameters.
+images, which are the slow part. Tuning (crop size and count for `QC_IMAGES`; cells and windows
+for the per-cell background comparison in `QC_METRICS`) goes through `ext.args` in
+`conf/modules.config` rather than through pipeline parameters.
 
 > [!NOTE]
 > Booleans cannot be switched off from the command line, and the pipeline now stops at startup

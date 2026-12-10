@@ -863,10 +863,10 @@ def validateParams(params) {
         "Coreograph --tissue mode sizes each crop separately, which core regions do not support. " +
         "Remove --tissue from coreograph_args."
 
-    // QC clusters on the mean, and a repeated statistic would write duplicate columns.
+    // QC reads the mean, and a repeated statistic would write duplicate columns.
     if (params.quantification_statistics != null) {
         def stats = params.quantification_statistics.split(',') as List
-        assert 'mean' in stats : "quantification_statistics must include mean: QC clusters on it. " +
+        assert 'mean' in stats : "quantification_statistics must include mean: QC reads it. " +
             "Got: ${params.quantification_statistics}"
         def twice = stats.findAll { s -> stats.count(s) > 1 }.unique()
         assert !twice : "quantification_statistics lists ${twice.join(', ')} twice. " +

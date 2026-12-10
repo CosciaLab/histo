@@ -266,16 +266,14 @@ pipeline changes shape. Stations then group related processes, as listed at the 
 
 Read a converted export rather than trusting it. Nextflow's DAG draws an edge per channel
 consumer, so a channel that two processes read from produces edges to both even when one of them
-discards part of the tuple: the WSI export shows `ASHLAR` reaching `QC_IMAGES`, which it does not,
-because `subworkflows/local/qc/main.nf` drops the pre-subtraction image before `QC_IMAGES` sees
-it.
+discards part of the tuple.
 
 nf-metro renders light only, so the figure keeps its own light surface on a dark page.
 
 ### What the map leaves out
 
-One edge is deliberately absent. The pre-subtraction image also reaches `QC_METRICS`, which is
-how the report compares channel statistics before and after subtraction. It exists whenever
+One edge is deliberately absent. The pre-subtraction image also reaches `QC_METRICS` and
+`QC_IMAGES`, which is how the report compares channels before and after subtraction. It exists whenever
 `use_backsub` is set, on both the WSI and the TMA line: `COREOGRAPH` runs before `BACKSUB`, so a
 dearrayed core is subtracted individually and its own unsubtracted twin is what QC compares it
 against. The map leaves it out to stay readable.

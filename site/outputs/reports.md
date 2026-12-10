@@ -4,78 +4,78 @@ A run that finishes is not a run that worked: nothing fails on bad QC. Look at t
 this order, cheapest first: the QC report, then the stitched image, then the store.
 
 % source: docs/output.md#qc-report
-% source: bin/qc_report.py:1784-1790
 
 ## The QC report
 
-Open `qc/{sample}_{m}_qc_report.html` in a browser; it opens offline. On a TMA, start with the
-[slide report](#slide-report). With `preprocessing_only` there is no report; check stitching in
+Open `qc/{sample}_{m}_qc_report.html` in a browser; it opens offline and can be emailed (it is
+kept under 20 MB). On a TMA, start with the [slide report](#slide-report). With
+`preprocessing_only` there is no report; check stitching in
 `preprocessing/registration/{sample}_ashlar_qc/{sample}_ashlar_report.pdf`.
 
-The report gives numbers, not a verdict: it sets no thresholds. The sections, top to bottom:
+The report gives numbers, not a verdict: it sets no thresholds. It has one tab per step of the
+pipeline; a tab with nothing to show is left out. Add the tab's name to the address to open it
+directly, e.g. `…_qc_report.html#segmentation`.
+
+| Tab           | What it shows                                                        | When                                       |
+| ------------- | -------------------------------------------------------------------- | ------------------------------------------ |
+| Overview      | cell count, summary tiles, integrity checks                          | always                                     |
+| Preprocessing | illumination correction (BaSiC), stitching and registration (Ashlar) | whole-slide images; on a TMA, slide report |
+| Dearray       | this core's crop and region                                          | TMA cores                                  |
+| Background    | each subtracted channel before and after                             | `use_backsub`                              |
+| Segmentation  | cell areas, cells per patch, the whole image, outlines, projection   | always; images with `use_qc_images`        |
+| H&E           | placement, registration, artefacts                                   | `use_he`                                   |
+| Features      | channels, nuclear stain across cycles, nuclei per cell, Nimbus       | always                                     |
 
 % source: docs/output.md#qc-report
-% source: bin/qc_report.py:1767-1812
+% source: bin/qc_report.py
+% source: bin/qc_html/page.py
 
 :::{note} Figure pending
-The top of an exemplar-001 QC report: cell count, integrity checks and the channel table.
+The Overview tab of an exemplar-001 QC report: cell count, tiles and integrity checks.
 :::
 
-### Summary tiles
+### Overview
 
-The number of cells segmented, then the image size and channel count, the median cell area, the
-number of cells below the minimum area, and the number of patches with how many came out empty.
-Compare the median area with the cells you expect: at 0.65 µm per pixel, a cell 10 µm across is
-about 190 px².
+**Summary tiles**: the number of cells segmented, then the channel count, the image size, the
+median cell area, the number of cells below the minimum area, and the number of patches with
+how many came out empty. Compare the median area with the cells you expect: at 0.65 µm per
+pixel, a cell 10 µm across is about 190 px².
 
-% source: bin/qc_report.py:1685-1705
+**Integrity checks**: a list of yes/no observations. ✓ is yes, ⚠ is worth a look, ✗ is a
+problem.
 
-### Integrity checks
+| Check                                           | A "no" means                                                                         | From tab     |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------ | ------------ |
+| Table and image agree on channel names          | the measurements may belong to the wrong marker                                      |              |
+| Image matches the marker sheet                  | the sheet lists different names or a different number of channels than the image has |              |
+| Every channel has a `channel_role`              | a row of the marker sheet is incomplete                                              |              |
+| A nuclear stain is declared                     | no `dna` channel; the cross-cycle check guesses from the names                       |              |
+| No cells below 10 px²                           | some outlines are specks, not cells; set `min_area_pixels2` to drop them             | Segmentation |
+| Every patch produced cells                      | a patch found nothing; see [Cells per patch](#cells-per-patch)                       | Segmentation |
+| No marker dominates a channel                   | one marker decides what Cellpose sees; see [Projection](#projection-for-cellpose)    | Segmentation |
+| Background subtraction compared by channel name | before and after could not be paired by marker name                                  | Background   |
 
-A list of yes/no observations:
+On a core of a TMA the tab links to the slide report.
 
-| Check                                  | A "no" means                                                                         |
-| -------------------------------------- | ------------------------------------------------------------------------------------ |
-| Table and image agree on channel names | the measurements may belong to the wrong marker                                      |
-| Image matches the marker sheet         | the sheet lists different names or a different number of channels than the image has |
-| Every channel has a `channel_role`     | a row of the marker sheet is incomplete                                              |
-| A nuclear stain is declared            | no `dna` channel; the cross-cycle check guesses from the names                       |
-| No cells below 10 px²                  | some outlines are specks, not cells; set `min_area_pixels2` to drop them             |
-| Every patch produced cells             | a patch found nothing; see [Cells per patch](#cells-per-patch)                       |
+% source: bin/qc_html/overview.py
+% source: bin/qc_html/segmentation.py
+% source: bin/qc_html/background.py
 
-% source: bin/qc_report.py:1617-1680
-% source: bin/qc_metrics.py:124-140
+### Preprocessing
 
-### Channels
+#### Illumination correction (BaSiC)
 
-One row per channel: a small intensity histogram, its role, the compartment it is expected in,
-and the mean, median and share of zero pixels. Measured on every pixel of the full-resolution
-image. All histograms share one scale, so a curve hugging the left is a dim channel.
+For each cycle, the darkfield (top row) and flatfield (bottom row) BaSiC removed, one small
+picture per channel, and a table of their ranges. The flatfield is the uneven brightness of
+the microscope's field of view; the darkfield is the offset it added.
 
-- **Good:** each marker has a spread of intensities, with a tail of bright pixels.
-- **Bad:** a marker whose histogram looks like background, or many zero pixels in a channel
-  that should have signal.
+- **Good:** a smooth flatfield that fades gently toward the edges.
+- **Bad:** a strong gradient, or a pattern with tissue shapes in it: BaSiC learned the sample,
+  not the microscope.
 
-"Zero pixels per channel" follows. With background subtraction it shows each channel before
-and after: subtraction clips at zero, so pixels driven to zero are signal it removed. A marker
-driven almost entirely to zero was subtracted away, often from a wrong `exposure` in the marker
-sheet.
+% source: bin/qc_html/preprocessing.py
 
-% source: bin/qc_report.py:650-757
-
-### Nuclear stain across cycles
-
-Per cell, the last cycle's nuclear stain divided by the first cycle's, on a log2 scale: 0 is no
-change, −1 is half. Every cycle images the same nuclei, so a drop is the sample or the optics,
-not biology.
-
-- **Good:** a narrow peak near 0.
-- **Bad:** a shoulder on the left, cells that lost their signal: tissue that detached or folded
-  in a wash. A whole peak shifted left is photobleaching or a dimmer last cycle.
-
-% source: bin/qc_report.py:760-835
-
-### Stitching and registration
+#### Stitching and registration
 
 From Ashlar's own records. The tile map draws each tile at its stitched position; thick lines
 placed tiles, thin lines agreed, **dashed red lines were rejected**. A cluster of red lines
@@ -86,37 +86,46 @@ cycle overlays: grey where cycles align, magenta and green fringes where they do
 - **Good:** few red lines, all at the tissue edge; overlays grey.
 - **Bad:** red lines or discarded tiles in the middle of tissue; coloured fringes.
 
-What to change: [Ashlar](../modules/ashlar.md#when-stitching-looks-wrong). On a TMA this section
-is in the slide report, not the cores'.
+What to change: [Ashlar](../modules/ashlar.md#when-stitching-looks-wrong). On a TMA both parts
+are in the slide report, not the cores'.
 
-% source: bin/qc_report.py:980-1210
+% source: bin/qc_html/preprocessing.py
 
-### H&E registration
+### Dearray
 
-With [`use_he`](../inputs/parameters-full.md#use_he). How well the H&E was lined up with this
-image, and what the H&E itself looks like.
+On a TMA core: the crop Coreograph cut around this core, a small picture of it with the region
+that was segmented, and whether the crop cut the core or holds part of another core. The whole
+slide's view is in the [slide report](#slide-report).
 
-- **Map used**: how far the alignment got, from rough to fine: `placement only` (the rough
-  whole-slide position), `rigid`, `nonrigid` (bent to fit). `placement only` means the
-  fine alignment failed or ran out of memory or time, and the H&E in the store is only roughly
-  aligned.
-- **Automatic checks**: matching nuclei found in both images, and how far apart they are
-  (median, in µm); how much of the map folds over itself; how far a point drifts when mapped to
-  the H&E and back. They hint at problems but cannot prove the alignment right.
-- **Pictures**: the mIF nuclear stain, the H&E on the mIF grid, and a checkerboard of the two.
-  Edges should run straight across the squares.
-- **H&E artefacts** from GrandQC, a published model that marks folds, dark spots, pen, air
-  bubbles and blurred areas: each as a share of the tissue, over the whole slide.
+% source: bin/qc_html/dearray.py
 
-- **Good:** map `nonrigid`; little folded tissue; checkerboard edges continuous.
-- **Bad:** `placement only`, an ambiguous placement, or edges that jump at the squares. Draw a few
-  matching points by hand in QuPath, on the core and `he/{sample}.ome.tif`, to measure the error;
-  see [H&E registration](../modules/he-registration.md#checking-the-alignment).
+### Background
 
-% source: bin/qc_report.py:1299-1415
-% source: docs/output.md#hematoxylin-and-eosin
+With [`use_backsub`](../inputs/parameters-full.md#use_backsub). One block per subtracted
+channel:
 
-### Cell area distribution
+- **Pictures**: the whole image and two close-ups, before (top) and after (bottom), shown with
+  the same brightness so the difference is real. The close-ups are two of the places shown
+  in the segmentation overlay.
+- **Density plot**: each cell's mean intensity before (across) and after (up), for a sample of
+  up to 10,000 cells. The dashed line is no change. Cells along the bottom row were pushed to
+  zero: their signal was removed with the background.
+- The median before and after, and the share of cells pushed to zero.
+
+Channels that subtraction removed (the `remove` column of the marker sheet) are listed, not
+compared.
+
+- **Good:** cells sit a little below the line; few on the bottom row; the after pictures keep
+  the stained structures.
+- **Bad:** most cells on the bottom row, or stained structures gone after: the background was
+  over-subtracted, often from a wrong `exposure` in the marker sheet.
+
+% source: bin/qc_html/background.py
+% source: bin/qc_metrics.py
+
+### Segmentation
+
+#### Cell area distribution
 
 A histogram of cell areas in px², up to the 99th percentile, with a table of percentiles.
 
@@ -124,28 +133,21 @@ A histogram of cell areas in px², up to the 99th percentile, with a table of pe
 - **Bad:** a second peak of tiny objects (noise segmented as cells), or a long tail of huge
   ones (cells merged together, or patches of tissue taken as one cell).
 
-% source: bin/qc_report.py:1706-1725
-
-### Nuclei per cell
-
-With cells and nuclei: how many cells hold 0, 1 or more nuclei, how many nuclei belong to no
-cell, and how many cells their nuclei fill completely.
-
-- **Good:** most cells hold one nucleus.
-- **Bad:** many cells with none (cells drawn where there is no nucleus) or with two or more
-  (merged cells; some are dividing).
-
-% source: bin/qc_report.py:838-860
-
-### Cells per patch
+#### Cells per patch
 
 The number of cells in each patch, laid out as the patch grid. An empty patch at the slide's edge
 is background; **an empty patch in the middle of tissue is a failure**. Patches overlap, so the
 counts add up to more than the total.
 
-% source: bin/qc_report.py:1738-1750
+#### Whole image
 
-### Segmentation overlay
+With `use_qc_images`, on a whole-slide image: the nuclear stain, small, with the tissue region
+that was segmented outlined in yellow and its area (when tissue was detected). On a TMA core
+this is in the Dearray tab.
+
+- **Bad:** tissue left outside the yellow outline is not segmented.
+
+#### Segmentation overlay
 
 With `use_qc_images`: full-resolution windows with the outlines in red over the nuclear stain,
 chosen from the densest to the sparsest part of the image. Click to enlarge.
@@ -154,23 +156,92 @@ chosen from the densest to the sparsest part of the image. Click to enlarge.
 - **Bad:** cells split in two, neighbours merged, outlines that ignore cell edges and tile the
   tissue, or empty areas with outlines.
 
-% source: bin/qc_report.py:1213-1250
+#### Projection for Cellpose
 
-### Cell clusters and representative cells
+With [`use_projection`](../inputs/parameters-full.md#use_projection) and `use_qc_images`: what
+Cellpose saw, the nuclear channel in magenta and the cell channel in green, for the whole image
+and in the same windows as the overlay, with the outlines. A table per channel lists its markers
+and how often each is the brightest; a warning names a marker that is brightest in over half of
+a channel.
 
-With `use_qc_images`: cells grouped by their marker intensities alone (Leiden clustering), shown
-as a tree across resolutions and a heatmap of each cluster's markers. Below, a few typical cells
-of each cluster, in the cluster's top marker (magenta) over the nuclear stain (green).
+- **Bad:** one marker dominates the cell channel; cells without that marker are missed. See
+  [Channel projection](../modules/projection.md).
 
-- **Good:** clusters with distinct marker profiles whose example cells look like that profile.
-- **Bad:** one big undifferentiated cluster (markers did not work), or example cells that do not
-  show their cluster's marker (the cluster is an artefact).
+With both Cellpose and InstanSeg, the tab ends with a link to the
+[comparison report](#comparison-report).
 
-These clusters are a summary of the staining, not cell types. They were not reproducible
-between random seeds on our test slide, and the report says so when that happens.
+% source: bin/qc_html/segmentation.py
 
-% source: bin/qc_report.py:1421-1600
-% source: docs/output.md#qc-report
+### H&E
+
+#### H&E registration
+
+With [`use_he`](../inputs/parameters-full.md#use_he). How well the H&E was lined up with this
+image, and what the H&E itself looks like.
+
+- **Whole-slide placement** (whole-slide images; on a TMA, in the slide report): the H&E with
+  the mIF placed on it in green. The gap says how clearly this position won over the next best.
+- **Map used**: how far the alignment got, from rough to fine: `placement only` (the rough
+  whole-slide position), `rigid`, `nonrigid` (bent to fit). `placement only` means the
+  fine alignment failed or ran out of memory or time, and the H&E in the store is only roughly
+  aligned.
+- **Automatic checks**: matching nuclei found in both images, and how far apart they are
+  (median, in µm); how much of the map folds over itself; how far a point drifts when mapped to
+  the H&E and back. They hint at problems but cannot prove the alignment right. When no
+  matching nuclei were found, a warning says the registration could not be checked
+  automatically: look at the pictures.
+- **Pictures**: the mIF nuclear stain, the H&E on the mIF grid, and a checkerboard of the two.
+  Edges should run straight across the squares.
+- **H&E artefacts** from GrandQC, a published model that marks folds, dark spots, pen, air
+  bubbles and blurred areas: each as a share of the tissue, over the whole slide (on a TMA, in
+  the slide report).
+
+- **Good:** map `nonrigid`; little folded tissue; checkerboard edges continuous.
+- **Bad:** `placement only`, an ambiguous placement, or edges that jump at the squares. Draw a few
+  matching points by hand in QuPath, on the core and `he/{sample}.ome.tif`, to measure the error;
+  see [H&E registration](../modules/he-registration.md#checking-the-alignment).
+
+% source: bin/qc_html/he.py
+% source: docs/output.md#hematoxylin-and-eosin
+
+### Features
+
+#### Channels
+
+One row per channel: a small intensity histogram, its role, the compartment it is expected in,
+and the mean, median and share of zero pixels. Measured on every pixel of the full-resolution
+image. All histograms share one scale, so a curve hugging the left is a dim channel.
+
+- **Good:** each marker has a spread of intensities, with a tail of bright pixels.
+- **Bad:** a marker whose histogram looks like background, or many zero pixels in a channel
+  that should have signal.
+
+"Zero pixels per channel" follows. With background subtraction it shows each channel before
+and after: pixels driven to zero are signal it removed.
+
+#### Nuclear stain across cycles
+
+Per cell, the last cycle's nuclear stain divided by the first cycle's, on a log2 scale: 0 is no
+change, −1 is half. Every cycle images the same nuclei, so a drop is the sample or the optics,
+not biology.
+
+- **Good:** a narrow peak near 0.
+- **Bad:** a shoulder on the left, cells that lost their signal: tissue that detached or folded
+  in a wash. A whole peak shifted left is photobleaching or a dimmer last cycle.
+
+#### Nuclei per cell
+
+With cells and nuclei: how many cells hold 0, 1 or more nuclei, how many nuclei belong to no
+cell, and how many cells their nuclei fill completely.
+
+- **Good:** most cells hold one nucleus.
+- **Bad:** many cells with none (cells drawn where there is no nucleus) or with two or more
+  (merged cells; some are dividing).
+
+With [`use_nimbus`](../modules/nimbus.md) or [`use_virtues`](../modules/virtues.md), a short
+summary of each follows.
+
+% source: bin/qc_html/features.py
 
 ## Comparison report
 
@@ -187,25 +258,36 @@ overlays; the overlays decide which method suits your tissue.
 
 ## Slide report
 
-`qc/{slide}_{m}_slide_report.html`, on a TMA. One page for the whole slide, built from the cores'
-metrics:
+`qc/{slide}_{m}_slide_report.html`, on a TMA: the place to start. One page for the whole slide,
+with the same tabs, built from the cores' results:
 
-- **Integrity checks**, rolled up: a check passes only when every core passes, and the cores that
-  failed are named.
-- **Cells per core.** A core far below its neighbours lost tissue or failed segmentation; inside
-  that core's own report the count has nothing to be compared with.
-- **Channels across cores**: mean intensity per channel, one column per core. A stain that failed
-  on one core stands out only side by side.
-- **Nuclear stain across cycles**, per core.
-- **Background subtraction, before and after**, per core, with `use_backsub`. A marker driven to
-  zero on every core points to the marker sheet; on one core, to that core.
-- **Stitching and registration**, for the slide.
-- **H&E registration per core**, with `use_he`: the map each core used, and the cores left at
-  the rough placement.
+| Tab           | What it shows                                                                                                                          |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| Overview      | cells on the slide; integrity checks rolled up (a check passes only when every core passes; the others are named); a link to each core |
+| Preprocessing | BaSiC and Ashlar for the slide                                                                                                         |
+| Dearray       | the downsample factors Coreograph tried, the one chosen (in bold), the core regions overlay, and a row per core                        |
+| Background    | per core and channel, the share of cells pushed to zero; zero pixels per channel and core below                                        |
+| Segmentation  | cells per core                                                                                                                         |
+| H&E           | the whole-slide placement, GrandQC, and each core's registration                                                                       |
+| Features      | mean intensity per channel, one column per core; nuclear stain across cycles, per core                                                 |
 
-Then open the reports of the cores it names.
+- **Dearray**: in the table, a core whose crop is **clipped** lost tissue at the crop's edge,
+  and **other cores in the crop** means the crop holds part of a neighbour (only the core's own
+  region is segmented, so cells are not counted twice). Both also appear in Overview.
+  `tma_map.tif` is Coreograph's own outline of each core, not the sweep's detection, so the two
+  can differ.
+- **Background**: a column strongly coloured on every core points at that channel's `exposure`
+  in the marker sheet; a row strongly coloured across channels points at one core. Click a core
+  to open its Background tab.
+- **Cells per core**: a core far below its neighbours lost tissue or failed segmentation;
+  inside that core's own report the count has nothing to be compared with.
+- **Channels across cores**: a stain that failed on one core stands out only side by side.
 
-% source: bin/merge_report.py:181-405
+Then open the reports of the cores it names; each links back to the slide report.
+
+% source: bin/merge_report.py
+% source: bin/qc_html/dearray.py
+% source: bin/qc_html/background.py
 % source: docs/output.md#qc-report
 
 ## Viewers
@@ -258,29 +340,29 @@ Odon, a Rust-based OME-Zarr viewer, will be documented here.
 
 For stitching and registration, see [Ashlar](../modules/ashlar.md#when-stitching-looks-wrong).
 
-| What you see                                         | Likely cause                                                                                                    | Where to look                                                                           |
-| ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| Cells tile the whole tissue, ignoring membranes      | sopa's Cellpose thresholds (2, -6) or CLAHE set; see [Segmentation benchmark](../benchmark.md)                  | "Segmentation overlay"; `qc/{sample}_projection.png`                                    |
-| Cellpose misses whole groups of cells                | One bright marker dominates the projected cell channel                                                          | `dominant` in `qc/{sample}_projection.json`                                             |
-| A TMA core is missing, split, or two cores are one   | Wrong Coreograph downsample factor                                                                              | `preprocessing/dearray/{slide}_tma_map.tif`; `dearray/sweep/{slide}_sweep_overlays.png` |
-| Cells cut off at a TMA core's edge                   | The core's image is smaller than the core                                                                       | `clipped` in `dearray/regions/{slide}_core_regions.json`; the overlay beside it         |
-| An empty patch inside tissue                         | Segmentation failed in that patch                                                                               | "Cells per patch"                                                                       |
-| Many tiny cells                                      | No area filter: `min_area_pixels2` unset is 0                                                                   | "Integrity checks" and "Cell area distribution"                                         |
-| Last cycle's nuclear stain weaker than the first     | Cells lost between cycles, or photobleaching                                                                    | "Nuclear stain across cycles"                                                           |
-| Marker columns named `Channel:0:0`, `Channel:0:1`, … | Pre-stitched input whose OME-TIFF has no channel names                                                          | "Channels"; `var['marker']` of `tables/{m}_table`                                       |
-| NaN in `cytoplasm_area` or the `cytoplasm` layer     | No linked nucleus, nuclei fill the cell, or the cell covers no pixel centre; see [NaN and 0](zarr.md#nan-and-0) | "Nuclei per cell"                                                                       |
-| Clusters change between runs                         | Leiden clusters were not reproducible on our test slide                                                         | "Cell clusters by marker intensity"                                                     |
-| The store does not match the parameters              | `-resume` back to earlier parameters reuses in-place writes; see [Pitfalls](zarr.md#pitfalls)                   | `uns['segmentation']` of `tables/{m}_table`                                             |
+| What you see                                         | Likely cause                                                                                                    | Where to look                                                         |
+| ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| Cells tile the whole tissue, ignoring membranes      | sopa's Cellpose thresholds (2, -6) or CLAHE set; see [Segmentation benchmark](../benchmark.md)                  | Segmentation tab: overlay and projection                              |
+| Cellpose misses whole groups of cells                | One bright marker dominates the projected cell channel                                                          | Overview's warnings; Segmentation tab: projection                     |
+| A TMA core is missing, split, or two cores are one   | Wrong Coreograph downsample factor                                                                              | Slide report, Dearray tab; `dearray/sweep/{slide}_sweep_overlays.png` |
+| Cells cut off at a TMA core's edge                   | The core's image is smaller than the core                                                                       | Slide report, Dearray tab: "Clipped"                                  |
+| A channel almost all zero after subtraction          | Wrong `exposure` or `background` in the marker sheet                                                            | Background tab; on a TMA, the slide report's                          |
+| An empty patch inside tissue                         | Segmentation failed in that patch                                                                               | Segmentation tab: "Cells per patch"                                   |
+| Many tiny cells                                      | No area filter: `min_area_pixels2` unset is 0                                                                   | Overview's integrity checks; Segmentation tab                         |
+| Last cycle's nuclear stain weaker than the first     | Cells lost between cycles, or photobleaching                                                                    | Features tab: "Nuclear stain across cycles"                           |
+| Marker columns named `Channel:0:0`, `Channel:0:1`, … | Pre-stitched input whose OME-TIFF has no channel names                                                          | Features tab: "Channels"; `var['marker']` of `tables/{m}_table`       |
+| NaN in `cytoplasm_area` or the `cytoplasm` layer     | No linked nucleus, nuclei fill the cell, or the cell covers no pixel centre; see [NaN and 0](zarr.md#nan-and-0) | Features tab: "Nuclei per cell"                                       |
+| The store does not match the parameters              | `-resume` back to earlier parameters reuses in-place writes; see [Pitfalls](zarr.md#pitfalls)                   | `uns['segmentation']` of `tables/{m}_table`                           |
 
 % source, row by row:
-% thresholds: docs/usage.md#two-channel-segmentation-use-projection, bin/qc_report.py:1238
-% dominant: docs/usage.md#two-channel-segmentation-use-projection, docs/output.md:250-255
-% TMA core: docs/output.md#preprocessing, ROADMAP.md#known-limitations
-% core edge: docs/output.md#preprocessing, bin/core_regions.py
-% empty patch: bin/qc_report.py:1740-1744
-% tiny cells: ROADMAP.md#known-limitations, bin/qc_report.py:1658-1667,1799, docs/output.md:227-228
-% later cycles: bin/qc_report.py:765
-% Channel:0:0: docs/decisions.md#channel-names, docs/output.md:50-52, bin/qc_report.py:650-660,738
-% NaN: docs/output.md:168-176, bin/qc_report.py:852
-% clusters: ROADMAP.md#findings, bin/qc_report.py:1482-1487,1573
+% thresholds: docs/usage.md#two-channel-segmentation-use-projection, bin/qc_html/segmentation.py
+% dominant: docs/usage.md#two-channel-segmentation-use-projection, bin/qc_html/segmentation.py
+% TMA core: docs/output.md#preprocessing, ROADMAP.md#known-limitations, bin/qc_html/dearray.py
+% core edge: docs/output.md#preprocessing, bin/core_regions.py, bin/qc_html/dearray.py
+% all zero: bin/qc_html/background.py
+% empty patch: bin/qc_html/segmentation.py
+% tiny cells: ROADMAP.md#known-limitations, bin/qc_html/segmentation.py, docs/output.md:227-228
+% later cycles: bin/qc_html/features.py
+% Channel:0:0: docs/decisions.md#channel-names, docs/output.md:50-52, bin/qc_html/features.py
+% NaN: docs/output.md:168-176, bin/qc_html/features.py
 % -resume: docs/usage.md#id-resume-and-the-store, docs/output.md:163-164

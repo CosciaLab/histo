@@ -198,7 +198,8 @@ A finished run is not yet a run that worked: the pipeline never fails on bad qua
 this order:
 
 1. **The QC report**, `qc/{sample}_instanseg_qc_report.html`. Open it in any browser. Start with
-   "Stitching and registration", then the segmentation overlay. What each section means:
+   the Preprocessing tab ("Stitching and registration"), then the Segmentation tab's overlay.
+   What each tab means:
    [Reports](../outputs/reports.md#the-qc-report).
 2. **The stitched image**, `preprocessing/registration/{sample}.ome.tif`, in QuPath or napari.
 3. **The cells over the image**, in the store `{sample}.zarr`. See
