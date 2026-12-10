@@ -77,9 +77,10 @@ All fork work on a branch off `histo-qc` in `josenimo/ashlar`
      today's order (results consumed in order), then hands it to the writer. A bounded queue
      lets workers start the next channel while the writer compresses this one. Peak memory stays
      near today's (one channel plus a bounded tile buffer).
-4. **One interpolation per tile.** Rotation and sub-pixel shift in a single
-   `scipy.ndimage.affine_transform`, in float32. Same spline order as today. This is the only
-   commit that changes pixels.
+4. **One interpolation per tile: deferred.** Tried and reverted (2026-12-10). It also changed the
+   alignment thumbnails and left a hard 1-2 px ring at mosaic edges (ex001 ch11 r_blur 0.998),
+   for ~12 % local speed. Output stays identical to v1.22.1. Revisit only if cluster timings show
+   the worker-side tile transform, not the parent blend, bounds assembly.
 5. **Writer threads.** Pass `maxworkers=jobs` to every `tiff.write`. tifffile's default counts the
    node's CPUs, not the task's.
 6. **Stable UUID instead of `sed`.** The fork writes a UUID derived from the output filename
