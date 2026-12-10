@@ -8,8 +8,8 @@ import json
 import re
 
 from merge_report import build as build_slide
-from merge_report import he_cores_section
-from qc_report import build, he_section, load_he
+from qc_html.he import he_cores_section, he_section, load_he
+from qc_report import build
 from test_merge_report import core
 from test_qc_report import minimal_metrics
 

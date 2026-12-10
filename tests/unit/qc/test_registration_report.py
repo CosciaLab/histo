@@ -7,7 +7,8 @@ import csv
 import json
 
 import pytest
-from qc_report import ASHLAR_QC_SCHEMA, build, load_registration, registration_section
+from qc_html.preprocessing import ASHLAR_QC_SCHEMA, load_registration, registration_section
+from qc_report import build
 from test_qc_report import minimal_metrics
 
 TILES = [

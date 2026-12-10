@@ -9,13 +9,8 @@ exemplar-002 run, so a regression disagrees with something that happened.
 import json
 
 import pytest
-from merge_report import (
-    build,
-    channel_sets,
-    core_label,
-    read_cores,
-    slide_totals,
-)
+from merge_report import build
+from qc_html.overview import channel_sets, core_label, read_cores, slide_totals
 
 # The four cores of the real 2-cycle TMA run: cells, degenerate cells, patches.
 EXEMPLAR002 = [

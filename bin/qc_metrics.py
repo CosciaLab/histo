@@ -803,7 +803,7 @@ def main() -> int:
     if args.he:
         # Here, so the slide report reads each core's H&E from the metrics it already gets.
         sys.path.insert(0, str(Path(__file__).resolve().parent))
-        from qc_report import load_he
+        from qc_html.he import load_he
 
         metrics["he"] = {k: v for k, v in load_he(args.he).items() if k != "images"}
 

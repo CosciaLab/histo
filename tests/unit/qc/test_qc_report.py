@@ -9,14 +9,9 @@ That happened, and it is the first test here.
 import json
 
 import pytest
-from qc_report import (
-    build,
-    column_path,
-    compact,
-    heat_class,
-    nice_ticks,
-    thousands,
-)
+from qc_html.charts import column_path, heat_class
+from qc_html.fmt import compact, nice_ticks, thousands
+from qc_report import build
 
 
 class TestNiceTicks:
