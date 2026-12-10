@@ -1,4 +1,4 @@
-"""Stitching and registration: Ashlar's QC output and its report section."""
+"""The Preprocessing tab: BaSiC illumination profiles, and Ashlar's stitching and registration."""
 
 from __future__ import annotations
 
@@ -7,10 +7,21 @@ import json
 from pathlib import Path
 from typing import Any
 
+import numpy as np
+import tifffile
+from PIL import Image
+
 from qc_html.charts import column_chart, hbar_chart
 from qc_html.fmt import esc, thousands
 from qc_html.images import ImageBudget
 from qc_html.page import STATUS, CoreContext, SlideContext, Tab, details, figure, status_row, table, tile
+
+
+PANEL = 128  # px on a profile panel's longest side
+GAP = 4
+
+BASIC_NOTE = """The flatfield shows the vignetting BaSiC corrected; a strong gradient or a
+  non-smooth pattern means the profile was fitted to tissue, not illumination."""
 
 
 # Ashlar's --qc-output layout (josenimo/ashlar, histo-qc branch); bump with the image.
@@ -347,12 +358,89 @@ def registration_section(reg: dict[str, Any] | None, budget: ImageBudget) -> str
 """
 
 
+def read_profile(path: Path) -> np.ndarray:
+    """A BaSiC profile as (C, Y, X) float32; a single 2-D plane is one channel."""
+    with tifffile.TiffFile(path) as tif:
+        a = np.nan_to_num(np.asarray(tif.asarray(), dtype=np.float32))
+    return a.reshape(-1, *a.shape[-2:])
+
+
+def _panel(plane: np.ndarray) -> np.ndarray:
+    """One channel stretched to its own min-max, longest side PANEL px."""
+    lo, hi = float(plane.min()), float(plane.max())
+    grey = (plane - lo) / (hi - lo) * 255 if hi > lo else np.full(plane.shape, 128.0)
+    im = Image.fromarray(grey.astype(np.uint8))
+    s = PANEL / max(im.size)
+    return np.asarray(im.resize((max(1, round(im.width * s)), max(1, round(im.height * s))), Image.LANCZOS))
+
+
+def _row(panels: list[np.ndarray]) -> np.ndarray:
+    gap = np.full((panels[0].shape[0], GAP), 255, np.uint8)
+    return np.hstack([x for p in panels for x in (p, gap)][:-1])
+
+
+def basic_composite(dfp: np.ndarray, ffp: np.ndarray) -> np.ndarray:
+    """The dfp row above the ffp row, one panel per channel, on white."""
+    rows = [_row([_panel(p) for p in dfp]), _row([_panel(p) for p in ffp])]
+    width = max(r.shape[1] for r in rows)
+    rows = [np.pad(r, ((0, 0), (0, width - r.shape[1])), constant_values=255) for r in rows]
+    return np.vstack([rows[0], np.full((GAP, width), 255, np.uint8), rows[1]])
+
+
+def basic_section(basic: list[tuple[Path, Path]], budget: ImageBudget) -> str:
+    """Per cycle, BaSiC's darkfield and flatfield as small images and their range per channel."""
+    if not basic:
+        return ""
+    blocks = []
+    for n, (dfp_path, ffp_path) in enumerate(basic, start=1):
+        try:
+            dfp, ffp = read_profile(dfp_path), read_profile(ffp_path)
+        except (OSError, ValueError) as e:
+            blocks.append(
+                f'<h3>Cycle {n}</h3><p class="note">Profiles could not be read: '
+                f"{esc(dfp_path.name)}, {esc(ffp_path.name)} ({esc(str(e))}).</p>"
+            )
+            continue
+        rows = []
+        for c in range(max(len(dfp), len(ffp))):
+            f = ffp[c] if c < len(ffp) else None
+            d = dfp[c] if c < len(dfp) else None
+            rows.append(
+                [
+                    str(c + 1),
+                    "–" if f is None else f"{f.min():.3f}",
+                    "–" if f is None else f"{f.max():.3f}",
+                    "–" if d is None else f"{d.max():.2f}",
+                ]
+            )
+        img = basic_composite(dfp, ffp)
+        fig = figure(
+            budget.add(img),
+            f"Cycle {n}: darkfield (top), flatfield (bottom)",
+            f"one panel per channel, each stretched to its own range &middot; "
+            f"{esc(dfp_path.name)}, {esc(ffp_path.name)}",
+        )
+        blocks.append(
+            # Capped near natural size: the panels are small on purpose.
+            f'<h3>Cycle {n}</h3><div class="gallery" style="max-width:{max(img.shape[1] * 1.5, 240):.0f}px">'
+            f"{fig}</div>" + table(["Channel", "ffp min", "ffp max", "dfp max"], rows)
+        )
+    return f"""
+<section>
+  <h2>Illumination correction (BaSiC)</h2>
+  <p class="note">{BASIC_NOTE} The darkfield is the offset BaSiC subtracted, in the image's
+  intensity units.</p>
+  {"".join(blocks)}
+</section>
+"""
+
+
 def core(ctx: CoreContext) -> Tab | None:
-    # A TMA core has no registration of its own: Ashlar runs on the slide.
-    body = registration_section(ctx.registration, ctx.budget)
+    # A TMA core has no profiles or registration of its own: both run on the slide.
+    body = basic_section(ctx.basic, ctx.budget) + registration_section(ctx.registration, ctx.budget)
     return Tab("preprocessing", "Preprocessing", body) if body else None
 
 
 def slide(ctx: SlideContext) -> Tab | None:
-    body = registration_section(ctx.registration, ctx.budget)
+    body = basic_section(ctx.basic, ctx.budget) + registration_section(ctx.registration, ctx.budget)
     return Tab("preprocessing", "Preprocessing", body) if body else None

@@ -15,7 +15,7 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from qc_html import background, features, overview, preprocessing, segmentation  # noqa: E402
+from qc_html import background, dearray, features, overview, preprocessing, segmentation  # noqa: E402
 
 # Aliased: build's `he` argument would shadow the module.
 from qc_html import he as he_tab  # noqa: E402
@@ -47,6 +47,7 @@ def build(
         t
         for t in (
             preprocessing.core(ctx),
+            dearray.core(ctx),
             background.core(ctx),
             segmentation.core(ctx),
             he_tab.core(ctx),

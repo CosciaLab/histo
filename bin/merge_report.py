@@ -15,13 +15,13 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from qc_html import background, features, he, overview, preprocessing, segmentation  # noqa: E402
+from qc_html import background, dearray, features, he, overview, preprocessing, segmentation  # noqa: E402
 from qc_html.fmt import esc, method_of  # noqa: E402
 from qc_html.images import ImageBudget  # noqa: E402
 from qc_html.overview import read_cores, slide_totals  # noqa: E402
 from qc_html.page import SlideContext, render_page  # noqa: E402
 from qc_html.preprocessing import load_registration  # noqa: E402
-from qc_html.slide_files import pair_profiles  # noqa: E402
+from qc_html.slide_files import SlideFiles, load_slide_files, pair_profiles  # noqa: E402
 
 
 def build(
@@ -29,7 +29,7 @@ def build(
     cores: list[dict[str, Any]],
     registration: dict[str, Any] | None = None,
     basic: tuple[tuple[Path, Path], ...] | list[tuple[Path, Path]] = (),
-    files: Any = None,
+    files: SlideFiles | None = None,
     max_bytes: int = 20_000_000,
 ) -> str:
     budget = ImageBudget(max_bytes)
@@ -39,6 +39,7 @@ def build(
         t
         for t in (
             preprocessing.slide(ctx),
+            dearray.slide(ctx),
             background.slide(ctx),
             segmentation.slide(ctx),
             he.slide(ctx),
@@ -84,14 +85,15 @@ def main() -> int:
         type=Path,
         help="the slide's BaSiC profiles per cycle, in order: dfp1 ffp1 dfp2 ffp2 ...",
     )
-    ap.add_argument("--slide-dir", type=Path, help="the slide's dearray and H&E files (not read yet)")
+    ap.add_argument("--slide-dir", type=Path, help="the slide's dearray and H&E files")
     ap.add_argument("--max-bytes", type=int, default=20_000_000, help="page size limit; images shrink to fit")
     args = ap.parse_args()
 
     cores = read_cores(args.metrics)
     registration = load_registration(args.registration) if args.registration else None
     basic = pair_profiles(args.basic) if args.basic else []
-    args.out.write_text(build(args.slide, cores, registration, basic, max_bytes=args.max_bytes))
+    files = load_slide_files(args.slide_dir)
+    args.out.write_text(build(args.slide, cores, registration, basic, files, args.max_bytes))
 
     totals = slide_totals(cores)
     print(f"[merge_report] {args.slide}: {totals['n_cores']} cores, {totals['n_cells']:,} cells")
