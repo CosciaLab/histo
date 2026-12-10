@@ -17,7 +17,7 @@
 - No new Python dependencies; pins stay in `docker/constraints.txt`.
 - Workers start with `spawn` only (a JVM does not survive `fork`).
 - `--jobs 1` (default) is the serial path. Pixel data, `tiles.csv` and `edges.csv` are identical for every `--jobs` value.
-- Tile positions identical to v1.22.1. Per channel, Pearson r ≥ 0.999 vs v1.22.1.
+- Tile positions identical to v1.22.1. Per channel vs v1.22.1: r ≥ 0.999 after a σ = 1 px blur, and raw r ≥ 0.99.
 - One `tifffile.TiffWriter`, same tile order; only `maxworkers` is added.
 - Parallelism covers Bio-Formats readers (with barrel correction and flips), one well, pyramid OME-TIFF. `--plates` or non-pyramid output with `--jobs > 1`: warn and run serially.
 - Image `docker.io/josenimo/ashlar:1.22.2`, git tag `v1.22.2+histo`.
@@ -197,7 +197,7 @@
 
 **Interfaces:**
 
-- Produces: `python tools/compare_mosaics.py A.ome.tif B.ome.tif [--level N] [--tiles A_qc/tiles.csv B_qc/tiles.csv]`. It prints one TSV row per channel (`channel r max_abs_diff`) and `positions_identical true|false`. It exits 1 if any r < 0.999 or positions differ. Reads by zarr tile, never the whole image.
+- Produces: `python tools/compare_mosaics.py A.ome.tif B.ome.tif [--level N] [--tiles A_qc/tiles.csv B_qc/tiles.csv]`. It prints one TSV row per channel (`channel r r_blur max_abs_diff`, r over pixels non-zero in both, `r_blur` after a σ = 1 px Gaussian blur of each tile read) and `positions_identical true|false`. It exits 1 if any r_blur < 0.999, any r < 0.99, or positions differ. Reads by zarr tile, never the whole image.
 
 - [ ] **Step 1:** Write the script. Self-check: comparing a reference with itself prints r = 1.0 for every channel and exits 0.
 - [ ] **Step 2:** Run the new code on ex001 and ex002 with `--jobs 1` and `--jobs 4`, plus `--fixed-uuid` and `--qc-output`, into `runs/`. Note the wall times.

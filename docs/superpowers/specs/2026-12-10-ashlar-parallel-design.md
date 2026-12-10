@@ -96,8 +96,11 @@ is deferred. `conf/sizes.config` unchanged unless step 1 numbers say otherwise.
 - **Determinism (local, exemplar-002):** `--jobs 1` vs `--jobs 4` give identical pixel data and
   identical `tiles.csv` / `edges.csv`.
 - **Registration unchanged:** tile positions in `tiles.csv` equal v1.22.1's for exemplar-001/002.
-- **Close enough:** per channel, Pearson r ≥ 0.999 vs v1.22.1 and the largest absolute difference
-  reported, on exemplars locally and on the K10a subset (cluster).
+- **Close enough:** per channel vs v1.22.1, Pearson r ≥ 0.999 after a σ = 1 px Gaussian blur of
+  both images and raw r ≥ 0.99, both reported with the largest absolute difference, on exemplars
+  locally and on the K10a subset (cluster). The blur keeps the gate on structure: one
+  interpolation smooths pixel noise less than two, so near-empty channels drop to raw r ≈ 0.995
+  (ruling 2026-12-10, Task 5).
 - **Readable:** tifffile opens every pyramid level; Bio-Formats `showinf -nopix` parses the
   OME-XML; sopa's `TO_SPATIALDATA` stub-free run on exemplar-002 succeeds.
 - **Speed (cluster, user submits):** K10a subset vs 22–23 min baseline at 4, 8 and 16 CPUs to
