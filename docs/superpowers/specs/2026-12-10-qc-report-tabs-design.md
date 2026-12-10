@@ -95,9 +95,12 @@ other tab may add its own status rows to Overview's integrity list.
 - **H&E inputs.** `placement.jpg` (new wiring; today only `placement.json` reaches QC) and
   GrandQC are drawn in the slide report on a TMA and in the sample report otherwise. GrandQC
   still reaches every core's metrics JSON (contract unchanged); core reports just do not draw it.
-- **Dependencies.** The report scripts drop the standard-library-only rule: numpy, tifffile and
-  PIL (all in `python_sopa`) for BaSiC rendering and JPEG re-encoding. Update the comment in
-  `modules/local/qc_report/main.nf`.
+- **Dependencies.** The report scripts drop the standard-library-only rule: pandas, numpy,
+  tifffile and PIL (all in `python_sopa`) for tables, BaSiC rendering and JPEG re-encoding.
+  Update the comment in `modules/local/qc_report/main.nf`.
+- **Charts.** Inline SVG with the existing hover tooltip and "Show as table", extended to the new
+  charts (density plot, cores × channels heatmap). Not Plotly: it is not in `python_sopa` (a new
+  image to build and stage) and inlining plotly.js adds ~4 MB to every report.
 - **Size budget.** Images are JPEG (quality ~85). The renderer totals the embedded bytes; above
   20 MB it re-encodes the largest images smaller until under, and adds a note saying so.
 - **Links.** All reports publish flat to `qc/`, so links are relative file names:
