@@ -88,6 +88,11 @@ Left:
    `{sample}_comparison.html`.
 4. **One report per sample, methods side by side.** Channel, nuclear stain and stitching still
    repeat per method, and `QC_METRICS` recomputes the image histograms per method.
+5. **Read only the polygons QC needs.** `QC_METRICS` and `QC_IMAGES` load every cell polygon to
+   measure ≤10,000 cells or draw the region; on a ~2M-cell whole slide that is the memory peak.
+   Read only the sampled rows and the elements drawn.
+6. **Cap whole-slide figures.** `ImageBudget` shrinks every image by one factor; a `max_side` on
+   whole-slide figures would leave the zooms their detail.
 
 **Cross-run dashboard with [Depictio](https://github.com/depictio/depictio)** (MIT,
 self-hosted, pre-production per its docs), for comparing runs, slides and users:
