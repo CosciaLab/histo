@@ -96,18 +96,23 @@ nextflow_workflow {
         then {
             def metrics = taskDirs(metaDir, workDir, 'QC_METRICS')
             def images = taskDirs(metaDir, workDir, 'QC_IMAGES')
+            def cellpose = taskDirs(metaDir, workDir, 'QC_IMAGES (testsample:cellpose)')
+            def instanseg = taskDirs(metaDir, workDir, 'QC_IMAGES (testsample:instanseg)')
             def reports = taskDirs(metaDir, workDir, 'QC_REPORT')
 
             assertAll(
                 { assert workflow.success },
                 { assert workflow.out.report.size() == 2 },
+                { assert cellpose.size() == 1 && instanseg.size() == 1 },
                 { assert metrics.size() == 2 && images.size() == 2 && reports.size() == 2 },
                 // The sheet stages apart from the effective markers, which may share its name.
                 { assert metrics.every { staged(it, 'sheet') == ['markers.csv'] } },
                 { assert metrics.every { new File(it, 'markers_virtues.csv').exists() } },
                 { assert images.every { staged(it, 'sheet') == ['markers.csv'] } },
                 { assert images.every { new File(it, 'cycle01.ome.tiff').exists() } },
-                { assert images.every { staged(it, 'projection') == ['cycle01.ome.tiff', 'cycle02.ome.tiff'] } },
+                // The projection is what Cellpose saw, so only the Cellpose report gets it.
+                { assert staged(cellpose[0], 'projection') == ['cycle01.ome.tiff', 'cycle02.ome.tiff'] },
+                { assert staged(instanseg[0], 'projection').isEmpty() },
                 // In order, dfp1 ffp1 dfp2 ffp2: the script pairs them by position.
                 { assert reports.every { staged(it, 'basic') == ['01/dfp.tif', '02/ffp.tif', '03/dfp.tif', '04/ffp.tif'] } },
                 { assert reports.every { new File(it, 'basic/03/dfp.tif').canonicalPath.endsWith('cycle2/dfp.tif') } }

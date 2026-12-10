@@ -85,8 +85,11 @@ workflow QC {
     ch_versions = ch_versions.mix(QC_METRICS.out.versions)
 
     if (params.use_qc_images) {
+        // The projection is what Cellpose segmented; another method's report must not show it.
         QC_IMAGES(
-            ch_qc_input.map { meta, sdata, tif, markers, sheet, _region, _he, projection -> [meta, sdata, markers, tif, sheet, projection] }
+            ch_qc_input.map { meta, sdata, tif, markers, sheet, _region, _he, projection ->
+                [meta, sdata, markers, tif, sheet, meta.method == 'cellpose' ? projection : []]
+            }
         )
         ch_versions = ch_versions.mix(QC_IMAGES.out.versions)
         ch_report_input = QC_METRICS.out.metrics.join(QC_IMAGES.out.images)
