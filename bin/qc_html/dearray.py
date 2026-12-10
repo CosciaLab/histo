@@ -178,7 +178,7 @@ def core(ctx: CoreContext) -> Tab | None:
   core's own region. A clipped core lost tissue at the crop's edge.</p>
   {link}
   {table(CORE_HEADERS, [row])}
-  <div class="gallery">{fig}</div>
+  <div class="gallery" style="max-width:560px">{fig}</div>
 </section>
 """
     return Tab("dearray", "Dearray", body)
