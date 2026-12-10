@@ -9,7 +9,7 @@ from qc_html.charts import density_heatmap, matrix_heatmap
 from qc_html.fmt import compact, esc
 from qc_html.images import ImageBudget
 from qc_html.overview import core_label, core_report, rollup
-from qc_html.page import CoreContext, SlideContext, Tab, details, figure, status_row, table
+from qc_html.page import CoreContext, SlideContext, Tab, details, error_row, figure, status_row, table
 
 CHECK = "Background subtraction compared by channel name"
 
@@ -119,6 +119,9 @@ def core(ctx: CoreContext) -> Tab | None:
     per_cell = (cells or {}).get("per_channel") or {}
     per_image = {ch["name"]: ch for ch in (shown or {}).get("channels", [])}
     removed = (before or {}).get("removed")
+    checks = [core_check(before)] if before else []
+    if shown and "error" in shown:
+        checks.append(error_row("Before and after images drawn", shown["error"]))
     summary = table(
         ["Channel", "Median before", "Median after", "Cells pushed to zero"],
         [
@@ -130,7 +133,7 @@ def core(ctx: CoreContext) -> Tab | None:
 <section>
   <h2>Background subtraction, before and after</h2>
   <p class="note">{CELLS_NOTE}</p>
-  {core_check(before) if before else ""}
+  {"".join(checks)}
   <p class="note">{cells_note(cells)}</p>
   {f'<p class="note">Removed by subtraction, so not compared: {esc(", ".join(removed))}.</p>' if removed else ""}
   {details("Show as table", summary) if per_cell else ""}
@@ -139,7 +142,7 @@ def core(ctx: CoreContext) -> Tab | None:
         channel_block(n, per_cell.get(n), per_image.get(n), ctx)
         for n in dict.fromkeys([*per_image, *per_cell])
     )
-    return Tab("background", "Background", body, [core_check(before)] if before else [])
+    return Tab("background", "Background", body, checks)
 
 
 def slide(ctx: SlideContext) -> Tab | None:
@@ -150,13 +153,16 @@ def slide(ctx: SlideContext) -> Tab | None:
     per = [(c.get("backsub_cells") or {}).get("per_channel") or {} for c in cores]
     cols = list(dict.fromkeys(n for p in per for n in p))
     heat = ""
+    failed = [
+        f"{core_label(c)} ({c['backsub_cells']['error']})"
+        for c in cores
+        if "error" in c.get("backsub_cells", {})
+    ]
+    failed_note = (
+        f'<p class="note">Per-cell comparison not measured on {esc("; ".join(failed))}.</p>' if failed else ""
+    )
     if cols:
         values = [[p[n]["fraction_zero_after"] if n in p else None for n in cols] for p in per]
-        failed = [
-            f"{core_label(c)} ({c['backsub_cells']['error']})"
-            for c in cores
-            if "error" in c.get("backsub_cells", {})
-        ]
         twin = table(
             ["Core", *cols],
             [
@@ -170,8 +176,7 @@ def slide(ctx: SlideContext) -> Tab | None:
   sheet; a row strongly coloured across channels points at one core. The scale runs from 0
   to 100% on every slide. Each core links to its per-cell plots.</p>
   {matrix_heatmap(labels, cols, values, pct, [core_report(c) + "#background" for c in cores], upper=1.0)}
-  {details("Show as table", twin)}
-  {f'<p class="note">Per-cell comparison not measured on {esc("; ".join(failed))}.</p>' if failed else ""}"""
+  {details("Show as table", twin)}"""
     zeros = zero_pixel_table(ctx.cores)
     with_before = [c for c in cores if "before" in c]
     # On a TMA one sheet serves every core, so a pairing error usually leaves nothing to chart.
@@ -187,6 +192,7 @@ def slide(ctx: SlideContext) -> Tab | None:
   <h2>Background subtraction, before and after</h2>
   {"".join(checks)}
   {heat}
+  {failed_note}
   {details("Zero pixels per channel and core", zeros) if heat and zeros else zeros}
   {'<p class="note">Nothing to compare: no core paired its channels before and after.</p>' if not heat and not zeros else ""}
 </section>

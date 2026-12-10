@@ -61,6 +61,11 @@ def status_row(label: str, ok: bool, detail: str, warn: bool = False) -> str:
     )
 
 
+def error_row(label: str, error: str) -> str:
+    """An optional section that qc_images.py or qc_metrics.py could not produce."""
+    return status_row(label, False, error, warn=True)
+
+
 def tile(label: str, value: str, note: str = "") -> str:
     return (
         f'<div class="tile"><div class="tilelabel">{esc(label)}</div>'

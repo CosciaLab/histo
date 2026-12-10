@@ -98,3 +98,15 @@ def test_page_with_projection_and_overview(tmp_path):
     html = build(minimal_metrics(), images=images, asset_dir=tmp_path)
     assert "Projection for Cellpose" in html and "Region segmented" in html
     assert "@@img" not in html
+
+
+def test_overview_error_is_a_warning_row(tmp_path):
+    t = tab(minimal_metrics(), {"overview": {"error": "ValueError: boom"}}, tmp_path)
+    assert "Whole image" in t.body and "ValueError: boom" in t.body and "&#9888;" in t.body
+    assert any("ValueError: boom" in r for r in t.checks)
+
+
+def test_projection_error_is_a_warning_row(tmp_path):
+    t = tab(minimal_metrics(), {"projection": {"error": "ValueError: no X"}}, tmp_path)
+    assert "Projection for Cellpose" in t.body and "ValueError: no X" in t.body
+    assert any("ValueError: no X" in r and "&#9888;" in r for r in t.checks)

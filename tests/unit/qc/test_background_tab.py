@@ -233,3 +233,19 @@ def test_notes_do_not_name_a_shade():
     m = {**with_before(minimal_metrics()), "backsub_cells": cells_block()}
     body = background.core(ctx(m)).body + background.slide(SlideContext("S", slide_cores())).body
     assert "dark" not in body.lower()
+
+
+def test_core_tab_images_error_is_a_warning_row(tmp_path):
+    m = {**with_before(minimal_metrics(), removed=[]), "backsub_cells": cells_block(["B"])}
+    tab = background.core(ctx(m, {"backsub": {"error": "OSError: unreadable"}}, tmp_path))
+    assert "OSError: unreadable" in tab.body and "&#9888;" in tab.body
+    assert any("OSError: unreadable" in r for r in tab.checks)
+    assert "<svg" in tab.body  # the per-cell plot still shows
+
+
+def test_slide_names_cores_whose_cells_failed_when_none_measured():
+    cs = slide_cores()
+    for c in cs[:2]:
+        c["backsub_cells"] = {"error": "ValueError: grids differ"}
+    body = background.slide(SlideContext("S", cs)).body
+    assert "Per-cell comparison not measured on S_core001 (ValueError: grids differ)" in body

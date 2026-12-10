@@ -9,7 +9,7 @@ from qc_html.charts import column_chart, hbar_chart, heat_legend, patch_heatmap
 from qc_html.fmt import compact, esc, thousands
 from qc_html.images import ImageBudget
 from qc_html.overview import core_label, slide_totals
-from qc_html.page import CoreContext, SlideContext, Tab, details, figure, status_row, table
+from qc_html.page import CoreContext, SlideContext, Tab, details, error_row, figure, status_row, table
 
 
 def crops_section(images: dict[str, Any], asset_dir: Path, budget: ImageBudget) -> str:
@@ -158,10 +158,16 @@ def patch_section(patches: dict[str, Any] | None) -> str:
 """
 
 
+OVERVIEW_DRAWN = "Whole image drawn"
+PROJECTION_DRAWN = "Projection rebuilt in the crop windows"
+
+
 def overview_section(
     ov: dict[str, Any] | None, shape_cyx: list[int], asset_dir: Path, budget: ImageBudget
 ) -> str:
     """The whole image with the region segmented outlined, and that region's area."""
+    if ov and "error" in ov:
+        return f"<section><h2>Whole image</h2>{error_row(OVERVIEW_DRAWN, ov['error'])}</section>"
     if not ov or not (asset_dir / ov["file"]).exists():
         return ""
     area = ov.get("region_area_px")
@@ -199,6 +205,10 @@ def projection_checks(summary: dict[str, Any]) -> list[str]:
 
 def projection_section(proj: dict[str, Any], asset_dir: Path, budget: ImageBudget) -> str:
     """The two-channel image Cellpose segmented: how it was built, its preview and crops."""
+    if "error" in proj:
+        return (
+            f"<section><h2>Projection for Cellpose</h2>{error_row(PROJECTION_DRAWN, proj['error'])}</section>"
+        )
     s = proj["summary"]
     figs = []
     if proj.get("preview") and (asset_dir / proj["preview"]).exists():
@@ -296,7 +306,16 @@ def core(ctx: CoreContext) -> Tab:
         else ""
     )
     body = area_section(cells) + patch_section(patches) + overview + crops + projection + comparison
-    checks = core_checks(cells, patches) + (projection_checks(proj["summary"]) if proj else [])
+    checks = core_checks(cells, patches)
+    ov = images.get("overview")
+    if overview and ov and "error" in ov:
+        checks.append(error_row(OVERVIEW_DRAWN, ov["error"]))
+    if proj:
+        checks += (
+            [error_row(PROJECTION_DRAWN, proj["error"])]
+            if "error" in proj
+            else projection_checks(proj["summary"])
+        )
     return Tab("segmentation", "Segmentation", body, checks)
 
 

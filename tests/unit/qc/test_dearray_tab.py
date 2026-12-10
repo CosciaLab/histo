@@ -137,3 +137,11 @@ def test_malformed_json_is_absent(tmp_path, capsys):
     assert files.selection is None and files.regions is not None
     err = capsys.readouterr().err
     assert err.count("\n") == 1 and "S_selection.json" in err
+
+
+def test_core_overview_error_is_a_warning_row(tmp_path):
+    m = {**minimal_metrics(), "region": region(1)}
+    images = {"overview": {"error": "ValueError: boom"}}
+    tab = dearray.core(CoreContext(metrics=m, images=images, asset_dir=tmp_path))
+    assert "ValueError: boom" in tab.body and "&#9888;" in tab.body and "@@img" not in tab.body
+    assert any("ValueError: boom" in r for r in tab.checks)

@@ -6,7 +6,7 @@ from typing import Any
 
 from qc_html.fmt import esc
 from qc_html.overview import core_label, core_report
-from qc_html.page import CoreContext, SlideContext, Tab, figure, status_row, table
+from qc_html.page import CoreContext, SlideContext, Tab, error_row, figure, status_row, table
 
 CORE_HEADERS = ["Core", "Crop h × w (px)", "Clipped", "Other cores in the crop"]
 
@@ -153,8 +153,11 @@ def core(ctx: CoreContext) -> Tab | None:
     name = core_label(ctx.metrics)
     row = core_row(region, esc(name), {region["core"]: name})
     ov = (ctx.images or {}).get("overview")
-    fig = ""
-    if ov and ctx.asset_dir:
+    fig, checks = "", []
+    if ov and "error" in ov:
+        checks = [error_row("This core's crop drawn", ov["error"])]
+        fig = checks[0]
+    elif ov and ctx.asset_dir:
         h, w = region["crop_hw"]
         area = ov.get("region_area_px")
         sub = f"1:{ov['scale']}" + (
@@ -181,4 +184,4 @@ def core(ctx: CoreContext) -> Tab | None:
   <div class="gallery" style="max-width:560px">{fig}</div>
 </section>
 """
-    return Tab("dearray", "Dearray", body)
+    return Tab("dearray", "Dearray", body, checks)
