@@ -22,6 +22,13 @@ PERCENTILES = (1.0, 25.0, 50.0, 75.0, 99.0, 99.9, 99.99)
 NIMBUS_THRESHOLD = 0.5
 
 
+def section_error(script: str, key: str, e: Exception) -> dict[str, str]:
+    """An optional section that failed: its error for the report and one line on stderr."""
+    msg = f"{type(e).__name__}: {e}"
+    print(f"[{script}] {key} not measured: {msg}", file=sys.stderr)
+    return {"error": msg}
+
+
 def percentiles_from_histogram(hist: Any, percentiles: tuple[float, ...] = PERCENTILES) -> dict[str, float]:
     """Exact percentiles from a full-range histogram where `hist[v]` counts pixels of value `v`.
 
@@ -606,10 +613,10 @@ def before_after_cells(
     with tifffile.TiffFile(before_image) as tf:
         before = zarr.open(tf.series[0].aszarr(level=0), mode="r")
         if tuple(before.shape[1:]) != tuple(after.shape[1:]):
-            return {
-                "error": f"the pre-subtraction image is {list(before.shape[1:])} (y, x) and the store image "
+            raise ValueError(
+                f"the pre-subtraction image is {list(before.shape[1:])} (y, x) and the store image "
                 f"{list(after.shape[1:])}, so the cell polygons do not fit both"
-            }
+            )
         return backsub_cell_metrics(before, after, pairs, polygons, centroids, max_cells, window, n_windows)
 
 
@@ -836,16 +843,20 @@ def collect(
                     out["channels"]["per_channel"][name]["before"] = channel_metrics(hist, before_max)
             pairs = backsub_pairs(original_rows, image_labels)
             if pairs:
-                out["backsub_cells"] = before_after_cells(
-                    before_image,
-                    image,
-                    pairs,
-                    cell_polygons(sdata_path, table, table_name, len(centroids)),
-                    centroids,
-                    backsub_cells,
-                    backsub_window,
-                    backsub_windows,
-                )
+                # Optional: a failure here is recorded for the report, never fatal.
+                try:
+                    out["backsub_cells"] = before_after_cells(
+                        before_image,
+                        image,
+                        pairs,
+                        cell_polygons(sdata_path, table, table_name, len(centroids)),
+                        centroids,
+                        backsub_cells,
+                        backsub_window,
+                        backsub_windows,
+                    )
+                except Exception as e:
+                    out["backsub_cells"] = section_error("qc_metrics", "backsub_cells", e)
         elif len(before_hists) != len(channel_names):
             out["before"]["error"] = (
                 f"the pre-subtraction image has {len(before_hists)} channels and the store has "

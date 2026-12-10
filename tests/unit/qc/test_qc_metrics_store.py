@@ -514,6 +514,42 @@ class TestBacksubCells:
         )
         assert m["backsub_cells"]["n_cells"] == 2
 
+    def test_grid_mismatch_records_error(self, tmp_path, capsys):
+        store, _ = three_channel_before(tmp_path)
+        tif = write_before(tmp_path / "small.ome.tif", np.full((3, 30, 40), 9, dtype=np.uint16))
+        rows = sheet_rows(("A", "AF"), ("AF", None), ("B", "AF"))
+        m = collect(store, table="cellpose_table", min_cell_area=1.0, before_image=tif, original_rows=rows)
+        assert m["backsub_cells"] == {
+            "error": "ValueError: the pre-subtraction image is [30, 40] (y, x) and the store image "
+            "[40, 40], so the cell polygons do not fit both"
+        }
+        assert capsys.readouterr().err.count("backsub_cells") == 1
+
+    def test_polygon_count_mismatch_records_error(self, tmp_path, capsys):
+        import geopandas as gpd
+        from shapely.geometry import box
+
+        store, tif = three_channel_before(tmp_path)
+        shapes = store / "shapes" / "cellpose_boundaries" / "shapes.parquet"
+        gpd.GeoDataFrame(geometry=[box(*q) for q in SQUARES[:3]]).to_parquet(shapes)
+        rows = sheet_rows(("A", "AF"), ("AF", None), ("B", "AF"))
+        m = collect(store, table="cellpose_table", min_cell_area=1.0, before_image=tif, original_rows=rows)
+        assert m["backsub_cells"]["error"].startswith(
+            "ValueError: shapes 'cellpose_boundaries' has 3 polygons"
+        )
+        # The rest of the metrics still stand.
+        assert m["before"]["removed"] == ["AF"] and m["cells"]["n_cells"] == 4
+        assert capsys.readouterr().err.count("backsub_cells") == 1
+
+    def test_missing_boundaries_records_error(self, tmp_path):
+        import shutil
+
+        store, tif = three_channel_before(tmp_path)
+        shutil.rmtree(store / "shapes" / "cellpose_boundaries")
+        rows = sheet_rows(("A", "AF"), ("AF", None), ("B", "AF"))
+        m = collect(store, table="cellpose_table", min_cell_area=1.0, before_image=tif, original_rows=rows)
+        assert m["backsub_cells"]["error"].startswith("ValueError: table 'cellpose_table' annotates")
+
 
 class TestRegion:
     def test_region_copied_without_polygons(self, store):
