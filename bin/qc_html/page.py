@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import sys
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -304,6 +306,36 @@ class Tab:
     title: str
     body: str
     checks: list[str] = field(default_factory=list)  # status_row HTML, shown in Overview's integrity list
+
+
+TITLES = {
+    "overview": "Overview",
+    "preprocessing": "Preprocessing",
+    "dearray": "Dearray",
+    "background": "Background",
+    "segmentation": "Segmentation",
+    "he": "H&E",
+    "features": "Features",
+}
+
+
+def guarded(key: str, render: Callable[[], Tab | None], also: list[str] | None = None) -> Tab | None:
+    """One tab's render; an exception costs that tab only: a panel saying so and a critical row.
+
+    `also`: rows the fallback panel shows too, so a failed Overview still lists the other tabs' checks.
+    """
+    try:
+        return render()
+    except Exception as e:
+        msg = f"{type(e).__name__}: {e}"
+        title = TITLES[key]
+        print(f"[qc_html] {title} tab could not be rendered: {msg}", file=sys.stderr)
+        row = status_row(f"{title} tab rendered", False, msg)
+        body = (
+            f'<section><h2>{esc(title)}</h2><p class="note">This tab could not be rendered: {esc(msg)}</p>'
+            f"{row}{''.join(also or [])}</section>"
+        )
+        return Tab(key, title, body, [row])
 
 
 @dataclass

@@ -80,3 +80,37 @@ def test_pair_profiles_odd_count_raises():
     assert pair_profiles([a, b, c, d]) == [(a, b), (c, d)]
     with pytest.raises(ValueError):
         pair_profiles([a, b, c])
+
+
+def explode(*_args, **_kw):
+    raise RuntimeError("x broke")
+
+
+def test_core_tab_that_raises_becomes_a_panel_and_a_critical_row(monkeypatch, capsys):
+    from qc_html import segmentation
+
+    monkeypatch.setattr(segmentation, "core", explode)
+    html = build(minimal_metrics())
+    assert tabs(html) == ["overview", "segmentation", "features"]
+    assert "This tab could not be rendered: RuntimeError: x broke" in panel(html, "segmentation")
+    ov = panel(html, "overview")
+    assert "Segmentation tab rendered" in ov and "&#10007;" in ov
+    err = capsys.readouterr().err
+    assert err.startswith("[qc_html] Segmentation tab could not be rendered") and err.count("\n") == 1
+
+
+def test_slide_tab_that_raises_becomes_a_panel_and_a_critical_row(monkeypatch):
+    from qc_html import he
+
+    monkeypatch.setattr(he, "slide", explode)
+    html = build_slide("S", exemplar_cores())
+    assert "This tab could not be rendered: RuntimeError: x broke" in panel(html, "he")
+    assert "H&amp;E tab rendered" in panel(html, "overview")
+
+
+def test_overview_that_raises_keeps_the_other_tabs_checks(monkeypatch):
+    monkeypatch.setattr(overview, "core", explode)
+    html = build(minimal_metrics())
+    ov = panel(html, "overview")
+    assert "This tab could not be rendered: RuntimeError: x broke" in ov
+    assert "No cells below" in ov

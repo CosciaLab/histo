@@ -22,7 +22,7 @@ from qc_html import he as he_tab  # noqa: E402
 from qc_html.fmt import esc, method_of  # noqa: E402
 from qc_html.he import load_he  # noqa: E402
 from qc_html.images import ImageBudget  # noqa: E402
-from qc_html.page import CoreContext, render_page  # noqa: E402
+from qc_html.page import CoreContext, guarded, render_page  # noqa: E402
 from qc_html.preprocessing import load_registration  # noqa: E402
 from qc_html.slide_files import pair_profiles  # noqa: E402
 
@@ -42,20 +42,21 @@ def build(
     ctx = CoreContext(
         metrics, images, asset_dir, registration, he, list(basic), slide_report, comparison, budget
     )
-    # Overview last: it lists the other tabs' checks.
+    # Overview last: it lists the other tabs' checks. One failing tab costs only that tab.
     tabs = [
         t
         for t in (
-            preprocessing.core(ctx),
-            dearray.core(ctx),
-            background.core(ctx),
-            segmentation.core(ctx),
-            he_tab.core(ctx),
-            features.core(ctx),
+            guarded("preprocessing", lambda: preprocessing.core(ctx)),
+            guarded("dearray", lambda: dearray.core(ctx)),
+            guarded("background", lambda: background.core(ctx)),
+            guarded("segmentation", lambda: segmentation.core(ctx)),
+            guarded("he", lambda: he_tab.core(ctx)),
+            guarded("features", lambda: features.core(ctx)),
         )
         if t
     ]
-    first = overview.core(ctx, [row for t in tabs for row in t.checks])
+    checks = [row for t in tabs for row in t.checks]
+    first = guarded("overview", lambda: overview.core(ctx, checks), also=checks)
 
     c, h, w = metrics["image"]["shape_cyx"]
     # The method tells apart the reports of two methods.

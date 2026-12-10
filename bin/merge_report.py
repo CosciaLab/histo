@@ -19,7 +19,7 @@ from qc_html import background, dearray, features, he, overview, preprocessing, 
 from qc_html.fmt import esc, method_of  # noqa: E402
 from qc_html.images import ImageBudget  # noqa: E402
 from qc_html.overview import read_cores, slide_totals  # noqa: E402
-from qc_html.page import SlideContext, render_page  # noqa: E402
+from qc_html.page import SlideContext, guarded, render_page  # noqa: E402
 from qc_html.preprocessing import load_registration  # noqa: E402
 from qc_html.slide_files import SlideFiles, load_slide_files, pair_profiles  # noqa: E402
 
@@ -34,20 +34,21 @@ def build(
 ) -> str:
     budget = ImageBudget(max_bytes)
     ctx = SlideContext(slide, cores, registration, list(basic), files, budget)
-    # Overview last: it lists the other tabs' checks.
+    # Overview last: it lists the other tabs' checks. One failing tab costs only that tab.
     tabs = [
         t
         for t in (
-            preprocessing.slide(ctx),
-            dearray.slide(ctx),
-            background.slide(ctx),
-            segmentation.slide(ctx),
-            he.slide(ctx),
-            features.slide(ctx),
+            guarded("preprocessing", lambda: preprocessing.slide(ctx)),
+            guarded("dearray", lambda: dearray.slide(ctx)),
+            guarded("background", lambda: background.slide(ctx)),
+            guarded("segmentation", lambda: segmentation.slide(ctx)),
+            guarded("he", lambda: he.slide(ctx)),
+            guarded("features", lambda: features.slide(ctx)),
         )
         if t
     ]
-    first = overview.slide(ctx, [row for t in tabs for row in t.checks])
+    checks = [row for t in tabs for row in t.checks]
+    first = guarded("overview", lambda: overview.slide(ctx, checks), also=checks)
 
     # The method tells apart the reports of two methods; metrics from before 2.0 have none.
     methods = sorted({m for m in map(method_of, cores) if m})
