@@ -523,7 +523,8 @@ class TestBacksubCells:
             "error": "ValueError: the pre-subtraction image is [30, 40] (y, x) and the store image "
             "[40, 40], so the cell polygons do not fit both"
         }
-        assert capsys.readouterr().err.count("backsub_cells") == 1
+        err = capsys.readouterr().err
+        assert err.startswith("[qc_metrics] backsub_cells skipped: ") and err.count("\n") == 1
 
     def test_polygon_count_mismatch_records_error(self, tmp_path, capsys):
         import geopandas as gpd
@@ -539,7 +540,8 @@ class TestBacksubCells:
         )
         # The rest of the metrics still stand.
         assert m["before"]["removed"] == ["AF"] and m["cells"]["n_cells"] == 4
-        assert capsys.readouterr().err.count("backsub_cells") == 1
+        err = capsys.readouterr().err
+        assert err.startswith("[qc_metrics] backsub_cells skipped: ") and err.count("\n") == 1
 
     def test_missing_boundaries_records_error(self, tmp_path):
         import shutil

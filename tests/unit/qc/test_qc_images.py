@@ -382,3 +382,61 @@ class TestProjection:
         assert out["summary"] == summary
         assert out["crops"] == [{"file": "proj_dense_0_1.jpg", "x0": 10, "y0": 12, "width": 30, "height": 25}]
         assert decode(tmp_path / "out" / "proj_dense_0_1.jpg").shape == (25, 30)
+
+
+# main(): optional sections ------------------------------------------------------------------
+
+
+def run_main(tmp_path, monkeypatch, *extra):
+    """qc_images.main on a four-cell store whose image is A, B; returns the index."""
+    import json
+    import sys
+
+    import qc_images
+    from test_qc_metrics_store import make_cell_store
+
+    store = make_cell_store(tmp_path, np.full((2, 40, 40), 50, dtype=np.uint16), ["A", "B"])
+    out = tmp_path / "out"
+    argv = ["qc_images.py", "--sdata", str(store), "--table", "cellpose_table", "--out-dir", str(out)]
+    monkeypatch.setattr(sys, "argv", [*argv, "--nuclear-pattern", "A", *map(str, extra)])
+    assert qc_images.main() == 0
+    return json.loads((out / "qc_images.json").read_text())
+
+
+def boom(*_args, **_kw):
+    raise ValueError("boom")
+
+
+class TestMainOptionalSections:
+    def test_overview_error_is_recorded(self, tmp_path, monkeypatch, capsys):
+        import qc_images
+
+        monkeypatch.setattr(qc_images, "region_polygons", boom)
+        index = run_main(tmp_path, monkeypatch)
+        assert index["overview"] == {"error": "ValueError: boom"}
+        assert len(index["crops"]) == 1
+        err = capsys.readouterr().err
+        assert err.startswith("[qc_images] overview skipped: ") and err.count("\n") == 1
+
+    def test_backsub_error_is_recorded(self, tmp_path, monkeypatch, capsys):
+        import qc_images
+
+        before = write_before(tmp_path / "before.ome.tif", np.full((3, 40, 40), 90, dtype=np.uint16))
+        sheet = tmp_path / "original.csv"
+        sheet.write_text("channel_number,cycle_number,marker_name,background\n1,1,A,\n2,1,AF,\n3,1,B,AF\n")
+        monkeypatch.setattr(qc_images, "render_backsub", boom)
+        index = run_main(tmp_path, monkeypatch, "--before-image", before, "--original-markers", sheet)
+        assert index["backsub"] == {"error": "ValueError: boom"}
+        assert "file" in index["overview"]
+        err = capsys.readouterr().err
+        assert err.startswith("[qc_images] backsub skipped: ") and err.count("\n") == 1
+
+    def test_projection_error_is_recorded(self, tmp_path, monkeypatch, capsys):
+        import json
+
+        summary = {"sigma": 0, "method": "max", "channels": {"nuclear": [{"marker": "X", "lo": 0, "hi": 1}]}}
+        (tmp_path / "p.json").write_text(json.dumps(summary))
+        index = run_main(tmp_path, monkeypatch, "--projection-json", tmp_path / "p.json")
+        assert index["projection"]["error"].startswith("ValueError: the projection summary uses 'X'")
+        err = capsys.readouterr().err
+        assert err.startswith("[qc_images] projection skipped: ") and err.count("\n") == 1

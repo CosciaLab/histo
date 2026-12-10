@@ -25,7 +25,7 @@ NIMBUS_THRESHOLD = 0.5
 def section_error(script: str, key: str, e: Exception) -> dict[str, str]:
     """An optional section that failed: its error for the report and one line on stderr."""
     msg = f"{type(e).__name__}: {e}"
-    print(f"[{script}] {key} not measured: {msg}", file=sys.stderr)
+    print(f"[{script}] {key} skipped: {msg}", file=sys.stderr)
     return {"error": msg}
 
 

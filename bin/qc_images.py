@@ -545,6 +545,7 @@ def main() -> int:
         open_table,
         read_column,
         read_marker_cycles,
+        section_error,
         segmentation_image_element,
     )
 
@@ -594,46 +595,56 @@ def main() -> int:
     )
     print(f"  crops      : {len(index['crops'])} of {args.window}x{args.window} px")
 
-    index["overview"] = render_overview(
-        args.sdata, element, channel_names.index(nuclear_channel), args.out_dir
-    )
-    print(f"  overview   : 1:{index['overview']['scale']}, region {index['overview']['region_shapes']}")
+    # The overview, backsub and projection are optional: a failure is recorded, never fatal.
+    try:
+        index["overview"] = render_overview(
+            args.sdata, element, channel_names.index(nuclear_channel), args.out_dir
+        )
+        print(f"  overview   : 1:{index['overview']['scale']}, region {index['overview']['region_shapes']}")
+    except Exception as e:
+        index["overview"] = section_error("qc_images", "overview", e)
 
     # Pixel indices come from the image's own labels, which can differ from the table's columns.
     image_labels = image_channel_labels(args.sdata, element)
     if args.before_image and not args.original_markers:
         print("  backsub    : skipped, --before-image needs --original-markers to name its channels")
     elif args.before_image:
-        import tifffile
+        try:
+            import tifffile
 
-        original = read_marker_cycles(args.original_markers)
-        with tifffile.TiffFile(args.before_image) as tf:
-            n_before = tf.series[0].shape[0]
-        if n_before != len(original):
-            print(
-                f"  backsub    : skipped, the original marker sheet has {len(original)} rows and the "
-                f"pre-subtraction image {n_before} channels"
-            )
-        elif pairs := backsub_pairs(original, image_labels):
-            index["backsub"] = render_backsub(
-                args.before_image, args.sdata, element, pairs, index["crops"], args.out_dir
-            )
-            print(f"  backsub    : {len(pairs)} subtracted channels")
-        else:
-            print("  backsub    : no subtracted channel left in the image")
+            original = read_marker_cycles(args.original_markers)
+            with tifffile.TiffFile(args.before_image) as tf:
+                n_before = tf.series[0].shape[0]
+            if n_before != len(original):
+                print(
+                    f"  backsub    : skipped, the original marker sheet has {len(original)} rows and the "
+                    f"pre-subtraction image {n_before} channels"
+                )
+            elif pairs := backsub_pairs(original, image_labels):
+                index["backsub"] = render_backsub(
+                    args.before_image, args.sdata, element, pairs, index["crops"], args.out_dir
+                )
+                print(f"  backsub    : {len(pairs)} subtracted channels")
+            else:
+                print("  backsub    : no subtracted channel left in the image")
+        except Exception as e:
+            index["backsub"] = section_error("qc_images", "backsub", e)
 
     if args.projection_json:
-        index["projection"] = render_projection(
-            args.sdata,
-            element,
-            json.loads(args.projection_json.read_text()),
-            image_labels,
-            index["crops"],
-            boundaries,
-            args.out_dir,
-            preview_png=args.projection_png,
-        )
-        print(f"  projection : {len(index['projection']['crops'])} crops")
+        try:
+            index["projection"] = render_projection(
+                args.sdata,
+                element,
+                json.loads(args.projection_json.read_text()),
+                image_labels,
+                index["crops"],
+                boundaries,
+                args.out_dir,
+                preview_png=args.projection_png,
+            )
+            print(f"  projection : {len(index['projection']['crops'])} crops")
+        except Exception as e:
+            index["projection"] = section_error("qc_images", "projection", e)
 
     out_json = args.out_dir / "qc_images.json"
     out_json.write_text(json.dumps(index, indent=2) + "\n")
