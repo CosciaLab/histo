@@ -213,7 +213,7 @@
 - Modify: `README.md` (fork: version note), `.github/workflows/ci.yml` (add `--jobs 2 --fixed-uuid` to the container test run)
 
 - [ ] **Step 1:** Ask the user to start Docker Desktop. Build with `docker build --platform linux/amd64 -t docker.io/josenimo/ashlar:1.22.2 .`. Expected: `ashlar --version` in the image prints `1.22.2`, after Step 3's tag.
-- [ ] **Step 2:** In the container, run ex001 with `--jobs 2 --fixed-uuid --qc-output qc` (as in CI). Expected: exit 0. `compare_mosaics.py` against `refs/ex001` exits 0.
+- [ ] **Step 2:** In the container, run ex001 with `--jobs 2 --fixed-uuid --qc-output qc` (as in CI). Expected: exit 0. `compare_mosaics.py --exact` against `refs/ex001` exits 0.
 - [ ] **Step 3:** Commit the CI change. Tag `v1.22.2+histo` with a message holding the Task 7 numbers, then rebuild so versioneer reads the tag.
 - [ ] **Step 4:** Hand over to the user: push branch `parallel` and the tag, push the image, open the fork PR into `master`. Record the pushed digest in the pipeline's `docs/decisions.md` (Task 9).
 
@@ -237,7 +237,7 @@
 - Create: `/Volumes/AG_Coscia/Jose/HISTO/test20_ashlar_parallel/{README.md,bench_ashlar.sh,compare.sh,run_subset_pipeline.sh}`
 
 - [ ] **Step 1:** Read the real input paths (czi plus BaSiCPy dfp/ffp) and the Ashlar args from the `.command.sh` of the ASHLAR task in test18 `01_subset_default` and test17 `03_K79`. Get their work dirs from the execution traces' `hash` column.
-- [ ] **Step 2:** Write `bench_ashlar.sh`: sbatch header with `--cpus-per-task` from `$1` and `--mem=100G` (subset) or `150G` (K79). It runs `apptainer exec $NXF_SINGULARITY_CACHEDIR/<1.22.2 sif> ashlar <args> --jobs $SLURM_CPUS_PER_TASK --fixed-uuid --qc-output ...` and wraps the run in `/usr/bin/time -v`. `compare.sh` runs `compare_mosaics.py` from the same image against the old outputs, at `--level 1` for K79.
+- [ ] **Step 2:** Write `bench_ashlar.sh`: sbatch header with `--cpus-per-task` from `$1` and `--mem=100G` (subset) or `150G` (K79). It runs `apptainer exec $NXF_SINGULARITY_CACHEDIR/<1.22.2 sif> ashlar <args> --jobs $SLURM_CPUS_PER_TASK --fixed-uuid --qc-output ...` and prints `sacct -j $SLURM_JOB_ID -o JobID,MaxRSS,Elapsed` at the end (`/usr/bin/time -v` reports one process only, not parent plus workers). `compare.sh` runs `compare_mosaics.py --exact` from the same image against the old outputs, at `--level 1` for K79.
 - [ ] **Step 3:** Write `run_subset_pipeline.sh`: test18 `01_subset_default` params on branch `feat/ashlar-parallel`, then compare cell counts with test18's using the existing `check_test18.py`.
 - [ ] **Step 4:** Give the user the commands in submission order, and wait:
   1. stage the `.sif` (~2 h);
@@ -254,6 +254,6 @@
 - Modify: `conf/sizes.config` (ASHLAR CPUs per tier), `ROADMAP.md`, `docs/decisions.md`, `CHANGELOG.md`
 
 - [ ] **Step 1:** From the logs, tabulate wall time and phase timings per CPU count. Pick the knee: the smallest CPU count within 15 % of the best time.
-- [ ] **Step 2:** Set ASHLAR `cpus` in `size_medium`, `size_large` and `size_huge` to the knee (never below today's). Keep memory unless the `/usr/bin/time` peak RSS says otherwise. Put one comment per tier citing the measured run.
+- [ ] **Step 2:** Set ASHLAR `cpus` in `size_medium`, `size_large` and `size_huge` to the knee (never below today's). Keep memory unless the `sacct` MaxRSS says otherwise. Put one comment per tier citing the measured run.
 - [ ] **Step 3:** If K79 takes longer than 1 h 57 m (3× its 5 h 50 m baseline), add a ROADMAP item. It names the measured serial floor (parent blend, pyramid) and two next levers: blend weights from tile geometry instead of from the painted mosaic (upstream's FIXME), or approach B for very large images.
 - [ ] **Step 4:** Run `prek run --all-files`. Commit "Ashlar CPUs per tier from test20".

@@ -64,7 +64,7 @@ All fork work on a branch off `histo-qc` in `josenimo/ashlar`
    correction and flips), one well, pyramid OME-TIFF. `--plates` and non-pyramid output fall
    back to serial with a warning. Not aimed upstream now, but kept upstream-friendly.
 3. **One worker pool, work items are tiles.** `jobs` spawn workers start once; each opens its own
-   readers for every cycle file and keeps no tile cache. The parent sends tile indices and the
+   readers (at most 2 open) and a 32-tile cache during alignment. The parent sends tile indices and the
    pickled aligner state (readers re-open from paths); workers return small results. Memory per
    worker is a few tiles plus a JVM, so the worker count is limited by CPUs and I/O, not by
    channel size or `/dev/shm`, and the larger size tiers need no special case.
@@ -74,9 +74,9 @@ All fork work on a branch off `histo-qc` in `josenimo/ashlar`
      serial run exactly.
    - **Assembly:** for each channel, workers read, correct and transform tiles and return them as
      uint16 with their integer positions; the parent pastes them into the one channel array in
-     today's order (results consumed in order), then hands it to the writer. A bounded queue
-     lets workers start the next channel while the writer compresses this one. Peak memory stays
-     near today's (one channel plus a bounded tile buffer).
+     today's order (results consumed in order), then hands it to the writer. No cross-channel
+     queue: the writer's `maxworkers` keeps CPUs busy while it compresses. Peak memory stays near
+     today's (one channel plus a bounded tile buffer).
 4. **One interpolation per tile: deferred.** Tried and reverted (2026-12-10). It also changed the
    alignment thumbnails and left a hard 1-2 px ring at mosaic edges (ex001 ch11 r_blur 0.998),
    for ~12 % local speed. Output stays identical to v1.22.1. Revisit only if cluster timings show
@@ -97,11 +97,9 @@ is deferred. `conf/sizes.config` unchanged unless step 1 numbers say otherwise.
 - **Determinism (local, exemplar-002):** `--jobs 1` vs `--jobs 4` give identical pixel data and
   identical `tiles.csv` / `edges.csv`.
 - **Registration unchanged:** tile positions in `tiles.csv` equal v1.22.1's for exemplar-001/002.
-- **Close enough:** per channel vs v1.22.1, Pearson r ≥ 0.999 after a σ = 1 px Gaussian blur of
-  both images and raw r ≥ 0.99, both reported with the largest absolute difference, on exemplars
-  locally and on the K10a subset (cluster). The blur keeps the gate on structure: one
-  interpolation smooths pixel noise less than two, so near-empty channels drop to raw r ≈ 0.995
-  (ruling 2026-12-10, Task 5).
+- **Same pixels:** with item 4 deferred, output must equal v1.22.1 (`compare_mosaics.py --exact`)
+  on exemplars locally and on the K10a subset and K79 (cluster). The r ≥ 0.99 / blurred r ≥ 0.999
+  gates remain the fallback criterion for any future pixel-changing change.
 - **Readable:** tifffile opens every pyramid level; Bio-Formats `showinf -nopix` parses the
   OME-XML; sopa's `TO_SPATIALDATA` stub-free run on exemplar-002 succeeds.
 - **Speed (cluster, user submits):** K10a subset vs 22–23 min baseline at 4, 8 and 16 CPUs to
