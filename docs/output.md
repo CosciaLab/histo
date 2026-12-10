@@ -435,7 +435,8 @@ shifted mask in 1.x, so their intensities change ([CHANGELOG](https://github.com
     the same polygon before and after: `median_before`, `median_after`, `fraction_zero_after`,
     and `hist2d`, a 32 × 32 histogram of `log1p` means (rows after, columns before) up to
     `log1p_upper`, whose last bin holds everything above. Absent when no channel has a
-    `background`; `{"error": ...}` when the two images' grids differ.
+    `background`; `{"error": "<Type>: <message>"}` when it could not be measured (e.g. the two
+    images' grids differ), with one line in the task's stderr; the run goes on.
   - `region`, on a TMA core: its `{core}_region.json` without the polygons.
 - `qc/{sample}_{method}_qc_report.html`
   - The same metrics rendered for a person, plus the images, in one tab per step: Overview
@@ -446,11 +447,12 @@ shifted mask in 1.x, so their intensities change ([CHANGELOG](https://github.com
     (cell area, cells per patch, the whole image with the segmented region, outline crops, the
     projection inside the crops, a link to the comparison page), H&E (with `use_he`) and Features
     (channels, zero pixels, cycle ratio, nuclei per cell, Nimbus, VirTues). A tab with nothing to
-    show is left out. Self-contained: no external scripts, fonts or network access. Images are
+    show is left out; a tab that fails shows its error in place and adds a critical row to
+    Overview. Self-contained: no external scripts, fonts or network access. Images are
     JPEG; a page over 20 MB is shrunk, never failed, with a note saying so. Every chart has a
     table view beneath it.
 - Stitching and registration QC
-  - Not copied into `qc/`: the report's "Stitching and registration" section reads
+  - Not copied into `qc/`: the report's Preprocessing tab (on a TMA, the slide report's) reads
     `preprocessing/registration/{sample}_ashlar_qc/` (above) and links to its PDF. It shows
     whether every tile pair aligned, whether the mosaic is one connected piece, how many tiles
     each cycle discarded and why, the residual misalignment per cycle, and the cycle overlays.
@@ -467,9 +469,10 @@ shifted mask in 1.x, so their intensities change ([CHANGELOG](https://github.com
     level, the store's `region_of_interest` outlined in yellow, with `scale` and
     `region_area_px` in full-resolution pixels), `backsub` (per subtracted channel: thumbnails
     and two zooms before and after, with their shared display bounds) and `projection` (the
-    projected channels rebuilt inside the crop windows, from `{sample}_projection.json`).
-    `backsub` and `projection` are present only when their inputs were. Absent when
-    `use_qc_images: false`.
+    projected channels rebuilt inside the crop windows, from `{sample}_projection.json`; Cellpose
+    only). `backsub` and `projection` are present only when their inputs were. `overview`,
+    `backsub` or `projection` holds `{"error": "<Type>: <message>"}` when it could not be drawn;
+    the report shows it as a warning. Absent when `use_qc_images: false`.
 - `qc/{slide}_{method}_slide_report.html`
   - **Dearrayed slides only.** The entry point on a TMA: one page for the whole slide, from the
     per-core metrics and the slide's own files, in the same tabs. Overview: totals, the

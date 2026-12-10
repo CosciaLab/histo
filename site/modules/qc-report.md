@@ -36,7 +36,8 @@ The report has one tab per step, in pipeline order:
   cell, matched by marker name.
 - **Segmentation**: the area distribution, the count of tiny cells (below 10 px²), cells per
   patch laid out as the patch grid, and (`use_qc_images`) the whole image, outlines on
-  full-resolution crops across the density range, and what Cellpose saw.
+  full-resolution crops across the density range, and, with `use_projection`, what Cellpose
+  saw.
 - **H&E**, with `use_he`: placement, registration and GrandQC.
 - **Features**: intensity statistics on every pixel of the full-resolution image, zero pixels,
   the nuclear stain across cycles (to see cells lost in later cycles), nuclei per cell, and

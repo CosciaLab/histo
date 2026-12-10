@@ -14,17 +14,18 @@ kept under 20 MB). On a TMA, start with the [slide report](#slide-report). With
 
 The report gives numbers, not a verdict: it sets no thresholds. It has one tab per step of the
 pipeline; a tab with nothing to show is left out. Add the tab's name to the address to open it
-directly, e.g. `…_qc_report.html#segmentation`.
+directly, e.g. `…_qc_report.html#segmentation` (H&E is `#he`). A tab that could not be drawn
+shows the error in its place; the run does not fail for it.
 
-| Tab           | What it shows                                                        | When                                       |
-| ------------- | -------------------------------------------------------------------- | ------------------------------------------ |
-| Overview      | cell count, summary tiles, integrity checks                          | always                                     |
-| Preprocessing | illumination correction (BaSiC), stitching and registration (Ashlar) | whole-slide images; on a TMA, slide report |
-| Dearray       | this core's crop and region                                          | TMA cores                                  |
-| Background    | each subtracted channel before and after                             | `use_backsub`                              |
-| Segmentation  | cell areas, cells per patch, the whole image, outlines, projection   | always; images with `use_qc_images`        |
-| H&E           | placement, registration, artefacts                                   | `use_he`                                   |
-| Features      | channels, nuclear stain across cycles, nuclei per cell, Nimbus       | always                                     |
+| Tab           | What it shows                                                           | When                                       |
+| ------------- | ----------------------------------------------------------------------- | ------------------------------------------ |
+| Overview      | cell count, summary tiles, integrity checks                             | always                                     |
+| Preprocessing | illumination correction (BaSiC), stitching and registration (Ashlar)    | whole-slide images; on a TMA, slide report |
+| Dearray       | this core's crop and region                                             | TMA cores                                  |
+| Background    | each subtracted channel before and after                                | `use_backsub`                              |
+| Segmentation  | cell areas, cells per patch, the whole image, outlines, projection      | always; images with `use_qc_images`        |
+| H&E           | placement, registration, artefacts                                      | `use_he`                                   |
+| Features      | channels, nuclear stain across cycles, nuclei per cell, Nimbus, VirTues | always                                     |
 
 % source: docs/output.md#qc-report
 % source: bin/qc_report.py
@@ -54,6 +55,12 @@ problem.
 | Every patch produced cells                      | a patch found nothing; see [Cells per patch](#cells-per-patch)                       | Segmentation |
 | No marker dominates a channel                   | one marker decides what Cellpose sees; see [Projection](#projection-for-cellpose)    | Segmentation |
 | Background subtraction compared by channel name | before and after could not be paired by marker name                                  | Background   |
+| H&E registration finished                       | registration failed or did not finish; see [H&E](#he-registration)                   | H&E          |
+| H&E registered to this image, not only placed   | the H&E in the store is only roughly aligned                                         | H&E          |
+| H&E placement is unambiguous                    | two whole-slide positions fit almost equally well; check the placement picture       | H&E          |
+| Automatic landmarks found at the stage used     | nothing checked the registration automatically; look at the pictures                 | H&E          |
+| … drawn, … rebuilt                              | a picture could not be made; the error says why                                      | any          |
+| … tab rendered                                  | the tab failed; the error is shown in its place                                      | any          |
 
 On a core of a TMA the tab links to the slide report.
 
@@ -160,11 +167,11 @@ chosen from the densest to the sparsest part of the image. Click to enlarge.
 
 #### Projection for Cellpose
 
-With [`use_projection`](../inputs/parameters-full.md#use_projection) and `use_qc_images`: what
-Cellpose saw, the nuclear channel in magenta and the cell channel in green, for the whole image
-and in the same windows as the overlay, with the outlines. A table per channel lists its markers
-and how often each is the brightest; a warning names a marker that is brightest in over half of
-a channel.
+With [`use_projection`](../inputs/parameters-full.md#use_projection) and `use_qc_images`, in
+the Cellpose report only: what Cellpose saw, the nuclear channel in magenta and the cell channel
+in green, for the whole image and in the same windows as the overlay, with the outlines. A table
+per channel lists its markers and how often each is the brightest; a warning names a marker that
+is brightest in over half of a channel.
 
 - **Bad:** one marker dominates the cell channel; cells without that marker are missed. See
   [Channel projection](../modules/projection.md).
@@ -182,7 +189,8 @@ With [`use_he`](../inputs/parameters-full.md#use_he). How well the H&E was lined
 image, and what the H&E itself looks like.
 
 - **Whole-slide placement** (whole-slide images; on a TMA, in the slide report): the H&E with
-  the mIF placed on it in green. The gap says how clearly this position won over the next best.
+  the mIF placed on it in green. The gap, in the status rows, says how clearly this position won
+  over the next best.
 - **Map used**: how far the alignment got, from rough to fine: `placement only` (the rough
   whole-slide position), `rigid`, `nonrigid` (bent to fit). `placement only` means the
   fine alignment failed or ran out of memory or time, and the H&E in the store is only roughly
@@ -281,6 +289,9 @@ with the same tabs, built from the cores' results:
 - **Background**: a column strongly coloured on every core points at that channel's `exposure`
   in the marker sheet; a row strongly coloured across channels points at one core. Click a core
   to open its Background tab.
+- **H&E**: whether every core's registration finished and went past placement, which cores
+  found no automatic landmarks, and whether the slide's placement is unambiguous. These also
+  appear in Overview.
 - **Cells per core**: a core far below its neighbours lost tissue or failed segmentation;
   inside that core's own report the count has nothing to be compared with.
 - **Channels across cores**: a stain that failed on one core stands out only side by side.
@@ -290,6 +301,7 @@ Then open the reports of the cores it names; each links back to the slide report
 % source: bin/merge_report.py
 % source: bin/qc_html/dearray.py
 % source: bin/qc_html/background.py
+% source: bin/qc_html/he.py
 % source: docs/output.md#qc-report
 
 ## Viewers
