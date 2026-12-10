@@ -212,7 +212,7 @@ def cores_section(cores: list[dict[str, Any]], totals: dict[str, Any]) -> str:
   {totals["n_cores"]} cores, a median of {esc(thousands(totals["median_cells_per_core"]))} each.
   A core well below its neighbours either lost tissue or failed segmentation; neither is
   visible from inside that core's own report, where the count has nothing to be small
-  against. Each core's full report, with its crops and clusters, sits beside this file.</p>
+  against. Each core's full report, with its crops, sits beside this file.</p>
   {chart}
   {
         details(
@@ -470,7 +470,7 @@ def build(slide: str, cores: list[dict[str, Any]], registration: dict[str, Any] 
 {registration_section(registration)}{he_cores_section(cores)}
 
 <footer>Rendered by <code>bin/merge_report.py</code> from {totals["n_cores"]} per-core
-metrics files. Core-specific detail &mdash; segmentation crops, clusters, per-channel
+metrics files. Core-specific detail &mdash; segmentation crops, per-channel
 histograms, patch layout &mdash; stays in each core's own report rather than being
 repeated here. Self-contained: no external scripts, fonts or network access.</footer>
 </div>

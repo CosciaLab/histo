@@ -31,8 +31,6 @@ LIGHT = {
     "wash": "#9ec5f4",
     "heat": ["#86b6ef", "#5598e7", "#2a78d6", "#1c5cab", "#104281"],
     "heat_ink": ["#0b0b0b", "#0b0b0b", "#ffffff", "#ffffff", "#ffffff"],
-    "div": ["#104281", "#2a78d6", "#9ec5f4", "#f0efec", "#f0a3a3", "#d03b3b", "#8f1f1f"],
-    "div_ink": ["#ffffff", "#ffffff", "#0b0b0b", "#0b0b0b", "#0b0b0b", "#ffffff", "#ffffff"],
 }
 
 DARK = {
@@ -48,12 +46,7 @@ DARK = {
     "wash": "#256abf",
     "heat": ["#184f95", "#256abf", "#3987e5", "#6da7ec", "#b7d3f6"],
     "heat_ink": ["#ffffff", "#ffffff", "#0b0b0b", "#0b0b0b", "#0b0b0b"],
-    "div": ["#9ec5f4", "#3987e5", "#1c5cab", "#383835", "#8f1f1f", "#d03b3b", "#f0a3a3"],
-    "div_ink": ["#0b0b0b", "#0b0b0b", "#ffffff", "#ffffff", "#ffffff", "#ffffff", "#0b0b0b"],
 }
-
-# Clustree edges below this share of their source cluster are hidden (count stated in figure).
-MIN_TREE_FLOW = 0.05
 
 # Always paired with a glyph and word: two are below 3:1 contrast on the light surface.
 STATUS = {"good": "#0ca30c", "warning": "#fab219", "critical": "#d03b3b"}
@@ -473,8 +466,6 @@ def css() -> str:
     def block(p: dict[str, Any]) -> str:
         heat = "".join(f"--heat-{i}:{c};" for i, c in enumerate(p["heat"]))
         heat += "".join(f"--heat-ink-{i}:{c};" for i, c in enumerate(p["heat_ink"]))
-        heat += "".join(f"--div-{i}:{c};" for i, c in enumerate(p["div"]))
-        heat += "".join(f"--div-ink-{i}:{c};" for i, c in enumerate(p["div_ink"]))
         return (
             f"--surface:{p['surface']};--plane:{p['plane']};--ink:{p['ink']};"
             f"--ink2:{p['ink2']};--muted:{p['muted']};--grid:{p['grid']};"
@@ -552,15 +543,11 @@ path[tabindex]:focus-visible, rect[tabindex]:focus-visible {{
 .dot {{ width: 10px; height: 10px; border-radius: 50%; display: inline-block; }}
 .gallery {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
   gap: 14px; margin-top: 12px; }}
-.gallery.small {{ grid-template-columns: repeat(auto-fit, minmax(140px, 160px)); }}
 figure {{ margin: 0; }}
 figure img {{ width: 100%; height: auto; display: block; border-radius: 6px;
   border: 1px solid var(--border); background: #000; }}
 figcaption {{ color: var(--ink2); font-size: 12px; margin-top: 5px; }}
 .figsub {{ color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }}
-.snapgroup {{ margin-top: 16px; }}
-.snaphead {{ font-size: 13px; font-weight: 600; }}
-.muted {{ color: var(--muted); font-weight: 400; }}
 details {{ margin-top: 12px; }}
 summary {{ cursor: pointer; color: var(--ink2); font-size: 12px; }}
 .grid2 {{ display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }}
@@ -1476,353 +1463,6 @@ def crops_section(images: dict[str, Any], asset_dir: Path) -> str:
 """
 
 
-def cluster_heatmap(clustering: dict[str, Any]) -> str:
-    """Draw clusters against markers as z-scores on a diverging ramp."""
-    matrix = clustering.get("matrix") or []
-    markers = clustering.get("channels_used") or []
-    clusters = clustering.get("clusters") or []
-    if not matrix or not markers:
-        return ""
-
-    peak = max((abs(v) for row in matrix for v in row), default=1.0) or 1.0
-    cell_w, cell_h, gap = 66.0, 26.0, 2.0
-    # Horizontal labels: rotated ones were clipped.
-    label_w, top_band = 112.0, 26.0
-    width = label_w + len(markers) * (cell_w + gap)
-    height = top_band + len(clusters) * (cell_h + gap)
-
-    out = [
-        f'<svg class="chart" viewBox="0 0 {width:.0f} {height:.0f}" width="100%" '
-        f'height="{height:.0f}" role="img" preserveAspectRatio="xMinYMin meet">'
-    ]
-    for j, marker in enumerate(markers):
-        x = label_w + j * (cell_w + gap) + cell_w / 2
-        out.append(
-            f'<text class="rowlabel" x="{x:.1f}" y="{top_band - 9:.0f}" '
-            f'text-anchor="middle">{esc(marker)}</text>'
-        )
-    for i, cluster in enumerate(clusters):
-        y = top_band + i * (cell_h + gap)
-        size = clustering["cluster_sizes"][i]
-        out.append(
-            f'<text class="rowlabel" x="{label_w - 8:.0f}" y="{y + cell_h / 2 + 4:.1f}" '
-            f'text-anchor="end">{esc(cluster)} ({esc(compact(size))})</text>'
-        )
-        for j, marker in enumerate(markers):
-            value = matrix[i][j]
-            x = label_w + j * (cell_w + gap)
-            step = diverging_step(value, peak)
-            out.append(
-                f'<rect x="{x:.1f}" y="{y:.1f}" width="{cell_w:.1f}" height="{cell_h:.1f}" '
-                f'rx="3" fill="var(--div-{step})" tabindex="0" '
-                f'data-tip="cluster {esc(cluster)} &middot; {esc(marker)}: {value:+.2f}"/>'
-                f'<text class="cellval" x="{x + cell_w / 2:.1f}" y="{y + cell_h / 2 + 4:.1f}" '
-                f'text-anchor="middle" style="fill:var(--div-ink-{step})">{value:+.1f}</text>'
-            )
-    out.append("</svg>")
-    return "".join(out)
-
-
-def diverging_step(value: float, peak: float) -> int:
-    """Return the index (0-6) of the diverging step for a signed value; 3 is the midpoint."""
-    if peak <= 0:
-        return 3
-    fraction = max(-1.0, min(1.0, value / peak))
-    return max(0, min(6, int(round(fraction * 3)) + 3))
-
-
-def diverging_legend() -> str:
-    keys = "".join(
-        f'<span class="key"><span class="sw" style="background:var(--div-{i})"></span>'
-        f"{['much lower', 'lower', 'slightly lower', 'average', 'slightly higher', 'higher', 'much higher'][i]}"
-        f"</span>"
-        for i in range(7)
-    )
-    return f'<div class="legend">{keys}</div>'
-
-
-def cluster_tree_svg(tree: dict[str, Any], chosen: float) -> str:
-    """Draw a clustree: one row per resolution, edges where cells move between clusters.
-
-    Node area and edge width scale with the square root of cell counts.
-    """
-    levels = tree.get("levels") or []
-    edges = [e for e in (tree.get("edges") or []) if e["fraction_of_source"] >= MIN_TREE_FLOW]
-    if not levels:
-        return ""
-
-    row_h, top_pad, left_pad, plot_w = 74.0, 26.0, 74.0, 780.0
-    height = top_pad + row_h * len(levels) + 16
-    width = left_pad + plot_w
-
-    # Position each level, ordering by the dominant parent so branches stay untangled.
-    positions: list[dict[str, float]] = []
-    for i, level in enumerate(levels):
-        if i == 0:
-            order = sorted(
-                level["clusters"],
-                key=lambda c: -level["sizes"][level["clusters"].index(c)],
-            )
-        else:
-            parent_x = positions[i - 1]
-            best_parent = {}
-            for e in edges:
-                if e["level"] != i - 1:
-                    continue
-                key = e["to"]
-                if key not in best_parent or e["n_cells"] > best_parent[key][1]:
-                    best_parent[key] = (e["from"], e["n_cells"])
-            order = sorted(
-                level["clusters"],
-                key=lambda c: (
-                    parent_x.get(best_parent.get(c, ("", 0))[0], plot_w / 2),
-                    -level["sizes"][level["clusters"].index(c)],
-                ),
-            )
-        step = plot_w / (len(order) + 1)
-        positions.append({c: step * (j + 1) for j, c in enumerate(order)})
-
-    peak_size = max((max(level["sizes"]) for level in levels), default=1) or 1
-    peak_flow = max((e["n_cells"] for e in edges), default=1) or 1
-
-    out = [
-        f'<svg class="chart" viewBox="0 0 {width:.0f} {height:.0f}" width="100%" '
-        f'height="{height:.0f}" role="img" preserveAspectRatio="xMinYMin meet">'
-    ]
-    for e in edges:
-        i = e["level"]
-        x1 = left_pad + positions[i][e["from"]]
-        x2 = left_pad + positions[i + 1][e["to"]]
-        y1 = top_pad + row_h * i
-        y2 = top_pad + row_h * (i + 1)
-        stroke = 0.6 + 5.0 * math.sqrt(e["n_cells"] / peak_flow)
-        out.append(
-            f'<line x1="{x1:.1f}" y1="{y1:.1f}" x2="{x2:.1f}" y2="{y2:.1f}" '
-            f'stroke="var(--wash)" stroke-width="{stroke:.1f}" stroke-linecap="round" '
-            f'opacity="0.65"/>'
-        )
-    for i, level in enumerate(levels):
-        y = top_pad + row_h * i
-        is_chosen = abs(level["resolution"] - chosen) < 1e-9
-        label = f"{level['resolution']:g}"
-        # Outside the f-string: nested same-type quotes need Python 3.12; we support 3.11.
-        weight = ' font-weight="600"' if is_chosen else ""
-        marker = " &#9666;" if is_chosen else ""
-        out.append(
-            f'<text class="rowlabel" x="{left_pad - 12:.0f}" y="{y + 4:.1f}" '
-            f'text-anchor="end"{weight}>{esc(label)}{marker}</text>'
-        )
-        for c, size in zip(level["clusters"], level["sizes"], strict=True):
-            x = left_pad + positions[i][c]
-            r = 4.0 + 10.0 * math.sqrt(size / peak_size)
-            out.append(
-                f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{r:.1f}" fill="var(--series)" '
-                f'stroke="var(--surface)" stroke-width="2" tabindex="0" '
-                f'data-tip="resolution {esc(label)} &middot; cluster {esc(c)} &middot; '
-                f'{esc(thousands(size))} cells"/>'
-            )
-    out.append(f'<text class="axistitle" x="0" y="{top_pad - 14:.0f}">resolution</text>')
-    out.append("</svg>")
-    return "".join(out)
-
-
-def sweep_table(sweep: list[dict[str, Any]], chosen: float) -> str:
-    rows = []
-    for row in sweep:
-        mark = " &#9666; used" if abs(row["resolution"] - chosen) < 1e-9 else ""
-        rows.append(
-            [
-                f"{row['resolution']:g}{mark}",
-                str(row["n_clusters"]),
-                "&mdash;" if row["silhouette"] is None else f"{row['silhouette']:.3f}",
-                "&mdash;" if row.get("stability") is None else f"{row['stability']:.3f}",
-            ]
-        )
-    return table(["Resolution", "Clusters", "Mean silhouette", "Stability (ARI)"], rows)
-
-
-def clustering_section(images: dict[str, Any], asset_dir: Path) -> str:
-    clustering = images.get("clustering")
-    if not clustering:
-        return ""
-    excluded = clustering.get("excluded_channels") or []
-    # Per-channel exclusion reasons, when qc_images recorded them.
-    excluded_why = clustering.get("excluded_channels_why") or {}
-    if excluded_why:
-        excluded_note = (
-            "Excluded from clustering: "
-            + esc(", ".join(f"{name} ({why})" for name, why in excluded_why.items()))
-            + (
-                " &mdash; none of these separates cell types, so all would pull the graph "
-                "toward staining intensity instead."
-            )
-        )
-    elif excluded:
-        excluded_note = (
-            f"Excluded from clustering: {esc(', '.join(excluded))} &mdash; background channels are an "
-            f"instrument reading rather than a phenotype, and nuclear stain is in every cell by "
-            f"construction, so neither separates cell types."
-        )
-    else:
-        excluded_note = ""
-
-    rows = [
-        [
-            esc(c),
-            thousands(clustering["cluster_sizes"][i]),
-            f"{clustering['cluster_sizes'][i] / max(1, clustering['n_cells_clustered']) * 100:.1f}%",
-            esc(clustering["top_marker"][i])
-            if clustering.get("top_marker_above_average", [True] * 99)[i]
-            else "none above average",
-        ]
-        for i, c in enumerate(clustering["clusters"])
-    ]
-    unmeasured = clustering.get("n_cells_unmeasured", 0)
-    subsample_note = (
-        f" Clustered on a random {thousands(clustering['n_cells_clustered'])}-cell subsample of the "
-        f"{thousands(clustering['n_cells_total'] - unmeasured)} measured cells, because the neighbour graph "
-        f"costs minutes at full size and cluster structure does not sharpen past a few tens of thousands."
-        if clustering.get("subsampled")
-        else ""
-    )
-    if unmeasured:
-        subsample_note += f" {thousands(unmeasured)} cells cover no pixel centre, so have no intensities, and are not clustered."
-
-    tree_block = ""
-    if clustering.get("tree") and clustering.get("sweep"):
-        chosen = clustering["resolution"]
-        by_word = clustering.get("resolution_chosen_by", "stability")
-        floor = clustering.get("stability_floor", 0.9)
-        all_edges = clustering["tree"].get("edges") or []
-        n_all = len(all_edges)
-        n_thin = sum(1 for e in all_edges if e["fraction_of_source"] < MIN_TREE_FLOW)
-        best_stab = max(
-            (r["stability"] for r in clustering["sweep"] if r.get("stability") is not None),
-            default=None,
-        )
-        if by_word == "requested":
-            how = f"pinned to {chosen:g} by hand"
-        elif by_word == "stability_fallback":
-            how = (
-                f"set to {chosen:g}, the most stable resolution on offer &mdash; but note that "
-                f"<strong>no resolution here cleared the bar</strong>. The best agreement across "
-                f"seeds was {best_stab:.3f} against a floor of {floor:g}, so no partition of this "
-                f"slide is reproducible: read these clusters as a summary of the staining, not as "
-                f"cell types"
-            )
-        else:
-            how = (
-                f"chosen as {chosen:g}: the finest resolution whose partition still agrees with "
-                f"itself across a change of random seed, at an adjusted Rand of {floor:g} or better"
-            )
-        tree_block = f"""
-<h3>How resolution changes the answer</h3>
-<p class="note">Each row is one Leiden resolution over the same neighbour graph, and an
-edge is cells moving from a cluster to a cluster below it. Clean branching means a
-resolution is subdividing groups that already existed; edges that cross and re-merge mean
-membership is being rearranged, which is where the extra clusters stop refining anything.
-Resolution was {how}.</p>
-<p class="note">Two criteria are reported and only one decides. <strong>Silhouette</strong>
-measures how separated the clusters are, and on real data it falls monotonically as
-resolution rises, so maximising it would always return the coarsest option and it is shown for
-reference only. <strong>Stability</strong> is how much the partition agrees with itself when
-the random seed changes, as adjusted Rand: a resolution reflecting real structure lands on
-the same answer regardless, while one that has gone too fine is cutting an arbitrary line
-through a continuum and the line moves. Taking the finest resolution that is still stable
-answers &ldquo;how much detail does the data support&rdquo; without either criterion's bias.
-It is still a default, not a verdict &mdash; pin one with <code>--resolution</code>.</p>
-{cluster_tree_svg(clustering["tree"], chosen)}
-<p class="figsub">Edges carrying under {MIN_TREE_FLOW:.0%} of their source cluster are not
-drawn: {n_thin} of {n_all} would be, and at high resolution they bury the branching.</p>
-{details("Show the sweep as a table", sweep_table(clustering["sweep"], chosen))}
-<h3>Marker profile at resolution {chosen:g}</h3>
-"""
-
-    snapshots = images.get("snapshots") or []
-    by_cluster: dict[str, list[dict[str, Any]]] = {}
-    for s in snapshots:
-        by_cluster.setdefault(str(s["cluster"]), []).append(s)
-
-    snap_blocks = []
-    for i, cluster in enumerate(clustering["clusters"]):
-        figs = []
-        for s in by_cluster.get(str(cluster), []):
-            path = asset_dir / s["file"]
-            if path.exists():
-                figs.append(
-                    figure(
-                        inline_png(path),
-                        f"cell {thousands(s['cell_index'])}",
-                        f"{s['width']}&times;{s['height']} px",
-                    )
-                )
-        if figs:
-            snap_blocks.append(
-                f'<div class="snapgroup"><div class="snaphead">Cluster '
-                f"{esc(cluster)} &middot; "
-                + (
-                    f"{esc(clustering['top_marker'][i])}"
-                    if clustering.get("top_marker_above_average", [True] * 99)[i]
-                    else f"no marker above average, showing {esc(clustering['top_marker'][i])}"
-                )
-                + f' <span class="muted">({esc(compact(clustering["cluster_sizes"][i]))} cells)'
-                f'</span></div><div class="gallery small">{"".join(figs)}</div></div>'
-            )
-
-    counts = [len(v) for v in by_cluster.values()]
-    per_cluster = f"{max(counts)} cells" if counts else "Cells"
-    snap_section = ""
-    if snap_blocks:
-        snap_section = f"""
-<section>
-  <h2>Representative cells per cluster</h2>
-  <p class="note">{per_cluster} per cluster, each among the nearest to its cluster's centre
-  in marker space rather than the brightest &mdash; the brightest cell is usually the most
-  extreme, which is the opposite of representative. Each is shown in its cluster's own
-  top marker (<span style="color:#b5179e"><strong>magenta</strong></span>) &mdash; or,
-  where no marker is above the slide average, its least-negative one, said so &mdash; over the
-  nuclear stain (<span style="color:#1a7f37"><strong>green</strong></span>), with the
-  segmentation boundary in white &mdash; except the cell the row is about, which is
-  outlined in <span style="color:#a68000"><strong>yellow</strong></span> and drawn thicker,
-  because otherwise every outlined cell in the frame looks equally like the subject. Click
-  any image to enlarge it. If a cluster's cells do not look like its marker profile claims,
-  the cluster is an artefact.</p>
-  {"".join(snap_blocks)}
-</section>
-"""
-
-    return f"""
-<section>
-  <h2>Cell clusters by marker intensity</h2>
-  <p class="note">Leiden on arcsinh-transformed mean intensities, then scaled per marker.
-  {
-        f"One cofactor of {clustering['arcsinh_cofactor']:g} for every channel."
-        if clustering.get("arcsinh_cofactor")
-        else "The arcsinh cofactor is derived per channel from the median of its positive "
-        "values, which is where that channel's noise ends: channels can differ by orders of "
-        "magnitude in absolute intensity, so a single cofactor would compress some almost not "
-        "at all and others into a straight line, biasing the distances before Leiden starts."
-    }
-  arcsinh rather than log because background subtraction leaves many exact zeros and log
-  would need an invented pseudocount. No spatial information is used, so these groups are
-  a statement about the staining alone: a run whose markers did not work collapses into
-  one undifferentiated cluster, which nothing else in this report would show. Values are
-  standard deviations from each marker's slide-wide mean.{subsample_note}
-  {excluded_note}</p>
-  {tree_block}
-  {diverging_legend()}
-  {cluster_heatmap(clustering)}
-  {
-        details(
-            "Show as table",
-            table(["Cluster", "Cells", "Share", "Top marker"], rows),
-        )
-    }
-</section>
-{snap_section}
-"""
-
-
 def build(
     metrics: dict[str, Any],
     images: dict[str, Any] | None = None,
@@ -2034,8 +1674,6 @@ def build(
 {patch_block}
 
 {crops_section(images, asset_dir) if images and asset_dir else ""}
-
-{clustering_section(images, asset_dir) if images and asset_dir else ""}
 
 <footer>Rendered by <code>bin/qc_report.py</code> from
 <code>{esc(metrics["sample"])}</code> metrics. Self-contained: no external scripts,

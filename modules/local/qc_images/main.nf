@@ -1,5 +1,5 @@
 process QC_IMAGES {
-    // Separate from QC_METRICS because it is slow (neighbour graph, polygon rasterising).
+    // Separate from QC_METRICS because it is slow (polygon rasterising).
     label "process_medium"
     tag "${meta.sample}:${meta.method}"
 
@@ -12,7 +12,7 @@ process QC_IMAGES {
     tuple val(meta), path(sdata_path), path(markers)
 
     output:
-    // A directory, since the number of PNGs depends on the number of clusters.
+    // A directory, since the number of crops depends on how many windows hold cells.
     tuple val(meta), path("${meta.sample}_${meta.method}_qc_images"), emit: images
     path "versions.yml"                                             , emit: versions
 
@@ -31,8 +31,6 @@ process QC_IMAGES {
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":
         python: \$(python --version | sed 's/Python //')
-        scanpy: \$(python -c "import scanpy; print(scanpy.__version__)")
-        igraph: \$(python -c "import igraph; print(igraph.__version__)")
         geopandas: \$(python -c "import geopandas; print(geopandas.__version__)")
     END_VERSIONS
     """
@@ -46,8 +44,6 @@ process QC_IMAGES {
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":
         python: stub
-        scanpy: stub
-        igraph: stub
         geopandas: stub
     END_VERSIONS
     """

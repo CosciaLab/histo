@@ -190,10 +190,10 @@ class TestBuild:
         assert "&amp;" not in build("exemplar-002", exemplar_cores())
 
     def test_core_specific_detail_is_left_out(self):
-        """The whole point of a slide view: crops, clusters and patch layouts stay
+        """The whole point of a slide view: crops and patch layouts stay
         in the per-core reports rather than being repeated four times."""
         page = build("exemplar-002", exemplar_cores())
-        for absent in ["Segmentation crops", "Cluster", "clustree", "Patch (x, y)"]:
+        for absent in ["Segmentation crops", "Patch (x, y)"]:
             assert absent not in page
 
     def test_channel_spread_is_computed_across_cores(self):

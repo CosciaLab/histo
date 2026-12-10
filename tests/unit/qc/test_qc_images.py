@@ -1,17 +1,15 @@
 """Window selection, intensity scaling and compositing.
 
 The parts of qc_images.py that decide *what* gets shown and *how bright*, which are
-the parts that can be wrong without looking wrong. Clustering and polygon drawing are
-not here: they need scanpy and PIL and are exercised against the real store.
+the parts that can be wrong without looking wrong. Polygon drawing is not here: it
+needs PIL and is exercised against the real store.
 """
 
 import numpy as np
 import pytest
 from qc_images import (
     boundaries_name,
-    clustering_exclusions,
     composite,
-    measured_sample,
     pick_windows,
     select_nuclear_channels,
     stretch,
@@ -211,64 +209,6 @@ class TestSelectNuclearChannels:
         assert how == "channel_role 'dna'"
 
 
-class TestClusteringExclusions:
-    def test_nuclear_autofluorescence_and_blank_all_held_out(self):
-        rows = _rows(
-            ("DNA_6", "dna", "nuclear", None),
-            ("AF_Cy5", "autofluorescence", None, None),
-            ("Empty_FITC", "blank", None, None),
-            ("CD45", "marker", "membrane", None),
-        )
-        got = clustering_exclusions(["DNA_6"], rows)
-        assert set(got) == {"DNA_6", "AF_Cy5", "Empty_FITC"}
-        assert "CD45" not in got
-
-    def test_blank_channel_was_previously_missed(self):
-        """The regression this half fixes.
-
-        A blank channel that no other channel names as its background was clustered
-        on, so an all-but-empty channel could define a cluster of its own. Only
-        `channel_role` catches it.
-        """
-        rows = _rows(("Empty_FITC", "blank", None, None), ("CD45", "marker", None, None))
-        assert "Empty_FITC" in clustering_exclusions([], rows)
-
-    def test_autofluorescence_caught_without_a_background_reference(self):
-        """Previously only excluded if some other channel pointed at it."""
-        rows = _rows(("AF_Cy5", "autofluorescence", None, None), ("CD45", "marker", None, None))
-        assert "AF_Cy5" in clustering_exclusions([], rows)
-
-    def test_background_column_still_honoured(self):
-        """A sheet with no roles must keep working the way it used to."""
-        rows = [
-            {"channel_number": 1, "cycle_number": 1, "marker_name": "AF", "background": None},
-            {"channel_number": 2, "cycle_number": 1, "marker_name": "CD45", "background": "AF"},
-        ]
-        assert "AF" in clustering_exclusions([], rows)
-
-    def test_reason_is_recorded_per_channel(self):
-        rows = _rows(
-            ("DNA_6", "dna", None, None),
-            ("AF_Cy5", "autofluorescence", None, None),
-            ("CD45", "marker", None, "AF_Cy5"),
-        )
-        got = clustering_exclusions(["DNA_6"], rows)
-        assert got["DNA_6"] == "nuclear stain"
-        assert got["AF_Cy5"] == "channel_role 'autofluorescence'"
-
-    def test_first_reason_wins(self):
-        """A nuclear channel also named as a background stays labelled nuclear.
-
-        setdefault rather than assignment, so the reason a reader sees is the one
-        that actually decided it.
-        """
-        rows = _rows(("DNA_6", "dna", None, None), ("CD45", "marker", None, "DNA_6"))
-        assert clustering_exclusions(["DNA_6"], rows)["DNA_6"] == "nuclear stain"
-
-    def test_no_sheet_excludes_only_the_nuclear_channels(self):
-        assert clustering_exclusions(["DAPI"], None) == {"DAPI": "nuclear stain"}
-
-
 class TestBoundariesName:
     @pytest.mark.parametrize("region", ["instanseg_cells", "cellpose_nuclei", "cellpose_boundaries"])
     def test_is_the_tables_region(self, region):
@@ -285,30 +225,3 @@ class TestBoundariesName:
     def test_region_absent_from_store_is_an_error(self):
         with pytest.raises(ValueError, match="'t'.*gone_cells"):
             boundaries_name(["gone_cells"], "t", ["a"])
-
-
-class TestMeasuredSample:
-    def test_unmeasured_rows_are_left_out(self):
-        """A cell covering no pixel centre has NaN means, which clustering cannot take."""
-        x = np.array([[1.0, 2.0], [np.nan, np.nan], [3.0, 4.0]])
-        assert measured_sample(x, max_cells=0).tolist() == [0, 2]
-
-    def test_subsample_draws_from_measured_rows_only(self):
-        x = np.ones((10, 2))
-        x[::2] = np.nan
-        sample = measured_sample(x, max_cells=3)
-        assert len(sample) == 3 and all(i % 2 == 1 for i in sample)
-        assert sample.tolist() == sorted(sample.tolist())
-
-    def test_no_measured_row_is_a_named_error(self):
-        """Raised before scanpy is imported, so this runs without it."""
-        from qc_images import cluster_cells
-
-        x = np.full((4, 2), np.nan)
-        with pytest.raises(ValueError, match="no cell has a mean intensity in every channel"):
-            cluster_cells(x, ["a", "b"], ["a", "b"], cofactor=1.0, resolutions=[0.5], max_cells=0)
-
-    def test_same_draw_as_before_when_every_row_is_measured(self):
-        """Index order of the old draw, so pinned resolutions on existing runs still apply."""
-        want = np.sort(np.random.default_rng(0).choice(100, size=10, replace=False))
-        assert measured_sample(np.ones((100, 2)), max_cells=10).tolist() == want.tolist()
