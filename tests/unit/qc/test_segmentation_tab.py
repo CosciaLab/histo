@@ -77,6 +77,7 @@ def test_projection_tables_and_images(tmp_path):
     assert "<caption>nuclear</caption>" in t.body and "<caption>cell</caption>" in t.body
     assert "Empty" in t.body  # left out as constant
     assert t.body.count("@@img") == 2  # preview and one crop
+    assert "Projection, whole image" in t.body  # not a second "Whole image" heading
     assert "brightest marker" not in t.body
 
 

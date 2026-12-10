@@ -214,7 +214,9 @@ def projection_section(proj: dict[str, Any], asset_dir: Path, budget: ImageBudge
     if proj.get("preview") and (asset_dir / proj["preview"]).exists():
         figs.append(
             figure(
-                budget.add(asset_dir / proj["preview"]), "Whole image", "nuclear magenta &middot; cell green"
+                budget.add(asset_dir / proj["preview"]),
+                "Projection, whole image",
+                "nuclear magenta &middot; cell green",
             )
         )
     for c in proj.get("crops") or []:
