@@ -82,9 +82,9 @@ All fork work on a branch off `histo-qc` in `josenimo/ashlar`
    commit that changes pixels.
 5. **Writer threads.** Pass `maxworkers=jobs` to every `tiff.write`. tifffile's default counts the
    node's CPUs, not the task's.
-6. **UUID blanking in place.** Replace the module's `sed -i` over the whole file with an in-place
-   same-length overwrite of the OME-XML in the first IFD (fork CLI flag or a small step in the
-   module; builder's call). Same bytes as today's `sed` result in that region.
+6. **Stable UUID instead of `sed`.** The fork writes a UUID derived from the output filename
+   (`--fixed-uuid`; tifffile accepts `metadata["UUID"]`), so the module drops its `sed -i` pass
+   over the whole file. Same purpose: reproducible output.
 7. **Image.** Tag `v1.22.2+histo`, push `docker.io/josenimo/ashlar:1.22.2`; record the digest.
 
 Pipeline (`feat/ashlar-parallel`): module container bump and `--jobs ${task.cpus}`, drop the `sed`,
@@ -114,4 +114,4 @@ is deferred. `conf/sizes.config` unchanged unless step 1 numbers say otherwise.
 ## Left to the builder
 
 Exactly which aligner state is pickled to workers; queue bounds; whether a later cycle whose
-angle is 0 skips the transform; exact log format; where UUID blanking lives (item 6).
+angle is 0 skips the transform; exact log format.
