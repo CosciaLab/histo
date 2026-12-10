@@ -450,6 +450,17 @@ class TestBeforePairing:
         assert m["channels"]["per_channel"]["A"]["before"]["max"] == 10
         json.dumps(m)
 
+    def test_removed_read_from_the_image_labels(self, tmp_path):
+        """The pairs index the image by its labels, so `removed` must name channels from them too."""
+        store, tif = three_channel_before(tmp_path)
+        root = zarr.open_group(str(store / "tables" / "cellpose_table"), mode="r+")
+        del root["var/marker"]
+        write_strings(root, "var/marker", ["A", "B2"] * 2, "categorical")
+        rows = sheet_rows(("A", "AF"), ("AF", None), ("B", "AF"))
+        m = collect(store, table="cellpose_table", min_cell_area=1.0, before_image=tif, original_rows=rows)
+        assert m["channels"]["table_names"] == ["A", "B2"]
+        assert m["before"]["removed"] == ["AF"]
+
     def test_count_mismatch_records_error_not_crash(self, tmp_path):
         store, tif = three_channel_before(tmp_path)
         rows = sheet_rows(("A", "AF"), ("AF", None), ("B", "AF"), ("C", None))

@@ -837,7 +837,8 @@ def collect(
                 f"has {len(before_hists)} channels, so its channels cannot be named and paired."
             )
         elif original_rows is not None:
-            out["before"]["removed"] = [n for n in before_names if n not in channel_names]
+            # The image's own labels, as backsub_pairs reads them, so the two always agree.
+            out["before"]["removed"] = [n for n in before_names if n not in image_labels]
             for name, hist in zip(before_names, before_hists, strict=True):
                 if name in out["channels"]["per_channel"]:
                     out["channels"]["per_channel"][name]["before"] = channel_metrics(hist, before_max)
