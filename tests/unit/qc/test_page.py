@@ -44,7 +44,9 @@ def test_stub_images_render(tmp_path):
 def test_core_links_back_to_slide():
     html = build(minimal_metrics(), slide_report="S_cellpose_slide_report.html")
     assert 'href="S_cellpose_slide_report.html"' in panel(html, "overview")
-    assert "slide_report" not in build(minimal_metrics())
+    # The link's markup, not just its file name, is absent on a whole-slide report.
+    alone = panel(build(minimal_metrics()), "overview")
+    assert "<a href" not in alone and "slide report" not in alone
 
 
 def test_slide_links_each_core():

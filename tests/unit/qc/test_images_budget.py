@@ -5,6 +5,7 @@ import io
 import re
 
 import numpy as np
+import pytest
 from PIL import Image
 from qc_html.images import ImageBudget
 
@@ -47,3 +48,32 @@ def test_no_note_when_under_limit():
     html = b.resolve("@@budget-note@@" + b.add(np.zeros((50, 50), dtype=np.uint8)))
     assert b.shrunk is None
     assert "shrunk" not in html and "@@budget-note@@" not in html
+
+
+def test_unreadable_image_becomes_a_note(tmp_path):
+    bad = tmp_path / "broken.png"
+    bad.write_bytes(b"not a png")
+    b = ImageBudget()
+    html = b.resolve(f'<figure><img src="{b.add(bad)}" alt="x"></figure>{b.add(np.zeros((4, 4), np.uint8))}')
+    assert "image could not be read: broken.png" in html
+    assert "<img" not in html and "@@img" not in html and len(decode(html)) == 1
+
+
+def test_add_rejects_other_inputs():
+    b = ImageBudget()
+    for bad in (np.zeros((4, 4), np.float32), np.zeros((4, 4), np.uint16), 3, b"bytes"):
+        with pytest.raises(ValueError):
+            b.add(bad)
+
+
+def test_stderr_line_when_still_over_limit(capsys):
+    b = ImageBudget(limit_bytes=1_000)
+    b.resolve(b.add(np.random.default_rng(0).integers(0, 255, (600, 600, 3), dtype=np.uint8)))
+    err = capsys.readouterr().err
+    assert len(err.strip().splitlines()) == 1 and "over the" in err
+
+
+def test_no_stderr_under_limit(capsys):
+    b = ImageBudget()
+    b.resolve(b.add(np.zeros((10, 10), np.uint8)))
+    assert capsys.readouterr().err == ""
