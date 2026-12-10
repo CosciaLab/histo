@@ -338,3 +338,129 @@ def heat_legend(upper: int) -> str:
         f"no cells</span>"
     )
     return f'<div class="legend">{zero}{swatches}</div>'
+
+
+def _level(v: float) -> str:
+    """An intensity for a tick or tooltip: one decimal below 10, whole numbers above."""
+    return "0" if v == 0 else f"{v:.1f}" if v < 10 else thousands(v)
+
+
+def density_heatmap(hist2d: list[list[int]], upper: float, x_label: str, y_label: str) -> str:
+    """Draw a before/after 2D histogram (rows = after bin, cols = before bin) on log1p axes.
+
+    Bin edges are expm1 of an even log1p grid up to `upper`; the last bin is open-ended.
+    Counts are log-scaled onto the heat ramp, and the dashed diagonal is no change.
+    """
+    n = len(hist2d)
+    if not n:
+        return ""
+    edges = [math.expm1(upper * i / n) for i in range(n + 1)]
+    cell = 9  # whole pixels keep a 32 x 32 grid crisp
+    plot = n * cell
+    left, top, right, bottom = 48, 20, 12, 38
+    total_w, total_h = left + plot + right, top + plot + bottom
+    peak = max((c for row in hist2d for c in row), default=0)
+
+    def span(i: int) -> str:
+        return f" ≥ {_level(edges[i])}" if i == n - 1 else f" {_level(edges[i])} to {_level(edges[i + 1])}"
+
+    out = [
+        f'<svg class="chart" viewBox="0 0 {total_w} {total_h}" width="{total_w}" height="{total_h}" role="img">'
+    ]
+    for i, row in enumerate(hist2d):
+        for j, c in enumerate(row):
+            if not c:
+                continue
+            step = min(4, int(math.log1p(c) / math.log1p(peak) * 5))
+            tip = f"before{span(j)}, after{span(i)}: {thousands(c)} cell{'' if c == 1 else 's'}"
+            # Hover only: a tab stop per bin would bury the page; the numbers are in the table.
+            out.append(
+                f'<rect x="{left + j * cell}" y="{top + (n - 1 - i) * cell}" width="{cell - 1}" '
+                f'height="{cell - 1}" fill="var(--heat-{step})" data-tip="{esc(tip)}"/>'
+            )
+    out.append(
+        f'<line x1="{left}" y1="{top + plot}" x2="{left + plot}" y2="{top}" stroke="var(--ink2)" '
+        f'stroke-width="1" stroke-dasharray="3 3" pointer-events="none"/>'
+        f'<line x1="{left}" y1="{top + plot}" x2="{left + plot}" y2="{top + plot}" stroke="var(--axis)"/>'
+        f'<line x1="{left}" y1="{top}" x2="{left}" y2="{top + plot}" stroke="var(--axis)"/>'
+    )
+    for k in range(0, n + 1, max(1, n // 4)):
+        label = esc(_level(edges[k]) + ("+" if k == n else ""))
+        x, y = left + k * cell, top + plot - k * cell
+        out.append(
+            f'<text class="tick" x="{x}" y="{top + plot + 14}" text-anchor="middle">{label}</text>'
+            f'<text class="tick" x="{left - 5}" y="{y + 4}" text-anchor="end">{label}</text>'
+        )
+    out.append(
+        f'<text class="axistitle" x="{left + plot / 2:.0f}" y="{total_h - 4}" text-anchor="middle">'
+        f"{esc(x_label)}</text>"
+        f'<text class="axistitle" x="0" y="11">{esc(y_label)}</text>'
+    )
+    out.append("</svg>")
+    return "".join(out)
+
+
+def matrix_heatmap(
+    rows: list[str],
+    cols: list[str],
+    values: list[list[float | None]],
+    fmt,
+    row_hrefs: list[str] | None = None,
+) -> str:
+    """Draw a value per row and column on the heat ramp, with its legend; None is an empty outline.
+
+    Cells keep a fixed size and the chart scrolls sideways, so 40+ columns stay legible.
+    """
+    if not rows or not cols:
+        return ""
+    cell, gap, char = 22, 2, 6.5  # char: rough 11px glyph width, to fit labels
+    label_w = round(max(len(r) for r in rows) * char) + 10
+    rise = round(max(len(c) for c in cols) * char * 0.71)  # labels at 45 degrees
+    top = rise + 10
+    plot_w, plot_h = len(cols) * cell, len(rows) * cell
+    total_w = label_w + plot_w + max(0, rise - cell // 2) + 6
+    total_h = top + plot_h + 2
+    present = [v for row in values for v in row if v is not None]
+    upper = max(present, default=0.0)
+
+    out = [
+        f'<svg class="chart" viewBox="0 0 {total_w} {total_h}" width="{total_w}" height="{total_h}" role="img">'
+    ]
+    for j, c in enumerate(cols):
+        x = label_w + j * cell + cell / 2
+        out.append(
+            f'<text class="rowlabel" x="{x:.0f}" y="{top - 6}" transform="rotate(-45 {x:.0f} {top - 6})">'
+            f"{esc(c)}</text>"
+        )
+    for i, (r, row) in enumerate(zip(rows, values, strict=True)):
+        y = top + i * cell
+        label = f'<text class="rowlabel" x="{label_w - 8}" y="{y + cell / 2 + 4:.0f}" text-anchor="end"'
+        if row_hrefs:
+            out.append(
+                f'<a href="{esc(row_hrefs[i])}">{label} style="fill:var(--series)">{esc(r)}</text></a>'
+            )
+        else:
+            out.append(f"{label}>{esc(r)}</text>")
+        for j, v in enumerate(row):
+            x = label_w + j * cell
+            size = cell - gap
+            if v is None:
+                out.append(
+                    f'<rect x="{x}" y="{y}" width="{size}" height="{size}" rx="2" fill="none" '
+                    f'stroke="var(--axis)" tabindex="0" data-tip="{esc(f"{r}, {cols[j]}: not measured")}"/>'
+                )
+                continue
+            step = heat_class(v, upper) if upper > 0 else 0
+            out.append(
+                f'<rect x="{x}" y="{y}" width="{size}" height="{size}" rx="2" fill="var(--heat-{step})" '
+                f'tabindex="0" data-tip="{esc(f"{r}, {cols[j]}: {fmt(v)}")}"/>'
+            )
+    out.append("</svg>")
+    swatches = "".join(
+        f'<span class="key"><span class="sw" style="background:var(--heat-{i})"></span>'
+        f"{esc(fmt(upper * i / 5))}&ndash;{esc(fmt(upper * (i + 1) / 5))}</span>"
+        for i in range(5)
+    )
+    if len(present) < sum(len(row) for row in values):
+        swatches += '<span class="key"><span class="sw" style="border:1px solid var(--axis)"></span>not measured</span>'
+    return f'<div class="legend">{swatches}</div><div style="overflow-x:auto">{"".join(out)}</div>'

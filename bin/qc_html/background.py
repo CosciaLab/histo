@@ -1,19 +1,26 @@
-"""Background subtraction, before and after."""
+"""Background subtraction, before and after: per channel on a core, cores × channels on a slide."""
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
-from qc_html.fmt import esc
-from qc_html.overview import core_label
-from qc_html.page import CoreContext, SlideContext, Tab, table
+from qc_html.charts import density_heatmap, matrix_heatmap
+from qc_html.fmt import compact, esc
+from qc_html.images import ImageBudget
+from qc_html.overview import core_label, core_report, rollup
+from qc_html.page import CoreContext, SlideContext, Tab, details, figure, status_row, table
+
+CHECK = "Background subtraction compared by channel name"
+
+CELLS_NOTE = """Each cell's mean intensity inside its outline, before (across) and after (up)
+  subtraction, on log axes; darker squares hold more cells. The dashed line is no change.
+  Subtraction lowers values, so cells fall below the line; the bottom row is cells pushed to
+  zero, whose signal was removed with the background."""
 
 
-def backsub_section(cores: list[dict[str, Any]]) -> str:
-    """Render zero-pixel fraction before and after background subtraction, per core.
-
-    Returns an empty string unless the metrics carry a "before" block.
-    """
+def zero_pixel_table(cores: list[dict[str, Any]]) -> str:
+    """Zero-pixel fraction before and after subtraction, per channel per core; "" without "before"."""
     have = [c for c in cores if "before" in c]
     if not have:
         return ""
@@ -32,24 +39,148 @@ def backsub_section(cores: list[dict[str, Any]]) -> str:
             per_core.append(f"{m['before']['fraction_zero'] * 100:.1f}% → {m['fraction_zero'] * 100:.1f}%")
         rows.append([esc(n), esc(have[0]["channels"]["per_channel"][n].get("role", "—")), *per_core])
     return f"""
-<section>
-  <h2>Background subtraction, before and after</h2>
   <p class="note">Zero-valued pixels before and after subtraction, per channel per core.
   Subtraction clips at zero, so pixels driven to zero are signal it removed. A channel
   used only as background is never subtracted and should not move at all. A channel
   driven almost entirely to zero has been subtracted away rather than corrected &mdash;
   and seeing that on every core at once is what separates a wrong exposure in the marker
   sheet from one bad core.</p>
-  {table(["Channel", "Role", *[esc(core_label(c)) for c in have]], rows)}
+  {table(["Channel", "Role", *[esc(core_label(c)) for c in have]], rows)}"""
+
+
+def pct(fraction: float) -> str:
+    return f"{fraction * 100:.1f}%"
+
+
+def core_check(before: dict[str, Any]) -> str:
+    if "error" in before:
+        return status_row(CHECK, False, before["error"])
+    if before.get("matched_by") == "position":
+        return status_row(CHECK, False, "paired by position: no original marker sheet", warn=True)
+    return status_row(CHECK, True, "paired by marker_name")
+
+
+def channel_images(ch: dict[str, Any], asset_dir: Path, budget: ImageBudget) -> str:
+    """Before on the top row, after below: the whole image, then each zoom."""
+    cols = [("Whole image", ch["before"], ch["after"], "")] + [
+        (f"Zoom {k + 1}", z["before"], z["after"], f"({z['x0']:,}, {z['y0']:,}) &middot; {z['size']} px")
+        for k, z in enumerate(ch.get("zooms") or [])
+    ]
+    figs = [figure(budget.add(asset_dir / b), f"{name}, before", sub) for name, b, _, sub in cols]
+    figs += [figure(budget.add(asset_dir / a), f"{name}, after", sub) for name, _, a, sub in cols]
+    return (
+        f'<div style="flex:1 1 420px;display:grid;grid-template-columns:repeat({len(cols)},1fr);'
+        f'gap:10px;max-width:{len(cols) * 180}px">{"".join(figs)}</div>'
+    )
+
+
+def channel_block(
+    name: str, cells: dict[str, Any] | None, ch: dict[str, Any] | None, ctx: CoreContext
+) -> str:
+    line = (
+        f"median {compact(cells['median_before'])} → {compact(cells['median_after'])}; "
+        f"{pct(cells['fraction_zero_after'])} of cells pushed to zero"
+        if cells
+        else "Per-cell comparison not measured"
+    )
+    shown = (
+        f" Before and after share one display range, "
+        f"{compact(ch['display_min'])}&ndash;{compact(ch['display_max'])}."
+        if ch
+        else ""
+    )
+    chart = (
+        density_heatmap(cells["hist2d"], cells["log1p_upper"], "mean before", "mean after") if cells else ""
+    )
+    images = channel_images(ch, ctx.asset_dir, ctx.budget) if ch and ctx.asset_dir else ""
+    return f"""
+<section>
+  <h2>{esc(name)}</h2>
+  <p class="note">{esc(line)}.{shown}</p>
+  <div style="display:flex;flex-wrap:wrap;gap:22px;align-items:flex-start">{chart}{images}</div>
 </section>
 """
 
 
-def core(ctx: CoreContext) -> Tab | None:  # noqa: ARG001
-    # Nothing per core yet: the metrics hold only the slide's zero-pixel fractions.
-    return None
+def cells_note(cells: dict[str, Any] | None) -> str:
+    if cells is None:
+        return "Per-cell comparison not measured."
+    if "error" in cells:
+        return f"Per-cell comparison not measured: {esc(cells['error'])}"
+    return f"{cells['n_cells']:,} cells sampled in {cells['n_windows']} windows of {cells['window']} px."
+
+
+def core(ctx: CoreContext) -> Tab | None:
+    before = ctx.metrics.get("before")
+    shown = (ctx.images or {}).get("backsub")
+    if not before and not shown:
+        return None
+    cells = ctx.metrics.get("backsub_cells")
+    per_cell = (cells or {}).get("per_channel") or {}
+    per_image = {ch["name"]: ch for ch in (shown or {}).get("channels", [])}
+    removed = (before or {}).get("removed")
+    summary = table(
+        ["Channel", "Median before", "Median after", "Cells pushed to zero"],
+        [
+            [esc(n), compact(c["median_before"]), compact(c["median_after"]), pct(c["fraction_zero_after"])]
+            for n, c in per_cell.items()
+        ],
+    )
+    body = f"""
+<section>
+  <h2>Background subtraction, before and after</h2>
+  <p class="note">{CELLS_NOTE}</p>
+  {core_check(before) if before else ""}
+  <p class="note">{cells_note(cells)}</p>
+  {f'<p class="note">Removed by subtraction, so not compared: {esc(", ".join(removed))}.</p>' if removed else ""}
+  {details("Show as table", summary) if per_cell else ""}
+</section>
+""" + "".join(
+        channel_block(n, per_cell.get(n), per_image.get(n), ctx)
+        for n in dict.fromkeys([*per_image, *per_cell])
+    )
+    return Tab("background", "Background", body, [core_check(before)] if before else [])
 
 
 def slide(ctx: SlideContext) -> Tab | None:
-    body = backsub_section(ctx.cores)
-    return Tab("background", "Background", body) if body else None
+    cores = [c for c in ctx.cores if "before" in c or "backsub_cells" in c]
+    if not cores:
+        return None
+    labels = [core_label(c) for c in cores]
+    per = [(c.get("backsub_cells") or {}).get("per_channel") or {} for c in cores]
+    cols = list(dict.fromkeys(n for p in per for n in p))
+    heat = ""
+    if cols:
+        values = [[p[n]["fraction_zero_after"] if n in p else None for n in cols] for p in per]
+        failed = [
+            f"{core_label(c)} ({c['backsub_cells']['error']})"
+            for c in cores
+            if "error" in c.get("backsub_cells", {})
+        ]
+        twin = table(
+            ["Core", *cols],
+            [
+                [esc(r), *("–" if v is None else pct(v) for v in row)]
+                for r, row in zip(labels, values, strict=True)
+            ],
+        )
+        heat = f"""
+  <p class="note">Share of each core's cells whose mean, per channel, subtraction pushed to zero.
+  A column dark on every core points at the channel's exposure in the marker sheet; a row
+  dark across channels points at one core. Each core links to its per-cell plots.</p>
+  {matrix_heatmap(labels, cols, values, pct, [core_report(c) + "#background" for c in cores])}
+  {details("Show as table", twin)}
+  {f'<p class="note">Per-cell comparison not measured on {esc("; ".join(failed))}.</p>' if failed else ""}"""
+    zeros = zero_pixel_table(ctx.cores)
+    if not heat and not zeros:
+        return None
+    body = f"""
+<section>
+  <h2>Background subtraction, before and after</h2>
+  {heat}
+  {details("Zero pixels per channel and core", zeros) if heat and zeros else zeros}
+</section>
+"""
+    with_before = [c for c in cores if "before" in c]
+    checks = [rollup(with_before, CHECK, lambda c: "error" not in c["before"], f"{len(with_before)} cores")]
+    return Tab("background", "Background", body, checks if with_before else [])
