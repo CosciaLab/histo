@@ -14,7 +14,7 @@ from qc_html.page import CoreContext, SlideContext, Tab, details, figure, status
 CHECK = "Background subtraction compared by channel name"
 
 CELLS_NOTE = """Each cell's mean intensity inside its outline, before (across) and after (up)
-  subtraction, on log axes; darker squares hold more cells. The dashed line is no change.
+  subtraction, on log axes; the stronger the colour, the more cells in a square. The dashed line is no change.
   Subtraction lowers values, so cells fall below the line; the bottom row is cells pushed to
   zero, whose signal was removed with the background."""
 
@@ -166,21 +166,29 @@ def slide(ctx: SlideContext) -> Tab | None:
         )
         heat = f"""
   <p class="note">Share of each core's cells whose mean, per channel, subtraction pushed to zero.
-  A column dark on every core points at the channel's exposure in the marker sheet; a row
-  dark across channels points at one core. Each core links to its per-cell plots.</p>
-  {matrix_heatmap(labels, cols, values, pct, [core_report(c) + "#background" for c in cores])}
+  A column strongly coloured on every core points at the channel's exposure in the marker
+  sheet; a row strongly coloured across channels points at one core. The scale runs from 0
+  to 100% on every slide. Each core links to its per-cell plots.</p>
+  {matrix_heatmap(labels, cols, values, pct, [core_report(c) + "#background" for c in cores], upper=1.0)}
   {details("Show as table", twin)}
   {f'<p class="note">Per-cell comparison not measured on {esc("; ".join(failed))}.</p>' if failed else ""}"""
     zeros = zero_pixel_table(ctx.cores)
-    if not heat and not zeros:
+    with_before = [c for c in cores if "before" in c]
+    # On a TMA one sheet serves every core, so a pairing error usually leaves nothing to chart.
+    checks = (
+        [rollup(with_before, CHECK, lambda c: "error" not in c["before"], f"{len(with_before)} cores")]
+        if with_before
+        else []
+    )
+    if not heat and not zeros and not checks:
         return None
     body = f"""
 <section>
   <h2>Background subtraction, before and after</h2>
+  {"".join(checks)}
   {heat}
   {details("Zero pixels per channel and core", zeros) if heat and zeros else zeros}
+  {'<p class="note">Nothing to compare: no core paired its channels before and after.</p>' if not heat and not zeros else ""}
 </section>
 """
-    with_before = [c for c in cores if "before" in c]
-    checks = [rollup(with_before, CHECK, lambda c: "error" not in c["before"], f"{len(with_before)} cores")]
-    return Tab("background", "Background", body, checks if with_before else [])
+    return Tab("background", "Background", body, checks)

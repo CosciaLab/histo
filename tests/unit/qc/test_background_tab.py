@@ -195,3 +195,41 @@ def test_slide_heatmap_links_cores():
 
 def test_slide_page_has_background_tab():
     assert 'id="tab-background"' in build_slide("S", slide_cores())
+
+
+# --- review fixes ---------------------------------------------------------------------------
+
+
+def test_density_heatmap_legend_spans_the_counts_drawn():
+    h = [[0] * 32 for _ in range(32)]
+    h[0][0], h[5][5], h[9][9] = 1, 40, 1000
+    svg = density_heatmap(h, 8.0, "before", "after")
+    assert 'class="legend"' in svg
+    assert ">1&ndash;1<" not in svg and ">1</span>" in svg and ">1,000</span>" in svg
+
+
+def test_matrix_heatmap_fixed_scale_when_all_zero():
+    svg = matrix_heatmap(["c1"], ["A", "B"], [[0.0, 0.0]], lambda v: f"{v:.0%}", upper=1.0)
+    assert "0%&ndash;20%" in svg and "80%&ndash;100%" in svg
+    assert svg.count('fill="var(--heat-0)"') == 2
+
+
+def test_slide_scale_is_zero_to_one_hundred_percent():
+    assert "80.0%&ndash;100.0%" in background.slide(SlideContext("S", slide_cores())).body
+
+
+def test_slide_tab_when_every_core_failed_to_pair():
+    cs = [core(f"S_core00{i}") for i in (1, 2)]
+    for c in cs:
+        c["before"] = {"image": "x.tif", "n_channels": 7, "matched_by": "name", "error": "sheet has 7 rows"}
+    tab = background.slide(SlideContext("S", cs))
+    assert tab is not None
+    assert "&#10007;" in tab.checks[0] and "S_core001" in tab.checks[0]
+    assert "&#10007;" in tab.body
+
+
+def test_notes_do_not_name_a_shade():
+    """Dark mode reverses the ramp, so 'dark' means fewer cells there."""
+    m = {**with_before(minimal_metrics()), "backsub_cells": cells_block()}
+    body = background.core(ctx(m)).body + background.slide(SlideContext("S", slide_cores())).body
+    assert "dark" not in body.lower()

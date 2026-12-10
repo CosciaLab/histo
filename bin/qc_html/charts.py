@@ -349,7 +349,8 @@ def density_heatmap(hist2d: list[list[int]], upper: float, x_label: str, y_label
     """Draw a before/after 2D histogram (rows = after bin, cols = before bin) on log1p axes.
 
     Bin edges are expm1 of an even log1p grid up to `upper`; the last bin is open-ended.
-    Counts are log-scaled onto the heat ramp, and the dashed diagonal is no change.
+    Counts are log-scaled onto the heat ramp, and the dashed diagonal is no change. A legend
+    gives the counts each colour step holds, since dark mode reverses the ramp's lightness.
     """
     n = len(hist2d)
     if not n:
@@ -367,13 +368,15 @@ def density_heatmap(hist2d: list[list[int]], upper: float, x_label: str, y_label
     out = [
         f'<svg class="chart" viewBox="0 0 {total_w} {total_h}" width="{total_w}" height="{total_h}" role="img">'
     ]
+    held: dict[int, list[int]] = {}
     for i, row in enumerate(hist2d):
         for j, c in enumerate(row):
             if not c:
                 continue
             step = min(4, int(math.log1p(c) / math.log1p(peak) * 5))
+            held.setdefault(step, []).append(c)
             tip = f"before{span(j)}, after{span(i)}: {thousands(c)} cell{'' if c == 1 else 's'}"
-            # Hover only: a tab stop per bin would bury the page; the numbers are in the table.
+            # Hover only: a tab stop per bin would bury the page; the tab's table has per-channel medians, not bins.
             out.append(
                 f'<rect x="{left + j * cell}" y="{top + (n - 1 - i) * cell}" width="{cell - 1}" '
                 f'height="{cell - 1}" fill="var(--heat-{step})" data-tip="{esc(tip)}"/>'
@@ -397,7 +400,14 @@ def density_heatmap(hist2d: list[list[int]], upper: float, x_label: str, y_label
         f'<text class="axistitle" x="0" y="11">{esc(y_label)}</text>'
     )
     out.append("</svg>")
-    return "".join(out)
+    swatches = "".join(
+        f'<span class="key"><span class="sw" style="background:var(--heat-{k})"></span>'
+        f"{thousands(min(held[k]))}{'' if min(held[k]) == max(held[k]) else '&ndash;' + thousands(max(held[k]))}"
+        "</span>"
+        for k in sorted(held)
+    )
+    legend = f'<div class="legend">cells per square: {swatches}</div>' if held else ""
+    return f"<div>{legend}{''.join(out)}</div>"
 
 
 def matrix_heatmap(
@@ -406,8 +416,11 @@ def matrix_heatmap(
     values: list[list[float | None]],
     fmt,
     row_hrefs: list[str] | None = None,
+    upper: float | None = None,
 ) -> str:
     """Draw a value per row and column on the heat ramp, with its legend; None is an empty outline.
+
+    `upper` fixes the top of the colour scale; by default it is the largest value.
 
     Cells keep a fixed size and the chart scrolls sideways, so 40+ columns stay legible.
     """
@@ -421,7 +434,7 @@ def matrix_heatmap(
     total_w = label_w + plot_w + max(0, rise - cell // 2) + 6
     total_h = top + plot_h + 2
     present = [v for row in values for v in row if v is not None]
-    upper = max(present, default=0.0)
+    upper = max(present, default=0.0) if upper is None else upper
 
     out = [
         f'<svg class="chart" viewBox="0 0 {total_w} {total_h}" width="{total_w}" height="{total_h}" role="img">'
