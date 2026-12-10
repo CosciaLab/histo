@@ -7,8 +7,9 @@ from pathlib import Path
 from typing import Any
 
 from qc_html.fmt import esc, or_dash
+from qc_html.images import ImageBudget
 from qc_html.overview import core_label
-from qc_html.page import details, figure, inline_png, status_row, table, tile
+from qc_html.page import CoreContext, SlideContext, Tab, details, figure, status_row, table, tile
 
 
 def load_he(he_dir: Path) -> dict[str, Any]:
@@ -61,13 +62,13 @@ def landmarks_found(reg: dict[str, Any], stage: str | None) -> str | None:
     return f"{n} of {tried}" if tried is not None else str(n)
 
 
-def he_section(he: dict[str, Any] | None) -> str:
-    """Render the H&E: GrandQC, coarse placement, registration and its automatic QC."""
+def he_section(he: dict[str, Any] | None, budget: ImageBudget, grandqc: bool = True) -> str:
+    """Render the H&E: GrandQC (when `grandqc`), coarse placement, registration and its automatic QC."""
     if he is None:
         return ""
     reg = he.get("registration_qc") or {}
     place = he.get("placement") or {}
-    gqc = he.get("grandqc")
+    gqc = he.get("grandqc") if grandqc else None
     images = he.get("images") or {}
     stage = he_stage(he)
     status, error = he_status(he)
@@ -129,7 +130,7 @@ def he_section(he: dict[str, Any] | None) -> str:
     if "overview" in images:
         figs.append(
             figure(
-                inline_png(Path(images["overview"])),
+                budget.add(Path(images["overview"])),
                 "mIF DNA (inverted) &middot; H&amp;E on the mIF grid &middot; checkerboard of the two",
                 "edges should run on across the squares",
             )
@@ -137,7 +138,7 @@ def he_section(he: dict[str, Any] | None) -> str:
     if "crops" in images:
         figs.append(
             figure(
-                inline_png(Path(images["crops"])), "160 µm windows at full resolution", "same three panels"
+                budget.add(Path(images["crops"])), "160 µm windows at full resolution", "same three panels"
             )
         )
     gallery = f'<div class="gallery">{"".join(figs)}</div>' if figs else ""
@@ -148,9 +149,9 @@ def he_section(he: dict[str, Any] | None) -> str:
             [esc(c["name"]), or_dash(c["area_percent_of_tissue"], ".1f", "%")] for c in gqc.get("classes", [])
         ]
         overlay = (
-            # Capped: the whole slide, repeated in every core's report.
+            # Capped: a whole-slide overview, not a detail view.
             f'<div class="gallery" style="max-width:560px">'
-            f"{figure(inline_png(Path(images['overlay'])), 'GrandQC classes over the H&amp;E')}</div>"
+            f"{figure(budget.add(Path(images['overlay'])), 'GrandQC classes over the H&amp;E')}</div>"
             if "overlay" in images
             else ""
         )
@@ -244,3 +245,14 @@ def he_cores_section(cores: list[dict[str, Any]]) -> str:
   {table(["Core", "Map used", "Registration", "Auto-landmark median", "Round trip p95", "Folded tissue"], rows)}
 </section>
 """
+
+
+def core(ctx: CoreContext) -> Tab | None:
+    # GrandQC covers the whole H&E slide, so on a TMA the slide report draws it once.
+    body = he_section(ctx.he, ctx.budget, grandqc=ctx.slide_report is None)
+    return Tab("he", "H&E", body) if body else None
+
+
+def slide(ctx: SlideContext) -> Tab | None:
+    body = he_cores_section(ctx.cores)
+    return Tab("he", "H&E", body) if body else None

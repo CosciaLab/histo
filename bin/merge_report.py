@@ -2,8 +2,8 @@
 """Render one slide-level HTML QC summary for a dearrayed TMA.
 
 Reads every core's `{core}_{method}_qc.json` from qc_metrics.py, one method per call, and
-writes a single HTML file that compares cores side by side, reusing qc_report.py's
-rendering. Sets no thresholds.
+writes a single HTML file that compares cores side by side, with the same tabs and rendering
+(qc_html) as each core's report. Sets no thresholds.
 """
 
 from __future__ import annotations
@@ -15,91 +15,51 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from qc_html.background import backsub_section  # noqa: E402
-from qc_html.features import channel_comparison_section, cycle_section  # noqa: E402
-from qc_html.fmt import compact, esc, method_of, thousands  # noqa: E402
-from qc_html.he import he_cores_section  # noqa: E402
-from qc_html.overview import integrity_section, read_cores, slide_totals  # noqa: E402
-from qc_html.page import JS, css, tile  # noqa: E402
-from qc_html.preprocessing import load_registration, registration_section  # noqa: E402
-from qc_html.segmentation import cores_section  # noqa: E402
+from qc_html import background, features, he, overview, preprocessing, segmentation  # noqa: E402
+from qc_html.fmt import esc, method_of  # noqa: E402
+from qc_html.images import ImageBudget  # noqa: E402
+from qc_html.overview import read_cores, slide_totals  # noqa: E402
+from qc_html.page import SlideContext, render_page  # noqa: E402
+from qc_html.preprocessing import load_registration  # noqa: E402
+from qc_html.slide_files import pair_profiles  # noqa: E402
 
 
-def build(slide: str, cores: list[dict[str, Any]], registration: dict[str, Any] | None = None) -> str:
-    totals = slide_totals(cores)
-    tiles = [
-        tile("Cores", str(totals["n_cores"]), "merged into one store"),
-        tile("Median per core", compact(totals["median_cells_per_core"]), "cells"),
-        tile("Channels", str(cores[0]["channels"]["n_channels"]), "per core"),
-        tile(
-            "Patches",
-            str(totals["n_patches"]),
-            f"{totals['n_empty_patches']} with no cells" if totals["n_patches"] else "not tiled",
-        ),
+def build(
+    slide: str,
+    cores: list[dict[str, Any]],
+    registration: dict[str, Any] | None = None,
+    basic: tuple[tuple[Path, Path], ...] | list[tuple[Path, Path]] = (),
+    files: Any = None,
+    max_bytes: int = 20_000_000,
+) -> str:
+    budget = ImageBudget(max_bytes)
+    ctx = SlideContext(slide, cores, registration, list(basic), files, budget)
+    # Overview last: it lists the other tabs' checks.
+    tabs = [
+        t
+        for t in (
+            preprocessing.slide(ctx),
+            background.slide(ctx),
+            segmentation.slide(ctx),
+            he.slide(ctx),
+            features.slide(ctx),
+        )
+        if t
     ]
+    first = overview.slide(ctx, [row for t in tabs for row in t.checks])
+
     # The method tells apart the reports of two methods; metrics from before 2.0 have none.
     methods = sorted({m for m in map(method_of, cores) if m})
     heading = " &middot; ".join(esc(part) for part in [slide, *methods])
-
-    return f"""<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Slide QC &middot; {heading}</title>
-<style>{css()}</style>
-</head>
-<body>
-<div id="tip" role="status" aria-live="polite"></div>
-<div id="lightbox" role="dialog" aria-label="Enlarged image">
-  <button id="lbclose" type="button" aria-label="Close">&times;</button>
-  <img alt=""><figcaption></figcaption>
-</div>
-<div class="wrap">
-<header>
-  <div>
-    <h1>Slide QC &middot; {heading}</h1>
-    <div class="sub">{totals["n_cores"]} cores, dearrayed and processed independently,
+    header = f"""<h1>Slide QC &middot; {heading}</h1>
+    <div class="sub">{len(cores)} cores, dearrayed and processed independently,
       merged into one store<br>
-      <code>{esc(slide)}_merged.zarr</code></div>
-  </div>
-  <button id="theme" type="button">Toggle theme</button>
-</header>
-
-<section>
-  <div class="herolabel">Cells on the slide</div>
-  <div class="hero">{esc(thousands(totals["n_cells"]))}</div>
-  <div class="tiles">{"".join(tiles)}</div>
-</section>
-
-<section>
-  <h2>Integrity checks</h2>
-  <p class="note">Rolled up across every core: a check passes only when all of them pass,
-  and the cores that did not are named. A slide is not partly sound &mdash; one core
-  disagreeing about its channels is a fact about the slide. Observations, not a verdict:
-  this report sets no thresholds and returns no exit code.</p>
-  {integrity_section(cores, totals)}
-</section>
-
-{cores_section(cores, totals)}
-
-{channel_comparison_section(cores)}
-
-{cycle_section(cores)}
-
-{backsub_section(cores)}
-
-{registration_section(registration)}{he_cores_section(cores)}
-
-<footer>Rendered by <code>bin/merge_report.py</code> from {totals["n_cores"]} per-core
+      <code>{esc(slide)}_merged.zarr</code></div>"""
+    footer = f"""Rendered by <code>bin/merge_report.py</code> from {len(cores)} per-core
 metrics files. Core-specific detail &mdash; segmentation crops, per-channel
 histograms, patch layout &mdash; stays in each core's own report rather than being
-repeated here. Self-contained: no external scripts, fonts or network access.</footer>
-</div>
-<script>{JS}</script>
-</body>
-</html>
-"""
+repeated here. Self-contained: no external scripts, fonts or network access."""
+    return render_page(f"Slide QC &middot; {heading}", header, [first, *tabs], footer, budget)
 
 
 def main() -> int:
@@ -118,11 +78,20 @@ def main() -> int:
         type=Path,
         help="Ashlar --qc-output directory for the slide (Ashlar runs before dearraying).",
     )
+    ap.add_argument(
+        "--basic",
+        nargs="+",
+        type=Path,
+        help="the slide's BaSiC profiles per cycle, in order: dfp1 ffp1 dfp2 ffp2 ...",
+    )
+    ap.add_argument("--slide-dir", type=Path, help="the slide's dearray and H&E files (not read yet)")
+    ap.add_argument("--max-bytes", type=int, default=20_000_000, help="page size limit; images shrink to fit")
     args = ap.parse_args()
 
     cores = read_cores(args.metrics)
     registration = load_registration(args.registration) if args.registration else None
-    args.out.write_text(build(args.slide, cores, registration))
+    basic = pair_profiles(args.basic) if args.basic else []
+    args.out.write_text(build(args.slide, cores, registration, basic, max_bytes=args.max_bytes))
 
     totals = slide_totals(cores)
     print(f"[merge_report] {args.slide}: {totals['n_cores']} cores, {totals['n_cells']:,} cells")

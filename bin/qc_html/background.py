@@ -6,7 +6,7 @@ from typing import Any
 
 from qc_html.fmt import esc
 from qc_html.overview import core_label
-from qc_html.page import table
+from qc_html.page import CoreContext, SlideContext, Tab, table
 
 
 def backsub_section(cores: list[dict[str, Any]]) -> str:
@@ -43,3 +43,13 @@ def backsub_section(cores: list[dict[str, Any]]) -> str:
   {table(["Channel", "Role", *[esc(core_label(c)) for c in have]], rows)}
 </section>
 """
+
+
+def core(ctx: CoreContext) -> Tab | None:  # noqa: ARG001
+    # Nothing per core yet: the metrics hold only the slide's zero-pixel fractions.
+    return None
+
+
+def slide(ctx: SlideContext) -> Tab | None:
+    body = backsub_section(ctx.cores)
+    return Tab("background", "Background", body) if body else None

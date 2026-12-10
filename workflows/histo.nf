@@ -199,13 +199,15 @@ workflow HISTO {
                 ? PREPROCESS_IMAGES.out.unsubtracted.map { meta, tif -> [addSampleKeys(meta), tif] }
                 : channel.empty()
 
-            QC(ch_final, ch_markers, ch_unsubtracted, ch_registration_qc, ch_he_qc, specs*.method.unique())
-            ch_versions = ch_versions.mix(QC.out.versions)
-
             // A second opinion when both methods segmented cells; reads the written store beside QC.
             // From the specs, so it follows segmentationTargets' truthiness (a bare flag is "true").
             def cell_methods = specs.findAll { spec -> spec.target == 'cells' }*.method as Set
-            if (cell_methods == ['cellpose', 'instanseg'] as Set) {
+            def compare = cell_methods == ['cellpose', 'instanseg'] as Set
+
+            QC(ch_final, ch_markers, ch_unsubtracted, ch_registration_qc, ch_he_qc, specs*.method.unique(), compare)
+            ch_versions = ch_versions.mix(QC.out.versions)
+
+            if (compare) {
                 COMPARE_SEGMENTATIONS(ch_final)
                 ch_versions = ch_versions.mix(COMPARE_SEGMENTATIONS.out.versions)
             }

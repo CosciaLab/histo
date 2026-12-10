@@ -46,6 +46,7 @@ nextflow_workflow {
                 ])
                 // QC runs once per sample and method, on that method's table.
                 input[5] = ['cellpose']
+                input[6] = false
                 """
             }
         }
@@ -86,6 +87,7 @@ nextflow_workflow {
                 ])
                 input[4] = Channel.empty()
                 input[5] = ['cellpose', 'instanseg']
+                input[6] = true
                 """
             }
         }
@@ -95,6 +97,8 @@ nextflow_workflow {
             def names = workflow.out.report.collect { it.get(1).split('/').last() }.sort()
             assert names == ['testsample_cellpose_qc_report.html', 'testsample_instanseg_qc_report.html']
             assert workflow.out.metrics.collect { it.get(0).table }.sort() == ['cellpose_table', 'instanseg_table']
+            // Both reports link the comparison page; meta carries the flag to ext.args.
+            assert workflow.out.report.every { it.get(0).comparison }
         }
     }
 
@@ -119,6 +123,7 @@ nextflow_workflow {
                 input[4] = Channel.empty()
                 // QC runs once per sample and method, on that method's table.
                 input[5] = ['cellpose']
+                input[6] = false
                 """
             }
         }
@@ -148,6 +153,7 @@ nextflow_workflow {
                 input[4] = Channel.empty()
                 // QC runs once per sample and method, on that method's table.
                 input[5] = ['cellpose']
+                input[6] = false
                 """
             }
         }
@@ -185,6 +191,7 @@ nextflow_workflow {
                 input[4] = Channel.empty()
                 // QC runs once per sample and method, on that method's table.
                 input[5] = ['cellpose']
+                input[6] = false
                 """
             }
         }
@@ -237,6 +244,7 @@ nextflow_workflow {
                 )
                 // QC runs once per sample and method, on that method's table.
                 input[5] = ['cellpose']
+                input[6] = false
                 """
             }
         }

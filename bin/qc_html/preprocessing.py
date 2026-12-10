@@ -9,7 +9,8 @@ from typing import Any
 
 from qc_html.charts import column_chart, hbar_chart
 from qc_html.fmt import esc, thousands
-from qc_html.page import STATUS, details, figure, inline_png, status_row, table, tile
+from qc_html.images import ImageBudget
+from qc_html.page import STATUS, CoreContext, SlideContext, Tab, details, figure, status_row, table, tile
 
 
 # Ashlar's --qc-output layout (josenimo/ashlar, histo-qc branch); bump with the image.
@@ -121,7 +122,7 @@ def tiles_n(n: int, noun: str = "tile") -> str:
     return f"{n} {noun}{'' if n == 1 else 's'}"
 
 
-def registration_section(reg: dict[str, Any] | None) -> str:
+def registration_section(reg: dict[str, Any] | None, budget: ImageBudget) -> str:
     """Render Ashlar's stitching and registration QC, or state why it is unavailable.
 
     Ashlar counts cycles from 0; this page counts from 1 like the PDF report.
@@ -262,7 +263,7 @@ def registration_section(reg: dict[str, Any] | None) -> str:
 
     figs = "".join(
         figure(
-            inline_png(p),
+            budget.add(p),
             f"cycle {n} (magenta) and cycle {int(p.stem.removeprefix('overlay_cycle')) + n} (green)",
             "white where they agree",
         )
@@ -344,3 +345,14 @@ def registration_section(reg: dict[str, Any] | None) -> str:
   {pdf}
 </section>
 """
+
+
+def core(ctx: CoreContext) -> Tab | None:
+    # A TMA core has no registration of its own: Ashlar runs on the slide.
+    body = registration_section(ctx.registration, ctx.budget)
+    return Tab("preprocessing", "Preprocessing", body) if body else None
+
+
+def slide(ctx: SlideContext) -> Tab | None:
+    body = registration_section(ctx.registration, ctx.budget)
+    return Tab("preprocessing", "Preprocessing", body) if body else None

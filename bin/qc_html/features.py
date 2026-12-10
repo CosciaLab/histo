@@ -1,4 +1,5 @@
-"""Channel intensities, cycle ratios, nucleus linking, Nimbus and VirTues sections."""
+"""The Features tab: channel intensities, cycle ratios, nuclei per cell, Nimbus and VirTues,
+per core and compared across a slide's cores."""
 
 from __future__ import annotations
 
@@ -8,7 +9,7 @@ from typing import Any
 from qc_html.charts import column_chart, dumbbell_chart, hbar_chart, sparkline, two_key_legend
 from qc_html.fmt import esc, thousands
 from qc_html.overview import core_label
-from qc_html.page import details, table
+from qc_html.page import CoreContext, SlideContext, Tab, details, table
 
 
 def channel_section(channels: dict[str, Any]) -> str:
@@ -345,3 +346,20 @@ def cycle_section(cores: list[dict[str, Any]]) -> str:
   {table(["Core", "Median log2 ratio", "Cells at least halved", "Cells compared"], rows)}
 </section>
 """
+
+
+def core(ctx: CoreContext) -> Tab:
+    m = ctx.metrics
+    body = (
+        channel_section(m["channels"])
+        + (cycle_ratio_section(m["cycle_ratio"]) if m.get("cycle_ratio") else "")
+        + (linking_section(m["linking"]) if m.get("linking") else "")
+        + (nimbus_section(m["nimbus"]) if "nimbus" in m else "")
+        + (virtues_section(m["virtues"]) if "virtues" in m else "")
+    )
+    return Tab("features", "Features", body)
+
+
+def slide(ctx: SlideContext) -> Tab | None:
+    body = channel_comparison_section(ctx.cores) + cycle_section(ctx.cores)
+    return Tab("features", "Features", body) if body else None

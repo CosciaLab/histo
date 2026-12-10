@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
 from qc_html.fmt import esc
+from qc_html.images import NOTE, ImageBudget
 
 
 # Palette: dark mode re-steps the same hues, not an inversion of light.
@@ -194,7 +196,17 @@ figure img {{ cursor: zoom-in; }}
   border-radius: 5px; z-index: 10; font-variant-numeric: tabular-nums;
 }}
 footer {{ color: var(--muted); font-size: 12px; margin-top: 22px; }}
-@media print {{ body {{ background: #fff; }} details {{ display: block; }} }}
+.tabradio {{ position: absolute; opacity: 0; pointer-events: none; }}
+.tabbar {{ display: flex; flex-wrap: wrap; gap: 4px; margin-top: 18px;
+  border-bottom: 1px solid var(--axis); }}
+.tabbar label {{
+  padding: 7px 14px; cursor: pointer; color: var(--ink2); border: 1px solid transparent;
+  border-bottom: 0; border-radius: 8px 8px 0 0; margin-bottom: -1px;
+}}
+.tabbar label:hover {{ color: var(--ink); }}
+.panel {{ display: none; }}
+@media print {{ body {{ background: #fff; }} details {{ display: block; }}
+  .panel {{ display: block !important; }} .tabbar {{ display: none; }} }}
 """
 
 
@@ -242,6 +254,18 @@ JS = """
     if (ev.key === 'Escape') box.classList.remove('open');
   });
 
+  // Tabs are radios and work without script; this only ties them to the URL hash.
+  function fromHash() {
+    var r = document.getElementById('tab-' + location.hash.slice(1));
+    if (r && r.classList.contains('tabradio')) r.checked = true;
+  }
+  fromHash();
+  window.addEventListener('hashchange', fromHash);
+  document.addEventListener('change', function (ev) {
+    var r = ev.target;
+    if (r.classList.contains('tabradio')) history.replaceState(null, '', '#' + r.id.slice(4));
+  });
+
   var btn = document.getElementById('theme');
   btn.addEventListener('click', function () {
     var root = document.documentElement;
@@ -266,3 +290,88 @@ def figure(src: str, caption: str, sub: str = "") -> str:
         f'<figure><img src="{src}" alt="{esc(caption)}" loading="lazy">'
         f"<figcaption>{caption}{subline}</figcaption></figure>"
     )
+
+
+@dataclass
+class Tab:
+    key: str  # "overview", "preprocessing", "dearray", "background", "segmentation", "he", "features"
+    title: str
+    body: str
+    checks: list[str] = field(default_factory=list)  # status_row HTML, shown in Overview's integrity list
+
+
+@dataclass
+class CoreContext:
+    """Everything a core (or whole-slide) report's tabs read."""
+
+    metrics: dict[str, Any]
+    images: dict[str, Any] | None = None
+    asset_dir: Path | None = None
+    registration: dict[str, Any] | None = None
+    he: dict[str, Any] | None = None
+    basic: list[tuple[Path, Path]] = field(default_factory=list)  # (dfp, ffp) per cycle
+    slide_report: str | None = None  # href to the slide report, TMA cores only
+    comparison: str | None = None  # href to {sample}_comparison.html
+    budget: ImageBudget = field(default_factory=ImageBudget)
+
+
+@dataclass
+class SlideContext:
+    """Everything a TMA slide report's tabs read."""
+
+    slide: str
+    cores: list[dict[str, Any]]
+    registration: dict[str, Any] | None = None
+    basic: list[tuple[Path, Path]] = field(default_factory=list)
+    files: Any = None  # the slide's dearray and H&E files, from --slide-dir
+    budget: ImageBudget = field(default_factory=ImageBudget)
+
+
+def render_page(title: str, header: str, tabs: list[Tab], footer: str, budget: ImageBudget) -> str:
+    """One self-contained page: header, a tab bar, one panel per tab, images resolved last."""
+    radios = "".join(
+        f'<input class="tabradio" type="radio" name="tab" id="tab-{t.key}"{" checked" if i == 0 else ""}>'
+        for i, t in enumerate(tabs)
+    )
+    labels = "".join(f'<label for="tab-{t.key}">{esc(t.title)}</label>' for t in tabs)
+    panels = "\n".join(f'<div class="panel" id="panel-{t.key}">{t.body}</div>' for t in tabs)
+    # Per key, since a selector cannot pair an input with its own panel generically.
+    tab_css = "".join(
+        f"#tab-{k}:checked ~ #panel-{k} {{ display: block; }}"
+        f'#tab-{k}:checked ~ .tabbar label[for="tab-{k}"] {{ color: var(--ink); font-weight: 600;'
+        " background: var(--surface); border-color: var(--axis); }"
+        f'#tab-{k}:focus-visible ~ .tabbar label[for="tab-{k}"] {{ outline: 2px solid var(--series); }}'
+        for k in (t.key for t in tabs)
+    )
+    page = f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{title}</title>
+<style>{css()}{tab_css}</style>
+</head>
+<body>
+<div id="tip" role="status" aria-live="polite"></div>
+<div id="lightbox" role="dialog" aria-label="Enlarged image">
+  <button id="lbclose" type="button" aria-label="Close">&times;</button>
+  <img alt=""><figcaption></figcaption>
+</div>
+<div class="wrap">
+<header>
+  <div>{header}</div>
+  <button id="theme" type="button">Toggle theme</button>
+</header>
+{NOTE}
+<main>
+{radios}
+<nav class="tabbar">{labels}</nav>
+{panels}
+</main>
+<footer>{footer}</footer>
+</div>
+<script>{JS}</script>
+</body>
+</html>
+"""
+    return budget.resolve(page)

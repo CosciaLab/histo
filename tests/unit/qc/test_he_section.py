@@ -4,16 +4,33 @@ The he/ directory mirrors what QC_REPORT stages: he_qc/, registration_qc/ (absen
 HE_REGISTER did not finish), he_warp.json and placement.json, as Tasks 5, 6, 9 and 10 write them.
 """
 
+import io
 import json
 import re
 
 from merge_report import build as build_slide
+from PIL import Image
 from qc_html.he import he_cores_section, he_section, load_he
+from qc_html.images import ImageBudget
 from qc_report import build
 from test_merge_report import core
 from test_qc_report import minimal_metrics
 
-JPEG = b"\xff\xd8\xff\xe0" + b"\0" * 16  # inline_png only base64-encodes the bytes
+
+def tiny_jpeg():
+    """A real image: the report re-encodes it."""
+    buf = io.BytesIO()
+    Image.new("RGB", (4, 4)).save(buf, "JPEG")
+    return buf.getvalue()
+
+
+JPEG = tiny_jpeg()
+
+
+def render(he, **kw):
+    """The section with its images resolved, as the page would embed them."""
+    budget = ImageBudget()
+    return budget.resolve(he_section(he, budget, **kw))
 
 
 def he_dir(tmp_path, stage="nonrigid", status="ok", error=None, ambiguous=False, unfinished=False):
@@ -82,7 +99,7 @@ def he_dir(tmp_path, stage="nonrigid", status="ok", error=None, ambiguous=False,
 
 
 def test_he_section_ok(tmp_path):
-    page = he_section(load_he(he_dir(tmp_path)))
+    page = render(load_he(he_dir(tmp_path)))
     assert "nonrigid" in page
     assert "placement only" not in page
     assert "1.12 µm" in page  # auto-landmark median at the stage used
@@ -99,7 +116,7 @@ def test_he_section_placement_only(tmp_path):
     he = load_he(
         he_dir(tmp_path, stage="placement", status="failed", error="ValueError: no overlap", ambiguous=True)
     )
-    page = he_section(he)
+    page = render(he)
     assert "placement only" in page
     assert "ValueError: no overlap" in page
     assert "ambiguous, check the overview below" in page
@@ -109,7 +126,7 @@ def test_he_section_placement_only(tmp_path):
 
 
 def test_he_section_did_not_finish(tmp_path):
-    page = he_section(load_he(he_dir(tmp_path, unfinished=True)))
+    page = render(load_he(he_dir(tmp_path, unfinished=True)))
     assert "did not finish (killed or crashed; see the HE_REGISTER task log)" in page
     assert "twice" not in page
     assert "nothing to measure" not in page
@@ -119,19 +136,25 @@ def test_he_section_did_not_finish(tmp_path):
 
 
 def test_he_section_ambiguous_without_overview(tmp_path):
-    page = he_section(load_he(he_dir(tmp_path, unfinished=True, ambiguous=True)))
+    page = render(load_he(he_dir(tmp_path, unfinished=True, ambiguous=True)))
     assert "; ambiguous" in page and "check the overview" not in page
 
 
 def test_he_section_absent():
-    assert he_section(None) == ""
+    assert he_section(None, ImageBudget()) == ""
     assert "H&amp;E" not in build(minimal_metrics())
 
 
-def test_no_he_leaves_the_pages_as_before():
-    # Byte-identical to the pre-H&E reports (775daeb): the empty H&E placeholders add no blank lines.
-    assert re.search(r"(\n*)<section>\n  <h2>Cell area", build(minimal_metrics())).group(1) == "\n" * 5
-    assert re.search(r"(\n*)<footer>", build_slide("s", [core("a"), core("b")])).group(1) == "\n" * 9
+def test_no_he_no_tab():
+    assert 'id="tab-he"' not in build(minimal_metrics())
+    assert 'id="tab-he"' not in build_slide("s", [core("a"), core("b")])
+
+
+def test_core_of_a_slide_leaves_grandqc_to_the_slide(tmp_path):
+    he = load_he(he_dir(tmp_path))
+    assert "GrandQC" not in render(he, grandqc=False)
+    page = build(minimal_metrics(), he=he, slide_report="s_cellpose_slide_report.html")
+    assert "H&amp;E registration" in page and "GrandQC" not in page
 
 
 def test_merge_report_he_table(tmp_path):

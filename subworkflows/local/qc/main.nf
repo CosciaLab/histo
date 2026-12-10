@@ -13,6 +13,7 @@ workflow QC {
     ch_registration  // channel: [ val(meta), path(dir) ] Ashlar QC keyed by Ashlar's meta.id, or empty
     ch_he            // channel: [ val(meta), [ path, ... ] ] each store's H&E QC files, keyed by meta.id, or empty
     methods          // list: segmentation methods that ran; QC runs once per sample and method
+    comparison       // boolean: COMPARE_SEGMENTATIONS ran, so each report links its page
 
     main:
 
@@ -46,11 +47,12 @@ workflow QC {
 
     // One row per sample and method; meta.table names the table the QC scripts read.
     // toString(): a GString key never equals a String one, which would break the joins below.
+    // Both fan-outs add the same keys, or the join before QC_REPORT finds no match.
     def ch_qc_input = ch_sample_input.join(ch_sample_he).flatMap { meta, sdata, tif, markers, he ->
-        methods.collect { method -> [meta + [method: method, table: "${method}_table".toString()], sdata, tif, markers, he] }
+        methods.collect { method -> [meta + [method: method, table: "${method}_table".toString(), comparison: comparison], sdata, tif, markers, he] }
     }
     def ch_registration_input = ch_sample_registration.join(ch_sample_he).flatMap { meta, dir, he ->
-        methods.collect { method -> [meta + [method: method, table: "${method}_table".toString()], dir, he] }
+        methods.collect { method -> [meta + [method: method, table: "${method}_table".toString(), comparison: comparison], dir, he] }
     }
 
     // The metrics carry the H&E numbers too, so MERGE_REPORT gets them with each core's metrics.

@@ -1,5 +1,5 @@
 process QC_REPORT {
-    // bin/qc_report.py uses only the standard library.
+    // bin/qc_report.py needs numpy and PIL (both in python_sopa) to re-encode images as JPEG.
     label "process_single"
     tag "${meta.sample}:${meta.method}"
 
