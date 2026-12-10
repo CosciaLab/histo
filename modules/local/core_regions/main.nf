@@ -40,6 +40,6 @@ process CORE_REGIONS {
         if [[ \$f =~ ^(.*)\\.ome\\.tiff?\$ || \$f =~ ^(.*)\\.tiff?\$ ]]; then touch "\${BASH_REMATCH[1]}_region.json"; fi
     done
     touch ${prefix}_core_regions.png
-    echo '{"clipped": []}' > ${prefix}_core_regions.json
+    echo '{"clipped": [], "with_other_cores": []}' > ${prefix}_core_regions.json
     """
 }
