@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 import json
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -37,7 +38,14 @@ def _find(d: Path, pattern: str) -> Path | None:
 
 
 def _json(p: Path | None) -> dict[str, Any] | None:
-    return json.loads(p.read_text()) if p else None
+    if p is None:
+        return None
+    try:
+        return json.loads(p.read_text())
+    except json.JSONDecodeError as e:
+        # One bad slide file costs its section, not the whole report.
+        print(f"[qc_html] skipped malformed JSON: {p} ({e})", file=sys.stderr)
+        return None
 
 
 def load_slide_files(d: Path | None) -> SlideFiles | None:

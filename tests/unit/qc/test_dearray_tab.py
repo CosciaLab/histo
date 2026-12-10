@@ -122,3 +122,18 @@ def test_slide_page_has_dearray_tab(tmp_path):
     html = build_slide("S", cores(), files=load_slide_files(tmp_path))
     assert 'id="tab-dearray"' in html
     assert 'id="tab-dearray"' in build({**minimal_metrics(), "region": region(1)})
+
+
+def test_sweep_selection_reaches_overview(tmp_path):
+    write_sweep(tmp_path)
+    tab = dearray.slide(SlideContext("S", cores(), files=load_slide_files(tmp_path)))
+    assert any("chosen k=6, buffer 2.5" in r for r in tab.checks)
+
+
+def test_malformed_json_is_absent(tmp_path, capsys):
+    write_regions(tmp_path)
+    (tmp_path / "S_selection.json").write_text("{not json")
+    files = load_slide_files(tmp_path)
+    assert files.selection is None and files.regions is not None
+    err = capsys.readouterr().err
+    assert err.count("\n") == 1 and "S_selection.json" in err

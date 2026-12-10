@@ -26,6 +26,20 @@ def core_row(region: dict[str, Any], name: str, names: dict[int, str]) -> list[s
     ]
 
 
+def selection_check(sel: dict[str, Any] | None) -> list[str]:
+    """The sweep's choice as a status row: its warning, or the factor and buffer chosen."""
+    if not sel:
+        return []
+    return [
+        status_row(
+            "The chosen factor finds the expected cores at the expected size",
+            not sel.get("warning"),
+            sel.get("warning") or f"chosen k={sel.get('downsample_factor')}, buffer {sel.get('buffer')}",
+            warn=True,
+        )
+    ]
+
+
 def sweep_section(files: Any, budget: Any) -> str:
     rows = files.sweep
     if not rows:
@@ -37,17 +51,7 @@ def sweep_section(files: Any, budget: Any) -> str:
         return f"<strong>{v}</strong>" if bold else v
 
     body = [[cell(r.get(c), r.get("selected") == "true") for c in cols] for r in rows]
-    sel = files.selection
-    status = (
-        status_row(
-            "The chosen factor finds the expected cores at the expected size",
-            not sel.get("warning"),
-            sel.get("warning") or f"chosen k={sel.get('downsample_factor')}, buffer {sel.get('buffer')}",
-            warn=True,
-        )
-        if sel
-        else ""
-    )
+    status = "".join(selection_check(files.selection))
     fig = (
         figure(budget.add(files.sweep_png), "Cores detected at each downsample factor k", "one panel per k")
         if files.sweep_png
@@ -136,7 +140,9 @@ def slide(ctx: SlideContext) -> Tab | None:
     body = sweep_section(files, ctx.budget)
     if files.regions or files.regions_png or names:
         body += regions_section(files, ctx.cores, names, ctx.budget)
-    checks = region_checks(ctx.cores, names) if names else []
+    checks = (selection_check(files.selection) if files.sweep else []) + (
+        region_checks(ctx.cores, names) if names else []
+    )
     return Tab("dearray", "Dearray", body, checks)
 
 
