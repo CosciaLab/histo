@@ -129,7 +129,8 @@ h2 {{ font-size: 15px; margin: 0 0 2px; font-weight: 600; }}
 .tilenote {{ color: var(--muted); font-size: 11px; min-height: 15px; }}
 .statusrow {{ display: flex; align-items: baseline; gap: 8px; padding: 3px 0; }}
 .badge {{ font-size: 14px; width: 16px; }}
-.statuslabel {{ min-width: 260px; }}
+/* A fixed column, so details line up; long labels wrap, and it shrinks on narrow screens. */
+.statuslabel {{ flex: 0 1 340px; }}
 .statusdetail {{ color: var(--ink2); font-size: 13px; overflow-wrap: anywhere; }}
 table {{ border-collapse: collapse; width: 100%; font-size: 13px; margin-top: 8px; }}
 caption {{ text-align: left; color: var(--ink2); font-size: 12px; padding-bottom: 6px; }}
