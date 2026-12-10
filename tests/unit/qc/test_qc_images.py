@@ -387,15 +387,16 @@ class TestProjection:
 # main(): optional sections ------------------------------------------------------------------
 
 
-def run_main(tmp_path, monkeypatch, *extra):
-    """qc_images.main on a four-cell store whose image is A, B; returns the index."""
+def run_main(tmp_path, monkeypatch, *extra, store=None):
+    """qc_images.main on a four-cell store (by default its image is A, B); returns the index."""
     import json
     import sys
 
     import qc_images
     from test_qc_metrics_store import make_cell_store
 
-    store = make_cell_store(tmp_path, np.full((2, 40, 40), 50, dtype=np.uint16), ["A", "B"])
+    if store is None:
+        store = make_cell_store(tmp_path, np.full((2, 40, 40), 50, dtype=np.uint16), ["A", "B"])
     out = tmp_path / "out"
     argv = ["qc_images.py", "--sdata", str(store), "--table", "cellpose_table", "--out-dir", str(out)]
     monkeypatch.setattr(sys, "argv", [*argv, "--nuclear-pattern", "A", *map(str, extra)])
@@ -440,3 +441,20 @@ class TestMainOptionalSections:
         assert index["projection"]["error"].startswith("ValueError: the projection summary uses 'X'")
         err = capsys.readouterr().err
         assert err.startswith("[qc_images] projection skipped: ") and err.count("\n") == 1
+
+
+def test_nuclear_channel_indexed_by_the_image_labels(tmp_path, monkeypatch):
+    """The table lists A, B; the image holds B, A. A's pixels are the ramp, B's are zero."""
+    import json
+
+    from test_qc_metrics_store import make_cell_store
+
+    ramp = np.arange(1600, dtype=np.uint16).reshape(40, 40)
+    store = make_cell_store(tmp_path, np.stack([np.zeros_like(ramp), ramp]), ["A", "B"])
+    meta = store / "images" / "core" / "zarr.json"
+    attrs = json.loads(meta.read_text())
+    attrs["attributes"]["ome"]["omero"]["channels"] = [{"label": "B"}, {"label": "A"}]
+    meta.write_text(json.dumps(attrs))
+    index = run_main(tmp_path, monkeypatch, store=store)
+    assert index["crops"][0]["display_max"] > 0
+    assert decode(tmp_path / "out" / index["overview"]["file"]).mean() > 0

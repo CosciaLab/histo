@@ -581,11 +581,19 @@ def main() -> int:
         "crop_mask_colour": "red",
     }
 
+    # Pixel indices come from the image's own labels, which can differ from the table's columns.
+    image_labels = image_channel_labels(args.sdata, element)
+    if nuclear_channel not in image_labels:
+        raise ValueError(
+            f"the nuclear stain '{nuclear_channel}' is a table column but not an image channel: {image_labels}"
+        )
+    nuclear_index = image_labels.index(nuclear_channel)
+
     print(f"[qc_images] {args.sdata} :: {element}")
     index["crops"] = render_crops(
         args.sdata,
         element,
-        channel_names.index(nuclear_channel),
+        nuclear_index,
         nuclear_channel,
         centroids,
         boundaries,
@@ -597,15 +605,11 @@ def main() -> int:
 
     # The overview, backsub and projection are optional: a failure is recorded, never fatal.
     try:
-        index["overview"] = render_overview(
-            args.sdata, element, channel_names.index(nuclear_channel), args.out_dir
-        )
+        index["overview"] = render_overview(args.sdata, element, nuclear_index, args.out_dir)
         print(f"  overview   : 1:{index['overview']['scale']}, region {index['overview']['region_shapes']}")
     except Exception as e:
         index["overview"] = section_error("qc_images", "overview", e)
 
-    # Pixel indices come from the image's own labels, which can differ from the table's columns.
-    image_labels = image_channel_labels(args.sdata, element)
     if args.before_image and not args.original_markers:
         print("  backsub    : skipped, --before-image needs --original-markers to name its channels")
     elif args.before_image:
