@@ -577,6 +577,18 @@ def cell_polygons(sdata_path: Path, table: Any, table_name: str, n_rows: int) ->
     return polygons
 
 
+def backsub_pairs(original_rows: list[dict[str, Any]], image_labels: list[str]) -> list[tuple[str, int, int]]:
+    """(name, before channel, store channel) for each subtracted channel still in the store.
+
+    Row i of the original sheet, in channel order, names channel i of the pre-subtraction image.
+    """
+    return [
+        (r["marker_name"], i, image_labels.index(r["marker_name"]))
+        for i, r in enumerate(original_rows)
+        if r.get("background") and r["marker_name"] in image_labels
+    ]
+
+
 def before_after_cells(
     before_image: Path,
     after: Any,
@@ -822,11 +834,7 @@ def collect(
             for name, hist in zip(before_names, before_hists, strict=True):
                 if name in out["channels"]["per_channel"]:
                     out["channels"]["per_channel"][name]["before"] = channel_metrics(hist, before_max)
-            pairs = [
-                (r["marker_name"], i, image_labels.index(r["marker_name"]))
-                for i, r in enumerate(original_rows)
-                if r.get("background") and r["marker_name"] in image_labels
-            ]
+            pairs = backsub_pairs(original_rows, image_labels)
             if pairs:
                 out["backsub_cells"] = before_after_cells(
                     before_image,
