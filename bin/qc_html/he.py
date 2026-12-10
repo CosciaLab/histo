@@ -63,6 +63,12 @@ def landmarks_found(reg: dict[str, Any], stage: str | None) -> str | None:
     return f"{n} of {tried}" if tried is not None else str(n)
 
 
+def no_landmarks(he: dict[str, Any]) -> bool:
+    """True when the stage used found no automatic landmark, so nothing checked the registration."""
+    reg = he.get("registration_qc") or {}
+    return (reg.get("auto_landmark_n") or {}).get(reg.get("stage_used")) == 0
+
+
 def placement_section(jpg: Path, place: dict[str, Any] | None, budget: ImageBudget) -> str:
     """The whole mIF slide placed on the whole H&E, the pose registration starts from."""
     sub = ""
@@ -149,6 +155,15 @@ def he_section(he: dict[str, Any] | None, budget: ImageBudget, grandqc: bool = T
         )
 
     median, n = he_landmarks(he)
+    if no_landmarks(he):
+        rows.append(
+            status_row(
+                "Automatic landmarks found at the stage used",
+                False,
+                f"{n}: the registration could not be checked automatically; look at the crops",
+                warn=True,
+            )
+        )
     tiles_html = [
         tile("Map used", stage, "finest stage available"),
         tile(
@@ -250,6 +265,16 @@ def he_cores_section(cores: list[dict[str, Any]]) -> str:
             warn=True,
         ),
     ]
+    blind = [core_label(c) for c in have if no_landmarks(c["he"])]
+    if blind:
+        checks.append(
+            status_row(
+                "Every core found automatic landmarks",
+                False,
+                f"none found on {len(blind)}: {', '.join(blind)}; look at their crops",
+                warn=True,
+            )
+        )
     if place:
         checks.append(
             status_row(

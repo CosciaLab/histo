@@ -226,3 +226,32 @@ def test_empty_placement_stub_is_absent(tmp_path):
     d = he_dir(tmp_path)
     (d / "placement.jpg").touch()
     assert "placement" not in load_he(d)["images"]
+
+
+def no_landmarks(d, stage="nonrigid"):
+    """Rewrite the registration summary so the stage used found 0 of 2 landmarks."""
+    p = d / "registration_qc" / "summary.json"
+    reg = json.loads(p.read_text())
+    reg["auto_landmark_n"][stage] = 0
+    reg["auto_landmark_tried"][stage] = 2
+    reg["auto_landmark_median_um"][stage] = None
+    p.write_text(json.dumps(reg))
+    return d
+
+
+def test_zero_landmarks_warns(tmp_path):
+    page = render(load_he(no_landmarks(he_dir(tmp_path))))
+    assert "Automatic landmarks found at the stage used" in page
+    assert "0 of 2: the registration could not be checked automatically; look at the crops" in page
+    assert "&#9888;" in page
+    assert "Automatic landmarks found" not in render(load_he(he_dir(tmp_path / "ok")))
+
+
+def test_slide_names_cores_without_landmarks(tmp_path):
+    he = load_he(no_landmarks(he_dir(tmp_path / "a")))
+    ok = load_he(he_dir(tmp_path / "b"))
+    cores = [core(n, he={k: v for k, v in h.items() if k != "images"}) for n, h in [("s_a", he), ("s_b", ok)]]
+    section = he_cores_section(cores)
+    assert "Every core found automatic landmarks" in section
+    assert "none found on 1: s_a" in section
+    assert "Every core found automatic landmarks" not in he_cores_section(cores[1:])
