@@ -28,6 +28,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Coreograph's `--buffer` is chosen per slide so crops hold each core's region, up to two core
   diameters. The sweep TSV gains `buffer` and `crop_needed_px`; `selection.json` gains `buffer`.
 - On a TMA, projection percentiles and VirTues tissue statistics come from the core's region only.
+- `mdc` profile: with `-with-tower`, a lost Seqera Platform connection aborts the run after ~1 h
+  of retries, not ~5 s.
 - `coreograph_args` with `--tissue` is rejected.
 - SLURM `submitRateLimit` is 50 per minute (was 10), so many short tasks, such as a TMA's per-core
   segmentation, are not throttled.
