@@ -9,9 +9,10 @@ process QC_REPORT {
 :         'community.wave.seqera.io/library/python_sopa:54a97bc5a187152d' }"
 
     input:
-    // image_dir, registration_dir and he are optional ([] when absent). he lists the store's H&E QC
-    // (he_qc/, registration_qc/, he_warp.json, placement.json), staged into he/.
-    tuple val(meta), path(metrics), path(image_dir), path(registration_dir), path(he, stageAs: "he/*")
+    // image_dir, registration_dir, he and basic are optional ([] when absent). he lists the store's H&E QC
+    // (he_qc/, registration_qc/, he_warp.json, placement.*), staged into he/. basic is the BaSiC
+    // profiles, dfp1 ffp1 dfp2 ...; one numbered directory each, as supplied profiles may share a name.
+    tuple val(meta), path(metrics), path(image_dir), path(registration_dir), path(he, stageAs: "he/*"), path(basic, stageAs: "basic/??/*")
 
     output:
     tuple val(meta), path("${meta.sample}_${meta.method}_qc_report.html"), emit: report
@@ -22,6 +23,7 @@ process QC_REPORT {
     def images = image_dir ? "--images ${image_dir}/qc_images.json" : ""
     def registration = registration_dir ? "--registration ${registration_dir}" : ""
     def he_dir = he ? "--he he" : ""
+    def profiles = basic ? "--basic ${basic}" : ""
     """
     qc_report.py \\
         --metrics ${metrics} \\
@@ -29,6 +31,7 @@ process QC_REPORT {
         ${images} \\
         ${registration} \\
         ${he_dir} \\
+        ${profiles} \\
         ${args}
 
     cat <<-END_VERSIONS > versions.yml

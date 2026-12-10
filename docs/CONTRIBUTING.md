@@ -280,8 +280,11 @@ how the report compares channel statistics before and after subtraction. It exis
 dearrayed core is subtracted individually and its own unsubtracted twin is what QC compares it
 against. The map leaves it out to stay readable.
 
-For the same reason a second edge is absent: `ASHLAR` also sends its QC directory to
-`QC_REPORT` and, per TMA slide, to `MERGE_REPORT`.
+For the same reason the other QC inputs are absent. `ASHLAR`'s QC directory and `BASICPY`'s
+profiles go to `QC_REPORT` and, per TMA slide, to `MERGE_REPORT`. The sweep (`COREOGRAPH`),
+`CORE_REGIONS`, `HE_QC` and `HE_PLACE` pictures go to `MERGE_REPORT` (H&E ones to `QC_REPORT`
+on a whole slide). Each core's region goes to `QC_METRICS`, and `PROJECT_CHANNELS`' preview
+to `QC_IMAGES`.
 
 That ordering is the reason the TMA column of [What runs](output.md#what-runs) lists `COREOGRAPH`
 before `BACKSUB`. The two orders
