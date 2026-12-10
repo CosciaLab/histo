@@ -253,7 +253,8 @@ estimates and will change.
 **Executor** — `slurm`, or omit for local execution. Without it every task runs on the machine you
 launched from.
 
-**MDC** — add `mdc` after `slurm` to request nodes with Ceph storage (`--constraint=ceph`).
+**MDC** — add `mdc` after `slurm` to request nodes with Ceph storage (`--constraint=ceph`). With
+`-with-tower`, it also retries the Seqera Platform for ~1 h before a lost connection aborts the run.
 
 **Containers** — `singularity` on the cluster. Images must be pre-staged; see
 [Fetching images](#fetching-images).
