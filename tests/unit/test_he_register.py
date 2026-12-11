@@ -3,6 +3,7 @@
 The failure and helper tests run anywhere; the registration test needs VALIS (the valis image).
 """
 
+import argparse
 import json
 import subprocess
 import sys
@@ -18,6 +19,8 @@ from he_register import (
     affine_fit,
     check_rigid,
     halve,
+    micro_target,
+    micro_um,
     node_grid,
     write_grey,
     write_stage,
@@ -26,8 +29,9 @@ from scipy.ndimage import gaussian_filter, map_coordinates
 
 SCRIPT = Path(__file__).resolve().parents[2] / "bin" / "he_register.py"
 CORE_UM = np.array([320.0, 240.0])  # mIF core, non-square
-# mIF µm/px, H&E µm/px, mIF core px. "large" puts both images above VALIS's 2000 px processed and
-# 2048 px non-rigid sizes, so every full <-> processed scaling is exercised.
+# mIF µm/px, H&E µm/px, mIF core px. "large" puts both images above VALIS's 1000 px processed size, so
+# every full <-> processed scaling is exercised; both stay below the 4000 px non-rigid size, which VALIS
+# then caps at the smaller image.
 SIZES = {"small": (0.65, 0.5, (492, 369)), "large": (0.125, 0.1, (2560, 1920))}
 WORLD_UM, WORLD_PAD_UM = 0.25, 100.0  # synthetic tissue raster in mIF core µm
 
@@ -143,6 +147,7 @@ def test_register_synthetic(tmp_path, size):
     assert record["stages"] == ["placement", "rigid", "nonrigid"]
     assert record["valis_version"] == "1.2.2"
     assert record["rigid"] == "given"
+    assert (record["processed_px"], record["nonrigid_px"], record["micro"]) == (1000, 4000, None)
     assert stage_dirs(tmp_path) == ["nonrigid", "placement", "rigid"]
     maps = tmp_path / "registration" / "maps"
 
@@ -166,6 +171,76 @@ def test_register_synthetic(tmp_path, size):
     assert (he_to_mif.source, he_to_mif.target) == ("he", "mif")
     back = np.linalg.norm(he_to_mif(affine_apply(true, pts)) - pts, axis=1)
     assert back.max() < 2.0, back
+
+
+def test_micro_on_a_smaller_nonrigid(tmp_path):
+    # Non-rigid at 1024 px leaves room for micro at the native pixel (the mIF's, the coarser image here).
+    pytest.importorskip("valis")
+    args, true, _ = make_case(tmp_path, size="large")
+    out = run([*args, "--processed-px", "500", "--nonrigid-px", "1024", "--micro-um", "native"])
+    assert out.returncode == 0
+    record = json.loads((tmp_path / "registration" / "registration.json").read_text())
+    assert record["status"] == "ok", record["error"]
+    assert record["stages"] == ["placement", "rigid", "nonrigid", "micro"]
+    micro = record["micro"]
+    assert micro["requested"] == "native"
+    assert micro["target_um"] == SIZES["large"][0]
+    assert micro["micro_px"] > 1024
+    assert "skipped" not in micro
+    assert micro["exported_field_um"] <= NODE_UM / 4 + 1e-6
+    assert stage_dirs(tmp_path) == ["micro", "nonrigid", "placement", "rigid"]
+
+    maps = tmp_path / "registration" / "maps"
+    stage, mif_to_he = choose_map(maps, "mif", "he")
+    assert stage == "micro"
+    rng = np.random.default_rng(3)
+    wh_um = (np.array(SIZES["large"][2]) - 1) * SIZES["large"][0]
+    pts = rng.uniform(wh_um / 2 - [90, 60], wh_um / 2 + [90, 60], (10, 2))
+    err = np.linalg.norm(mif_to_he(pts) - affine_apply(true, pts), axis=1)
+    assert err.max() < 2.0, err
+    he_to_mif = PointMap.load(maps / "micro" / "he_to_mif.npz")
+    back = np.linalg.norm(he_to_mif(affine_apply(true, pts)) - pts, axis=1)
+    assert back.max() < 2.0, back
+
+
+def test_micro_skipped_when_nonrigid_is_as_fine(tmp_path):
+    # The small core is under 4000 px: non-rigid already ran at full resolution, so micro has nothing to add.
+    pytest.importorskip("valis")
+    args, _, _ = make_case(tmp_path, size="small")
+    out = run([*args, "--micro-um", "native"])
+    assert out.returncode == 0
+    record = json.loads((tmp_path / "registration" / "registration.json").read_text())
+    assert record["status"] == "ok", record["error"]
+    assert record["stages"] == ["placement", "rigid", "nonrigid"]
+    assert "not finer than the non-rigid stage" in record["micro"]["skipped"]
+    assert stage_dirs(tmp_path) == ["nonrigid", "placement", "rigid"]
+
+
+def test_micro_target():
+    assert micro_target("native", 0.325, 0.22) == 0.325
+    assert micro_target("native", 0.2125, 0.263) == 0.263
+    assert micro_target("0.5", 0.325, 0.22) == 0.5
+    with pytest.raises(ValueError, match="finer than the coarser image"):
+        micro_target("0.1", 0.325, 0.22)
+
+
+@pytest.mark.parametrize("value", ["native", "0.5"])
+def test_micro_um_accepts(value):
+    assert micro_um(value) == value
+
+
+@pytest.mark.parametrize("value", ["0", "-1", "fine"])
+def test_micro_um_refuses(value):
+    with pytest.raises((argparse.ArgumentTypeError, ValueError)):
+        micro_um(value)
+
+
+def test_bad_micro_um_fails_the_task(tmp_path):
+    # A wrong flag is the pipeline's error, not a registration failure: argparse exits 2 before any stage.
+    args, _, _ = make_case(tmp_path)
+    out = run([*args, "--micro-um", "fine"])
+    assert out.returncode == 2
+    assert not (tmp_path / "registration").exists()
 
 
 def test_failure_is_recorded(tmp_path):

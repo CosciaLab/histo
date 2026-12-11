@@ -23,6 +23,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- H&E: VALIS registers on 1000 px (rigid) and 4000 px (non-rigid) images, and a whole slide also
+  gets micro registration at the coarser image's pixel; TMA cores still get none.
+  `registration.json` records the sizes and what micro did.
 - The TMA sweep score weighs core count three times: `3 × count_error + diam_error + size_cv`.
   The chosen factor can change.
 - Coreograph's `--buffer` is chosen per slide so crops hold each core's region, up to two core

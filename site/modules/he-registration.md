@@ -36,12 +36,13 @@ The pipeline stops at startup if one of these is missing.
 | Check       | GrandQC marks tissue and artefacts on the whole H&E                                                   |
 | Place       | The whole mIF slide is found on the whole H&E, roughly, by matching where nuclei are dense            |
 | Crop        | Each mIF core's area is cut from the H&E, with a margin                                               |
-| Align       | VALIS bends the H&E crop onto the core's last-round nuclear stain                                     |
+| Align       | VALIS bends the H&E crop onto the core's last-round nuclear stain; a whole slide gets a finer pass    |
 | Check again | Nuclei matched automatically in both images show how close the alignment is                           |
 | Warp        | The H&E is redrawn on the mIF grid, N times finer, and added to the store before the QC report        |
 
 On a tissue microarray each core is aligned on its own, in parallel; a whole slide is aligned in
-one piece. The H&E track runs beside segmentation and joins it just before the QC report.
+one piece, then again at the native pixel size (VALIS micro registration), since its first pass
+covers the whole slide in 4000 px. The H&E track runs beside segmentation and joins it just before the QC report.
 
 **A failed alignment never stops the run.** If VALIS fails, or does not finish (stopped or
 crashed), that core's H&E follows the rough placement instead, and the QC report says so. Every

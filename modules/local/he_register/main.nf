@@ -20,6 +20,8 @@ process HE_REGISTER {
     path "versions.yml", emit: versions
 
     script:
+    // conf/modules.config sets --micro-um native on a whole slide only
+    def args = task.ext.args ?: ''
     """
     he_register.py \\
         --mif ${mif_core_tif} \\
@@ -27,6 +29,7 @@ process HE_REGISTER {
         --mif-um ${mif_um} \\
         --he ${he_crop_tif} \\
         --crop-json ${crop_json} \\
+        ${args} \\
         --out .
 
     cat <<-END_VERSIONS > versions.yml
@@ -40,13 +43,16 @@ process HE_REGISTER {
     stub:
     // The placement fallback only, with every registration.json key, so stubbed consumers can parse it.
     // Test only: ext.stub_exit (tests/he_killed.config) fails the stub with that exit status.
+    // "micro" mirrors the request in ext.args, so stub tests see that only a whole slide asks for it.
     def kill = task.ext.stub_exit ? "exit ${task.ext.stub_exit}" : ''
+    def requested = (task.ext.args ?: '') =~ /--micro-um\s+(\S+)/
+    def micro = requested ? "{\"requested\": \"${requested[0][1]}\"}" : 'null'
     """
     ${kill}
     mkdir -p registration/maps/placement
     echo '{"matrix_um": [[1, 0, 0], [0, 1, 0], [0, 0, 1]]}' > registration/maps/placement/mif_to_he.json
     echo '{"matrix_um": [[1, 0, 0], [0, 1, 0], [0, 0, 1]]}' > registration/maps/placement/he_to_mif.json
-    echo '{"status": "failed", "error": "stub", "stages": ["placement"], "valis_version": "stub", "rigid": "given", "minutes": 0.0, "peak_mem_gb": 0.0}' > registration/registration.json
+    echo '{"status": "failed", "error": "stub", "stages": ["placement"], "valis_version": "stub", "rigid": "given", "processed_px": 1000, "nonrigid_px": 4000, "micro": ${micro}, "minutes": 0.0, "peak_mem_gb": 0.0}' > registration/registration.json
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":

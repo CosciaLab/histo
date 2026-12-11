@@ -351,9 +351,12 @@ report names the stage used. An ambiguous placement is reported, not stopped on.
 **Rigid is the placement.** VALIS is given the placement as its rigid stage and does not refine
 it; non-rigid does the correction. The rigid map is checked against the placement.
 
-**No micro stage.** VALIS micro registration made every test15 core worse (landmark median
-0.3–0.5 µm non-rigid against 2.5–14 µm micro, VALIS 1.2.2; MathOnco/valis #253), and the
-finest-stage rule would have used it. Non-rigid is enough for now.
+**Micro on whole slides only.** VALIS micro registration made every test15 core worse (landmark
+median 0.3–0.5 µm non-rigid against 2.5–14 µm micro, VALIS 1.2.2; MathOnco/valis #253), and the
+finest-stage rule would have used it, so cores get none. A whole slide's non-rigid field spans the
+slide in 4000 px (about 5 µm per pixel at 20 mm), too coarse for cells, so it gets micro at the
+native pixel, as in Levente's runs. Images are 1000 px (rigid) and 4000 px (non-rigid) everywhere,
+also as in those runs. Unvalidated on a whole slide: hand landmarks decide.
 
 **Per core, on crops.** The mIF core boxes are mapped onto the H&E through one whole-slide
 placement; the H&E is not dearrayed. VALIS on a whole slide needed 256 GB and up to 24 h.
