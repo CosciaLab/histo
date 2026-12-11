@@ -159,6 +159,46 @@ are estimates"; add: huge tier and whole-slide BACKSUB/TO_SPATIALDATA above 7 GB
 tier boundaries fitted from traces),
 `CHANGELOG.md`.
 
+### Data coverage
+
+Which step and tier has measurements to estimate from (✓), only part of the tier (~, scaled to
+the tier's top), or none (—, today's value kept; benchmark it). n/a: the step never runs at that
+tier. Sizes are raw input GB. Sources: test19 sets 02-04 (medium, 81-120 GB), 05 TMA1 (small,
+42 GB), 06 subset (small WSI, 11 GB), cores of 02-05 (281); tiny from the `size_tiny` comments
+(exemplar-001/002).
+
+| step                                                                              | runs once per           | tiny                                                                          | small                   | medium | huge | core |
+| --------------------------------------------------------------------------------- | ----------------------- | ----------------------------------------------------------------------------- | ----------------------- | ------ | ---- | ---- |
+| BASICPY, ASHLAR                                                                   | slide x cycle; slide    | ✓                                                                             | ✓ 11, 42                | ✓      | —    | n/a  |
+| COREOGRAPH_DETECT, COREOGRAPH, COREOGRAPH_SELECT, CORE_REGIONS                    | slide (TMA)             | —                                                                             | ✓ 42                    | ✓      | —    | n/a  |
+| MERGE_SPATIALDATA, MERGE_REPORT                                                   | slide (TMA)             | —                                                                             | ✓ 42                    | ✓      | —    | n/a  |
+| BACKSUB                                                                           | core, or slide (WSI)    | —                                                                             | ~ 11                    | —      | —    | ✓    |
+| TO_SPATIALDATA, RESOLVE, AGGREGATE                                                | core, or slide (WSI)    | ✓                                                                             | ~ 11                    | —      | —    | ✓    |
+| SET_CHANNEL_NAMES, MAKE_IMAGE_PATCHES, WRITE_SEGMENTATIONS, QC_METRICS, QC_REPORT | core, or slide          | —                                                                             | ~ 11                    | —      | —    | ✓    |
+| LINK_COMPARTMENTS, COMPARE_SEGMENTATIONS, QC_IMAGES, PROJECT_CHANNELS             | core, or slide          | —                                                                             | —                       | —      | —    | ✓    |
+| SET_CORE_REGION                                                                   | core                    | n/a                                                                           | n/a                     | n/a    | n/a  | ✓    |
+| HE_CROP, HE_WARP, HE_REGISTRATION_QC, ADD_HE                                      | core, or slide          | —                                                                             | —                       | —      | —    | ✓    |
+| HE_REGISTER                                                                       | core, or slide          | —                                                                             | —                       | —      | —    | ✓    |
+| BFTOOLS_SHOWINF, BIOFORMATS2RAW, RAW2OMETIFF, HE_DESCRIBE, HE_QC, HE_PLACE        | H&E file (fixed values) |                                                                               | ✓ 7.5-11.9 GB H&E files |        |      |      |
+| VIRTUES                                                                           | core, or slide          | ✓                                                                             | —                       | —      | —    | —    |
+| NIMBUS, VIRTUES_HISTOGRAM, VIRTUES_STATS, WRITE_FEATURES, TISSUE_SEGMENTATION     | core, or slide          | —                                                                             | —                       | —      | —    | —    |
+| SEGMENT*PATCHES*\*                                                                | patch batch             | out of scope: sized by patches; GPU measured in test19, CPU not (ROADMAP 3.3) |                         |        |      |      |
+| PUBLISH_SPATIALDATA                                                               | slide                   | n/a: native task, no resources                                                |                         |        |      |      |
+
+Benchmarks still needed, most useful first:
+
+1. **A whole slide without dearray at medium size** (50-200 GB): every per-sample step from
+   BACKSUB to QC_IMAGES, with nuclei, both methods and projection on, so the WSI rows stop being
+   guesses or low-end scaling.
+2. **Learned features on cores and a WSI:** NIMBUS, VIRTUES (+ HISTOGRAM, STATS), WRITE_FEATURES.
+3. **A huge slide** (>= 200 GB raw), end to end.
+4. **Whole-slide H&E registration** (no dearray), with ADD_HE and the H&E per-sample steps
+   (ROADMAP H&E 4).
+5. **ASHLAR again after parallel Ashlar lands** (its CPU and memory change).
+6. **Tiny tier for the dearray and backsub steps** (exemplar-002 TMA), cheap and fills the `—`.
+
+`ROADMAP.md` gets these as the follow-up list.
+
 ### Retries must actually fire
 
 No task in any HISTO trace has ever reached attempt 2 for resources, so the safety net is
