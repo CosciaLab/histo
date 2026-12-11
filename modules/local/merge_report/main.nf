@@ -1,5 +1,5 @@
 process MERGE_REPORT {
-    // Slide-level page built only from per-core QC_METRICS JSON; it measures nothing itself.
+    // Slide-level page from the per-core QC_METRICS JSON and the slide's own QC files; it measures nothing itself.
     label 'process_single'
     tag "${meta.sample}:${meta.method}"
 
@@ -9,8 +9,9 @@ process MERGE_REPORT {
 :         'community.wave.seqera.io/library/python_sopa:54a97bc5a187152d' }"
 
     input:
-    // meta is the slide and method; core_metrics holds every core of it. registration_dir is optional.
-    tuple val(meta), path(core_metrics), path(registration_dir)
+    // meta is the slide and method; core_metrics holds every core of it. The rest is optional ([]):
+    // basic as in QC_REPORT; slide_files are the slide's dearray and H&E files, read from slide/.
+    tuple val(meta), path(core_metrics), path(registration_dir), path(basic, stageAs: "basic/??/*"), path(slide_files, stageAs: "slide/*")
 
     output:
     tuple val(meta), path("${meta.sample}_${meta.method}_slide_report.html"), emit: report
@@ -19,12 +20,16 @@ process MERGE_REPORT {
     script:
     def args = task.ext.args ?: ""
     def registration = registration_dir ? "--registration ${registration_dir}" : ""
+    def profiles = basic ? "--basic ${basic}" : ""
+    def slide_dir = slide_files ? "--slide-dir slide" : ""
     """
     merge_report.py \\
         --metrics ${core_metrics} \\
         --slide ${meta.sample} \\
         --out ${meta.sample}_${meta.method}_slide_report.html \\
         ${registration} \\
+        ${profiles} \\
+        ${slide_dir} \\
         ${args}
 
     cat <<-END_VERSIONS > versions.yml

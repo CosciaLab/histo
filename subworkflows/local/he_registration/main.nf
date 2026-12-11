@@ -121,10 +121,10 @@ workflow HE_REGISTRATION {
     ch_versions = ch_versions.mix(HE_WARP.out.versions)
 
     // QC per core: the slide's GrandQC, its own registration QC ([] when it did not finish, via remainder as
-    // above), the warp summary and the slide's placement.
+    // above), the warp summary and the slide's placement (json and picture).
     // [id, meta, he_warp_json] join [id, reg_qc] -> [slide, meta, he_warp_json, reg_qc or []]
     def ch_he_qc_by_slide = HE_QC.out.qc.map { meta, dir -> [meta.id, dir] }
-    def ch_placement_by_slide = HE_PLACE.out.placement.map { meta, json, _jpg -> [meta.id, json] }
+    def ch_placement_by_slide = HE_PLACE.out.placement.map { meta, json, jpg -> [meta.id, json, jpg] }
     def ch_qc = HE_WARP.out.json
         .map { meta, json -> [meta.id, meta, json] }
         .join(HE_REGISTRATION_QC.out.qc.map { meta, dir -> [meta.id, dir] }, remainder: true)
@@ -133,10 +133,16 @@ workflow HE_REGISTRATION {
         // combine(by: 0): one slide row reaches every core of that slide.
         .combine(ch_he_qc_by_slide, by: 0)
         .combine(ch_placement_by_slide, by: 0)
-        .map { _slide, meta, warp_json, reg_qc, he_qc, placement -> [meta, he_qc, reg_qc, warp_json, placement] }
+        .map { _slide, meta, warp_json, reg_qc, he_qc, placement, placement_jpg -> [meta, he_qc, reg_qc, warp_json, placement, placement_jpg] }
+
+    // Per slide, for the TMA slide report: GrandQC and the placement picture. One row each side, so a plain join.
+    def ch_slide_qc = ch_he_qc_by_slide
+        .join(HE_PLACE.out.placement.map { meta, _json, jpg -> [meta.id, jpg] })
+        .map { id, he_qc, jpg -> [[id: id], [he_qc, jpg]] }
 
     emit:
     warped   = HE_WARP.out.zarr // channel: [ val(meta), path(zarr) ] image `he`, one per store; meta as ch_images
-    qc       = ch_qc            // channel: [ val(meta), path(he_qc), path(registration_qc) or [], path(he_warp.json), path(placement.json) ]
+    qc       = ch_qc            // channel: [ val(meta), path(he_qc), path(registration_qc) or [], path(he_warp.json), path(placement.json), path(placement.jpg) ]
+    slide_qc = ch_slide_qc      // channel: [ val(meta), [ path(he_qc), path(placement.jpg) ] ] one per slide, meta [id: slide]
     versions = ch_versions      // channel: [ path(versions.yml) ]
 }

@@ -9,14 +9,9 @@ That happened, and it is the first test here.
 import json
 
 import pytest
-from qc_report import (
-    build,
-    column_path,
-    compact,
-    heat_class,
-    nice_ticks,
-    thousands,
-)
+from qc_html.charts import column_path, heat_class
+from qc_html.fmt import compact, nice_ticks, thousands
+from qc_report import build
 
 
 class TestNiceTicks:
@@ -463,69 +458,3 @@ class TestRolesAndCompartmentsInTheReport:
             pytest.skip("the minimal fixture carries no cycle_ratio")
         m["cycle_ratio"].pop("nuclear_selected_by", None)
         assert "Nuclear channel identified by" not in build(m)
-
-
-class TestExclusionReasons:
-    """Why a channel was kept out of clustering, not just that it was."""
-
-    def clustering(self, **extra):
-        base = {
-            "clusters": [0],
-            "cluster_sizes": [10],
-            "n_cells_clustered": 10,
-            "n_cells_total": 10,
-            "top_marker": ["CD3e"],
-            "resolution": 0.5,
-            "resolution_chosen_by": "test",
-            "sweep": [],
-        }
-        base.update(extra)
-        return {"clustering": base}
-
-    def test_reasons_are_shown_when_recorded(self, tmp_path):
-        page = build(
-            minimal_metrics(),
-            asset_dir=tmp_path,
-            images=self.clustering(
-                excluded_channels=["DAPI_5", "AF_1"],
-                excluded_channels_why={
-                    "DAPI_5": "nuclear stain",
-                    "AF_1": "channel_role 'autofluorescence'",
-                },
-            ),
-        )
-        assert "DAPI_5 (nuclear stain)" in page
-        assert "AF_1 (channel_role &#x27;autofluorescence&#x27;)" in page
-
-    def test_older_index_without_reasons_still_renders(self, tmp_path):
-        """A qc_images.json written before the reasons existed keeps its sentence."""
-        page = build(
-            minimal_metrics(), images=self.clustering(excluded_channels=["DAPI_5"]), asset_dir=tmp_path
-        )
-        assert "Excluded from clustering: DAPI_5" in page
-        assert "background channels are an instrument reading" in page
-
-    def test_nothing_excluded_says_nothing(self, tmp_path):
-        page = build(minimal_metrics(), images=self.clustering(excluded_channels=[]), asset_dir=tmp_path)
-        assert "Excluded from clustering" not in page
-
-
-class TestUnmeasuredCells:
-    """Cells covering no pixel centre have no mean intensity and are not clustered."""
-
-    clustering = TestExclusionReasons.clustering
-
-    def test_unmeasured_cells_are_counted(self, tmp_path):
-        page = build(minimal_metrics(), images=self.clustering(n_cells_unmeasured=3), asset_dir=tmp_path)
-        assert "3 cells cover no pixel centre, so have no intensities, and are not clustered." in page
-
-    def test_none_unmeasured_says_nothing(self, tmp_path):
-        page = build(minimal_metrics(), images=self.clustering(n_cells_unmeasured=0), asset_dir=tmp_path)
-        assert "cover no pixel centre" not in page
-
-    def test_subsample_is_drawn_from_measured_cells(self, tmp_path):
-        images = self.clustering(
-            n_cells_clustered=5, n_cells_total=100, n_cells_unmeasured=20, subsampled=True
-        )
-        page = build(minimal_metrics(), images=images, asset_dir=tmp_path)
-        assert "random 5-cell subsample of the 80 measured cells" in page

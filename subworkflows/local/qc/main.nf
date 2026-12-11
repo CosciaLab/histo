@@ -4,6 +4,7 @@
 include { QC_METRICS } from '../../../modules/local/qc_metrics'
 include { QC_IMAGES  } from '../../../modules/local/qc_images'
 include { QC_REPORT  } from '../../../modules/local/qc_report'
+include { optionalById } from '../utils_nfcore_histo_pipeline'
 
 workflow QC {
     take:
@@ -12,7 +13,12 @@ workflow QC {
     ch_unsubtracted  // channel: [ val(meta), path(tif) ], or an empty channel
     ch_registration  // channel: [ val(meta), path(dir) ] Ashlar QC keyed by Ashlar's meta.id, or empty
     ch_he            // channel: [ val(meta), [ path, ... ] ] each store's H&E QC files, keyed by meta.id, or empty
+    ch_sheets        // channel: [ val(meta), path(csv) ] each store's marker sheet as written, keyed by meta.id, or empty
+    ch_regions       // channel: [ val(meta), path(json) ] each TMA core's region, keyed by meta.id, or empty
+    ch_projection    // channel: [ val(meta), [ path(png), path(json) ] ] PROJECT_CHANNELS' preview, keyed by meta.id, or empty
+    ch_basic         // channel: [ val(meta), [ path, ... ] ] BaSiC dfp1 ffp1 dfp2 ..., keyed by Ashlar's meta.id, or empty
     methods          // list: segmentation methods that ran; QC runs once per sample and method
+    comparison       // boolean: COMPARE_SEGMENTATIONS ran, so each report links its page
 
     main:
 
@@ -27,38 +33,53 @@ workflow QC {
         .filter { row -> row[1] != null }
         .map { meta, sdata, tif, markers -> [meta, sdata, tif ?: [], markers ?: []] }
 
-    // Ashlar runs per sample, or per slide before dearraying, so match on id: a TMA core's
-    // id is never its slide's, and the slide-level QC goes to MERGE_REPORT instead.
-    // Matched once per sample, before the fan-out to methods, so each id has one row on each side.
-    def ch_sample_registration = ch_sample_input
-        .map { meta, _sdata, _tif, _markers -> [meta.id, meta] }
-        .join(ch_registration.map { meta, dir -> [meta.id, dir] }, remainder: true)
-        // Indexed, not destructured: remainder rows with no sample side are only [id, null, dir].
-        .filter { row -> row[1] != null }
-        .map { row -> [row[1], row.size() > 2 && row[2] ? row[2] : []] }
+    // Every optional input is matched once per sample, before the fan-out to methods: join pairs
+    // only the first item per key. Ashlar and BaSiC run per sample, or per slide before dearraying;
+    // a TMA core's id is never its slide's, so those go to MERGE_REPORT instead.
+    def ch_sample_meta = ch_sample_input.map { meta, _sdata, _tif, _markers -> meta }
+    def ch_sample_registration = optionalById(ch_sample_meta, ch_registration)
+    def ch_sample_basic = optionalById(ch_sample_meta, ch_basic)
+    // Per store (sample, or TMA core); [] when the option that makes them is off.
+    def ch_sample_he = optionalById(ch_sample_meta, ch_he)
+    def ch_sample_sheet = optionalById(ch_sample_meta, ch_sheets)
+    def ch_sample_region = optionalById(ch_sample_meta, ch_regions)
+    def ch_sample_projection = optionalById(ch_sample_meta, ch_projection)
 
-    // The H&E QC is per store (sample, or TMA core), matched on id the same way; [] without use_he.
-    def ch_sample_he = ch_sample_input
-        .map { meta, _sdata, _tif, _markers -> [meta.id, meta] }
-        .join(ch_he.map { meta, files -> [meta.id, files] }, remainder: true)
-        .filter { row -> row[1] != null }
-        .map { row -> [row[1], row.size() > 2 && row[2] ? row[2] : []] }
+    // Same meta object on every side, so plain joins; each has one row per sample.
+    // [meta, sdata, tif, markers, sheet, region, he, projection]
+    def ch_sample_all = ch_sample_input
+        .join(ch_sample_sheet)
+        .join(ch_sample_region)
+        .join(ch_sample_he)
+        .join(ch_sample_projection)
+    // [meta, registration_dir, he, basic]
+    def ch_sample_report = ch_sample_registration
+        .join(ch_sample_he)
+        .join(ch_sample_basic)
 
     // One row per sample and method; meta.table names the table the QC scripts read.
     // toString(): a GString key never equals a String one, which would break the joins below.
-    def ch_qc_input = ch_sample_input.join(ch_sample_he).flatMap { meta, sdata, tif, markers, he ->
-        methods.collect { method -> [meta + [method: method, table: "${method}_table".toString()], sdata, tif, markers, he] }
+    // Both fan-outs add the same keys, or the join before QC_REPORT finds no match.
+    def ch_qc_input = ch_sample_all.flatMap { row ->
+        methods.collect { method -> [row[0] + [method: method, table: "${method}_table".toString(), comparison: comparison]] + row.tail() }
     }
-    def ch_registration_input = ch_sample_registration.join(ch_sample_he).flatMap { meta, dir, he ->
-        methods.collect { method -> [meta + [method: method, table: "${method}_table".toString()], dir, he] }
+    def ch_registration_input = ch_sample_report.flatMap { row ->
+        methods.collect { method -> [row[0] + [method: method, table: "${method}_table".toString(), comparison: comparison]] + row.tail() }
     }
 
     // The metrics carry the H&E numbers too, so MERGE_REPORT gets them with each core's metrics.
-    QC_METRICS(ch_qc_input)
+    QC_METRICS(
+        ch_qc_input.map { meta, sdata, tif, markers, sheet, region, he, _projection -> [meta, sdata, tif, markers, sheet, region, he] }
+    )
     ch_versions = ch_versions.mix(QC_METRICS.out.versions)
 
     if (params.use_qc_images) {
-        QC_IMAGES(ch_qc_input.map { meta, sdata, _tif, markers, _he -> [meta, sdata, markers] })
+        // The projection is what Cellpose segmented; another method's report must not show it.
+        QC_IMAGES(
+            ch_qc_input.map { meta, sdata, tif, markers, sheet, _region, _he, projection ->
+                [meta, sdata, markers, tif, sheet, meta.method == 'cellpose' ? projection : []]
+            }
+        )
         ch_versions = ch_versions.mix(QC_IMAGES.out.versions)
         ch_report_input = QC_METRICS.out.metrics.join(QC_IMAGES.out.images)
     }
@@ -66,7 +87,7 @@ workflow QC {
         ch_report_input = QC_METRICS.out.metrics.map { meta, metrics -> [meta, metrics, []] }
     }
 
-    // Same meta on both sides, so a plain join; every row has a registration and an H&E entry ([] if none).
+    // Same meta on both sides, so a plain join; every row has a registration, H&E and BaSiC entry ([] if none).
     ch_report_input = ch_report_input.join(ch_registration_input)
 
     QC_REPORT(ch_report_input)

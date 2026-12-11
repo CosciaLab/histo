@@ -42,9 +42,11 @@ output:
       description: "[ val(meta), path(zarr) ] HE_WARP's store with image `he`, one per image; meta as ch_images"
   - qc:
       description: |
-        [ val(meta), path(he_qc), path(registration_qc) or [], path(he_warp.json), path(placement.json) ]
+        [ val(meta), path(he_qc), path(registration_qc) or [], path(he_warp.json), path(placement.json), path(placement.jpg) ]
         per image: the slide's GrandQC, the image's registration QC ([] when it did not finish), the warp
         summary and the slide's placement
+  - slide_qc:
+      description: "[ val(meta), [ path(he_qc), path(placement.jpg) ] ] per slide, meta [id: slide]: GrandQC and the placement picture for the TMA slide report"
   - versions:
       description: "[ path(versions.yml) ] of the local modules; the nf-core ones use the versions topic"
 authors:

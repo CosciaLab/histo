@@ -75,7 +75,7 @@ names; those are added later, in the [SpatialData store](spatialdata.md). See
 
 ## When stitching looks wrong
 
-Open the "Stitching and registration" section of the [QC report](../outputs/reports.md#the-qc-report)
+Open the Preprocessing tab of the [QC report](../outputs/reports.md#preprocessing)
 (the slide report on a TMA), then `preprocessing/registration/{sample}_ashlar_qc/`: the PDF report
 with per-tile maps, and `overlay_cycleN.jpg`, cycle 1 in magenta over a later cycle in green.
 

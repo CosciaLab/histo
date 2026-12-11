@@ -8,7 +8,7 @@ troubleshootability. Sizes are focused working time, estimated before the releas
 
 Released work is in the [CHANGELOG](CHANGELOG.md); 3.2 shipped Nimbus, VirTues and Cellpose
 defaults from the segmentation benchmark. Next: tiling and resources, more learned features, then
-a QC report overhaul. Each release adds a QC report chapter for what it measures (MultiQC suits
+the rest of the QC report overhaul. Each release adds a QC report chapter for what it measures (MultiQC suits
 tool logs, not our figures).
 
 ### 3.3: tiling and resources
@@ -77,12 +77,22 @@ Left from 3.0 and 3.1.
 
 ### Then: QC report overhaul
 
-Keep every metric; improve the experience. Today a sample gets one report per method plus a
-comparison page, and a TMA slide gets one per core per method plus a slide report per method,
-so channel, nuclear stain and stitching sections repeat (`QC_METRICS` also recomputes the image
-histograms per method). First list each section, what it answers and where it appears; agree a
-layout by hand (e.g. one report per sample, methods side by side, a summary first, sections in
-pipeline order); then rebuild. Comes after learned features so their chapters are included.
+The reports have one tab per step, and the slide report links its cores (CHANGELOG, Unreleased).
+Left:
+
+1. **Check the 20 MB cap on a real 68-core slide.** Images are shrunk to fit; tested only on
+   fixtures.
+2. **A run-settings and versions panel** in each report: the parameters and tool versions behind
+   it.
+3. **Merge the segmentation comparison into the report.** The Segmentation tab only links to
+   `{sample}_comparison.html`.
+4. **One report per sample, methods side by side.** Channel, nuclear stain and stitching still
+   repeat per method, and `QC_METRICS` recomputes the image histograms per method.
+5. **Read only the polygons QC needs.** `QC_METRICS` and `QC_IMAGES` load every cell polygon to
+   measure ≤10,000 cells or draw the region; on a ~2M-cell whole slide that is the memory peak.
+   Read only the sampled rows and the elements drawn.
+6. **Cap whole-slide figures.** `ImageBudget` shrinks every image by one factor; a `max_side` on
+   whole-slide figures would leave the zooms their detail.
 
 **Cross-run dashboard with [Depictio](https://github.com/depictio/depictio)** (MIT,
 self-hosted, pre-production per its docs), for comparing runs, slides and users:
@@ -174,12 +184,6 @@ dearray-first happens, item 4 becomes "dearray the naive mosaic once per `dna` c
 
 ### Findings
 
-- **Leiden clusters are not reproducible on our one slide.** Best seed-to-seed ARI across
-  resolutions 0.1 to 2.0 was 0.596, against a 0.9 floor; the report says so. Recheck on a
-  second slide. Also test whether `n_iterations=2` (`bin/qc_images.py:370,387`) causes part of
-  it. If it holds, show clusters as a staining summary or switch to gating.
-- **Silhouette does not work for choosing Leiden resolution.** It falls monotonically with
-  resolution, so it always picks the coarsest. Still reported; selection uses seed stability.
 - **Every `-stub` run warns about a positional argument `true`.** Nextflow 26.04.6 leaves it in
   the args for both `-stub` and `-stub-run`. Harmless.
 - **An unchanged `-resume` reruns everything from `MAKE_IMAGE_PATCHES`.** Only `TO_SPATIALDATA`

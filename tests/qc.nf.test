@@ -11,6 +11,153 @@ nextflow_workflow {
     tag "stub"
     tag "qc"
 
+    // Each task's work directory, from the trace hash (e.g. "ab/12cd34"). Stubs do not run the
+    // scripts, so staged inputs are what shows that a file reached its task.
+    def taskDirs = { metaDir, workDir, proc ->
+        def rows = new File("$metaDir/trace.csv").readLines()*.split('\t')
+        def col = { name -> rows[0].findIndexOf { it == name } }
+        rows.tail().findAll { it[col('name')].contains(proc) }.collect { r ->
+            def hash = r[col('hash')].split('/')
+            new File("$workDir/${hash[0]}").listFiles().find { it.name.startsWith(hash[1]) }
+        }
+    }
+    // Files staged under a task directory's subdirectory, relative to it; [] when it does not exist.
+    def staged = { dir, sub ->
+        def root = new File(dir, sub)
+        def found = []
+        if (root.exists()) {
+            root.eachFileRecurse { f -> if (!f.isDirectory()) { found << root.toPath().relativize(f.toPath()).toString() } }
+        }
+        found.sort()
+    }
+
+    test("every new input reaches each method's tasks") {
+        // The sheet, region, projection and BaSiC profiles join on meta.id before the fan-out to methods.
+
+        when {
+            // Supplied profiles may share a name across cycles; basic/ staging must keep them apart.
+            def profiles = new File("$outputDir", "profiles")
+            ['cycle1', 'cycle2'].each { c ->
+                new File(profiles, c).mkdirs()
+                new File(profiles, "$c/dfp.tif").text = ''
+                new File(profiles, "$c/ffp.tif").text = ''
+            }
+            params {
+                use_qc_images = true
+            }
+            workflow {
+                """
+                input[0] = Channel.of([
+                    [ id: 'testsample', sample: 'testsample' ],
+                    file("\${projectDir}/tests/stub_data", checkIfExists: true)
+                ])
+                input[1] = Channel.of([
+                    [ id: 'testsample', sample: 'testsample' ],
+                    file("\${projectDir}/tests/stub_data/markers_dna_second.csv", checkIfExists: true)
+                ])
+                input[2] = Channel.of([
+                    [ id: 'testsample', sample: 'testsample' ],
+                    file("\${projectDir}/tests/stub_data/cycle01.ome.tiff", checkIfExists: true)
+                ])
+                input[3] = Channel.empty()
+                input[4] = Channel.empty()
+                // The sheet as written; any CSV stands in.
+                input[5] = Channel.of([
+                    [ id: 'testsample' ],
+                    file("\${projectDir}/tests/stub_data/markers.csv", checkIfExists: true)
+                ])
+                input[6] = Channel.of([
+                    [ id: 'testsample' ],
+                    file("\${projectDir}/tests/stub_data/markers_virtues.csv", checkIfExists: true)
+                ])
+                // PROJECT_CHANNELS' preview is a file pair; any two files stand in.
+                input[7] = Channel.of([
+                    [ id: 'testsample' ],
+                    [
+                        file("\${projectDir}/tests/stub_data/cycle01.ome.tiff", checkIfExists: true),
+                        file("\${projectDir}/tests/stub_data/cycle02.ome.tiff", checkIfExists: true)
+                    ]
+                ])
+                input[8] = Channel.of([
+                    [ id: 'testsample' ],
+                    [
+                        file("${profiles}/cycle1/dfp.tif", checkIfExists: true),
+                        file("${profiles}/cycle1/ffp.tif", checkIfExists: true),
+                        file("${profiles}/cycle2/dfp.tif", checkIfExists: true),
+                        file("${profiles}/cycle2/ffp.tif", checkIfExists: true)
+                    ]
+                ])
+                input[9] = ['cellpose', 'instanseg']
+                input[10] = false
+                """
+            }
+        }
+
+        then {
+            def metrics = taskDirs(metaDir, workDir, 'QC_METRICS')
+            def images = taskDirs(metaDir, workDir, 'QC_IMAGES')
+            def cellpose = taskDirs(metaDir, workDir, 'QC_IMAGES (testsample:cellpose)')
+            def instanseg = taskDirs(metaDir, workDir, 'QC_IMAGES (testsample:instanseg)')
+            def reports = taskDirs(metaDir, workDir, 'QC_REPORT')
+
+            assertAll(
+                { assert workflow.success },
+                { assert workflow.out.report.size() == 2 },
+                { assert cellpose.size() == 1 && instanseg.size() == 1 },
+                { assert metrics.size() == 2 && images.size() == 2 && reports.size() == 2 },
+                // The sheet stages apart from the effective markers, which may share its name.
+                { assert metrics.every { staged(it, 'sheet') == ['markers.csv'] } },
+                { assert metrics.every { new File(it, 'markers_virtues.csv').exists() } },
+                { assert images.every { staged(it, 'sheet') == ['markers.csv'] } },
+                { assert images.every { new File(it, 'cycle01.ome.tiff').exists() } },
+                // The projection is what Cellpose saw, so only the Cellpose report gets it.
+                { assert staged(cellpose[0], 'projection') == ['cycle01.ome.tiff', 'cycle02.ome.tiff'] },
+                { assert staged(instanseg[0], 'projection').isEmpty() },
+                // In order, dfp1 ffp1 dfp2 ffp2: the script pairs them by position.
+                { assert reports.every { staged(it, 'basic') == ['01/dfp.tif', '02/ffp.tif', '03/dfp.tif', '04/ffp.tif'] } },
+                { assert reports.every { new File(it, 'basic/03/dfp.tif').canonicalPath.endsWith('cycle2/dfp.tif') } }
+            )
+        }
+    }
+
+    test("with none of the new inputs, each method still gets a report") {
+
+        when {
+            params {
+                use_qc_images = true
+            }
+            workflow {
+                """
+                input[0] = Channel.of([
+                    [ id: 'testsample', sample: 'testsample' ],
+                    file("\${projectDir}/tests/stub_data", checkIfExists: true)
+                ])
+                input[1] = Channel.empty()
+                input[2] = Channel.empty()
+                input[3] = Channel.empty()
+                input[4] = Channel.empty()
+                input[5] = Channel.empty()
+                input[6] = Channel.empty()
+                input[7] = Channel.empty()
+                input[8] = Channel.empty()
+                input[9] = ['cellpose', 'instanseg']
+                input[10] = false
+                """
+            }
+        }
+
+        then {
+            def dirs = ['QC_METRICS', 'QC_IMAGES', 'QC_REPORT'].collectMany { taskDirs(metaDir, workDir, it) }
+
+            assertAll(
+                { assert workflow.success },
+                { assert workflow.out.report.size() == 2 },
+                { assert dirs.size() == 6 },
+                { assert dirs.every { d -> ['sheet', 'projection', 'basic'].every { staged(d, it).isEmpty() } } }
+            )
+        }
+    }
+
     test("metrics, images and report all run when everything is supplied") {
 
         when {
@@ -44,8 +191,13 @@ nextflow_workflow {
                         file("\${projectDir}/tests/stub_data/markers.csv", checkIfExists: true)
                     ]
                 ])
+                input[5] = Channel.empty()
+                input[6] = Channel.empty()
+                input[7] = Channel.empty()
+                input[8] = Channel.empty()
                 // QC runs once per sample and method, on that method's table.
-                input[5] = ['cellpose']
+                input[9] = ['cellpose']
+                input[10] = false
                 """
             }
         }
@@ -85,7 +237,12 @@ nextflow_workflow {
                     file("\${projectDir}/tests/stub_data", checkIfExists: true)
                 ])
                 input[4] = Channel.empty()
-                input[5] = ['cellpose', 'instanseg']
+                input[5] = Channel.empty()
+                input[6] = Channel.empty()
+                input[7] = Channel.empty()
+                input[8] = Channel.empty()
+                input[9] = ['cellpose', 'instanseg']
+                input[10] = true
                 """
             }
         }
@@ -95,6 +252,8 @@ nextflow_workflow {
             def names = workflow.out.report.collect { it.get(1).split('/').last() }.sort()
             assert names == ['testsample_cellpose_qc_report.html', 'testsample_instanseg_qc_report.html']
             assert workflow.out.metrics.collect { it.get(0).table }.sort() == ['cellpose_table', 'instanseg_table']
+            // Both reports link the comparison page; meta carries the flag to ext.args.
+            assert workflow.out.report.every { it.get(0).comparison }
         }
     }
 
@@ -117,8 +276,13 @@ nextflow_workflow {
                 input[2] = Channel.empty()
                 input[3] = Channel.empty()
                 input[4] = Channel.empty()
+                input[5] = Channel.empty()
+                input[6] = Channel.empty()
+                input[7] = Channel.empty()
+                input[8] = Channel.empty()
                 // QC runs once per sample and method, on that method's table.
-                input[5] = ['cellpose']
+                input[9] = ['cellpose']
+                input[10] = false
                 """
             }
         }
@@ -146,8 +310,13 @@ nextflow_workflow {
                 input[2] = Channel.empty()
                 input[3] = Channel.empty()
                 input[4] = Channel.empty()
+                input[5] = Channel.empty()
+                input[6] = Channel.empty()
+                input[7] = Channel.empty()
+                input[8] = Channel.empty()
                 // QC runs once per sample and method, on that method's table.
-                input[5] = ['cellpose']
+                input[9] = ['cellpose']
+                input[10] = false
                 """
             }
         }
@@ -183,8 +352,13 @@ nextflow_workflow {
                 input[2] = Channel.empty()
                 input[3] = Channel.empty()
                 input[4] = Channel.empty()
+                input[5] = Channel.empty()
+                input[6] = Channel.empty()
+                input[7] = Channel.empty()
+                input[8] = Channel.empty()
                 // QC runs once per sample and method, on that method's table.
-                input[5] = ['cellpose']
+                input[9] = ['cellpose']
+                input[10] = false
                 """
             }
         }
@@ -235,8 +409,13 @@ nextflow_workflow {
                     [ [ id: 'slide_core001' ], [ file("\${projectDir}/tests/stub_data/cycle01.ome.tiff", checkIfExists: true) ] ],
                     [ [ id: 'slide_core002' ], [ file("\${projectDir}/tests/stub_data/cycle02.ome.tiff", checkIfExists: true) ] ]
                 )
+                input[5] = Channel.empty()
+                input[6] = Channel.empty()
+                input[7] = Channel.empty()
+                input[8] = Channel.empty()
                 // QC runs once per sample and method, on that method's table.
-                input[5] = ['cellpose']
+                input[9] = ['cellpose']
+                input[10] = false
                 """
             }
         }

@@ -763,8 +763,8 @@
 ## -----------------------------------------------------------------------------
 ## use_qc_images
 ## -----------------------------------------------------------------------------
-##     Whether to include the segmentation crops and the cell clustering in
-##     the QC report
+##     Whether to include images in the QC report: segmentation crops, the
+##     whole image, background before and after, and the projection
 ##     Type: boolean
 ## -----------------------------------------------------------------------------
 # use_qc_images: true

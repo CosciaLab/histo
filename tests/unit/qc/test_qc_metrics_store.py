@@ -375,3 +375,258 @@ class TestLinking:
         m = collect(store, table="m_table", min_cell_area=10.0, markers=None)
         assert m["linking"]["unlinked_nuclei"] == 0
         assert m["linking"]["cells_by_n_nuclei"] == {"0": 4, "1": 0, "2+": 0}
+
+
+# Four 6x6 square cells on a 40x40 grid, one per 20 px window quadrant.
+SQUARES = [(2, 2, 8, 8), (24, 2, 30, 8), (2, 24, 8, 30), (24, 24, 30, 30)]
+
+
+def make_cell_store(tmp_path, after, names, squares=SQUARES):
+    """A store whose image is `after` (c, y, x), named `names`, with one square cell per square."""
+    import geopandas as gpd
+    from shapely.geometry import box
+
+    s = tmp_path / "core.zarr"
+    s.mkdir()
+    make_image(s, "core", after)
+    meta = s / "images" / "core" / "zarr.json"
+    attrs = json.loads(meta.read_text())
+    attrs["attributes"]["ome"]["omero"]["channels"] = [{"label": n} for n in names]
+    meta.write_text(json.dumps(attrs))
+    (s / "zarr.json").write_text(
+        json.dumps(
+            {"zarr_format": 3, "node_type": "group", "attributes": {"cell_segmentation_image": "core"}}
+        )
+    )
+    cells = [box(*q) for q in squares]
+    centroids = np.array([[c.centroid.x, c.centroid.y] for c in cells])
+    make_table(s, np.array([c.area for c in cells]), centroids, names, name="cellpose_table")
+    (s / "shapes" / "cellpose_boundaries").mkdir(parents=True)
+    gpd.GeoDataFrame(geometry=cells).to_parquet(s / "shapes" / "cellpose_boundaries" / "shapes.parquet")
+    return s
+
+
+def write_before(path, data):
+    import tifffile
+
+    tifffile.imwrite(path, data, ome=True, photometric="minisblack", metadata={"axes": "CYX"})
+    return path
+
+
+def sheet_rows(*specs):
+    """Original marker sheet rows, as read_marker_cycles returns them, from (name, background)."""
+    return [
+        {"channel_number": i + 1, "cycle_number": 1, "marker_name": n, "background": bg}
+        for i, (n, bg) in enumerate(specs)
+    ]
+
+
+def three_channel_before(tmp_path):
+    """Before image A=10, AF=20, B=30 everywhere; store after backsub removed AF: A=4, B=12."""
+    before = np.stack([np.full((40, 40), v, dtype=np.uint16) for v in (10, 20, 30)])
+    after = np.stack([np.full((40, 40), v, dtype=np.uint16) for v in (4, 12)])
+    store = make_cell_store(tmp_path, after, ["A", "B"])
+    return store, write_before(tmp_path / "before.ome.tif", before)
+
+
+class TestBeforePairing:
+    def test_pairs_by_position_without_original_sheet(self, tmp_path):
+        store, _ = three_channel_before(tmp_path)
+        tif = write_before(tmp_path / "two.ome.tif", np.full((2, 40, 40), 9, dtype=np.uint16))
+        m = collect(store, table="cellpose_table", min_cell_area=1.0, before_image=tif)
+        assert m["before"]["matched_by"] == "position"
+        assert m["channels"]["per_channel"]["B"]["before"]["max"] == 9
+        assert "backsub_cells" not in m
+
+    def test_pairs_by_name_when_backsub_removed_a_channel(self, tmp_path):
+        store, tif = three_channel_before(tmp_path)
+        rows = sheet_rows(("A", "AF"), ("AF", None), ("B", "AF"))
+        m = collect(store, table="cellpose_table", min_cell_area=1.0, before_image=tif, original_rows=rows)
+        assert m["before"]["matched_by"] == "name"
+        assert m["before"]["removed"] == ["AF"]
+        assert "error" not in m["before"]
+        # B is the third before channel, not the second: paired by name, not position.
+        assert m["channels"]["per_channel"]["B"]["before"]["max"] == 30
+        assert m["channels"]["per_channel"]["A"]["before"]["max"] == 10
+        json.dumps(m)
+
+    def test_removed_read_from_the_image_labels(self, tmp_path):
+        """The pairs index the image by its labels, so `removed` must name channels from them too."""
+        store, tif = three_channel_before(tmp_path)
+        root = zarr.open_group(str(store / "tables" / "cellpose_table"), mode="r+")
+        del root["var/marker"]
+        write_strings(root, "var/marker", ["A", "B2"] * 2, "categorical")
+        rows = sheet_rows(("A", "AF"), ("AF", None), ("B", "AF"))
+        m = collect(store, table="cellpose_table", min_cell_area=1.0, before_image=tif, original_rows=rows)
+        assert m["channels"]["table_names"] == ["A", "B2"]
+        assert m["before"]["removed"] == ["AF"]
+
+    def test_count_mismatch_records_error_not_crash(self, tmp_path):
+        store, tif = three_channel_before(tmp_path)
+        rows = sheet_rows(("A", "AF"), ("AF", None), ("B", "AF"), ("C", None))
+        m = collect(store, table="cellpose_table", min_cell_area=1.0, before_image=tif, original_rows=rows)
+        assert "4" in m["before"]["error"] and "3" in m["before"]["error"]
+        assert "backsub_cells" not in m
+        assert "before" not in m["channels"]["per_channel"]["A"]
+
+
+class TestBacksubCells:
+    def test_medians_and_histogram_shape(self, tmp_path):
+        store, tif = three_channel_before(tmp_path)
+        rows = sheet_rows(("A", "AF"), ("AF", None), ("B", "AF"))
+        m = collect(
+            store,
+            table="cellpose_table",
+            min_cell_area=1.0,
+            before_image=tif,
+            original_rows=rows,
+            backsub_window=20,
+        )
+        b = m["backsub_cells"]
+        assert (b["n_cells"], b["n_windows"], b["window"], b["bins"]) == (4, 4, 20, 32)
+        assert sorted(b["per_channel"]) == ["A", "B"]
+        ch = b["per_channel"]["B"]
+        assert (ch["median_before"], ch["median_after"], ch["fraction_zero_after"]) == (30.0, 12.0, 0.0)
+        assert ch["log1p_upper"] == pytest.approx(np.log1p(30))
+        assert len(ch["hist2d"]) == 32 and all(len(r) == 32 for r in ch["hist2d"])
+        json.dumps(m)
+
+    def test_only_channels_with_a_background(self, tmp_path):
+        store, tif = three_channel_before(tmp_path)
+        rows = sheet_rows(("A", None), ("AF", None), ("B", "AF"))
+        m = collect(store, table="cellpose_table", min_cell_area=1.0, before_image=tif, original_rows=rows)
+        assert sorted(m["backsub_cells"]["per_channel"]) == ["B"]
+
+    def test_backsub_cells_fraction_zero(self, tmp_path):
+        before = np.full((2, 40, 40), 50, dtype=np.uint16)
+        after = np.full((1, 40, 40), 8, dtype=np.uint16)
+        after[0, :20, :] = 0  # the top two cells subtracted to nothing
+        store = make_cell_store(tmp_path, after, ["B"])
+        tif = write_before(tmp_path / "before.ome.tif", before)
+        rows = sheet_rows(("AF", None), ("B", "AF"))
+        m = collect(store, table="cellpose_table", min_cell_area=1.0, before_image=tif, original_rows=rows)
+        ch = m["backsub_cells"]["per_channel"]["B"]
+        assert ch["fraction_zero_after"] == 0.5
+        hist = np.array(ch["hist2d"])
+        assert hist.sum() == m["backsub_cells"]["n_cells"] == 4
+        # Rows are after bins: the two zero cells sit in row 0, the before bin at the top edge.
+        assert hist[0, -1] == 2 and hist[:, -1].sum() == 4
+
+    def test_cell_cap(self, tmp_path):
+        store, tif = three_channel_before(tmp_path)
+        rows = sheet_rows(("A", "AF"), ("AF", None), ("B", "AF"))
+        m = collect(
+            store,
+            table="cellpose_table",
+            min_cell_area=1.0,
+            before_image=tif,
+            original_rows=rows,
+            backsub_cells=2,
+        )
+        assert m["backsub_cells"]["n_cells"] == 2
+
+    def test_grid_mismatch_records_error(self, tmp_path, capsys):
+        store, _ = three_channel_before(tmp_path)
+        tif = write_before(tmp_path / "small.ome.tif", np.full((3, 30, 40), 9, dtype=np.uint16))
+        rows = sheet_rows(("A", "AF"), ("AF", None), ("B", "AF"))
+        m = collect(store, table="cellpose_table", min_cell_area=1.0, before_image=tif, original_rows=rows)
+        assert m["backsub_cells"] == {
+            "error": "ValueError: the pre-subtraction image is [30, 40] (y, x) and the store image "
+            "[40, 40], so the cell polygons do not fit both"
+        }
+        err = capsys.readouterr().err
+        assert err.startswith("[qc_metrics] backsub_cells skipped: ") and err.count("\n") == 1
+
+    def test_polygon_count_mismatch_records_error(self, tmp_path, capsys):
+        import geopandas as gpd
+        from shapely.geometry import box
+
+        store, tif = three_channel_before(tmp_path)
+        shapes = store / "shapes" / "cellpose_boundaries" / "shapes.parquet"
+        gpd.GeoDataFrame(geometry=[box(*q) for q in SQUARES[:3]]).to_parquet(shapes)
+        rows = sheet_rows(("A", "AF"), ("AF", None), ("B", "AF"))
+        m = collect(store, table="cellpose_table", min_cell_area=1.0, before_image=tif, original_rows=rows)
+        assert m["backsub_cells"]["error"].startswith(
+            "ValueError: shapes 'cellpose_boundaries' has 3 polygons"
+        )
+        # The rest of the metrics still stand.
+        assert m["before"]["removed"] == ["AF"] and m["cells"]["n_cells"] == 4
+        err = capsys.readouterr().err
+        assert err.startswith("[qc_metrics] backsub_cells skipped: ") and err.count("\n") == 1
+
+    def test_missing_boundaries_records_error(self, tmp_path):
+        import shutil
+
+        store, tif = three_channel_before(tmp_path)
+        shutil.rmtree(store / "shapes" / "cellpose_boundaries")
+        rows = sheet_rows(("A", "AF"), ("AF", None), ("B", "AF"))
+        m = collect(store, table="cellpose_table", min_cell_area=1.0, before_image=tif, original_rows=rows)
+        assert m["backsub_cells"]["error"].startswith("ValueError: table 'cellpose_table' annotates")
+
+
+class TestRegion:
+    def test_region_copied_without_polygons(self, store):
+        region = {
+            "core": 3,
+            "origin_yx": [10, 20],
+            "crop_hw": [8, 8],
+            "clipped": False,
+            "polygons": [[[0, 0], [1, 0], [1, 1]]],
+            "other_cores_in_crop": [4],
+        }
+        m = collect(store, table="table", min_cell_area=10.0, region=region)
+        assert m["region"] == {
+            "core": 3,
+            "origin_yx": [10, 20],
+            "crop_hw": [8, 8],
+            "clipped": False,
+            "other_cores_in_crop": [4],
+        }
+
+    def test_absent_without_region(self, store):
+        assert "region" not in collect(store, table="table", min_cell_area=10.0)
+
+
+def test_cli_reads_original_sheet_and_region(tmp_path, monkeypatch, capsys):
+    import sys
+
+    import qc_metrics
+
+    store, tif = three_channel_before(tmp_path)
+    sheet = tmp_path / "markers.csv"
+    sheet.write_text(
+        "channel_number,cycle_number,marker_name,background,remove\n1,1,A,AF,\n2,1,AF,,TRUE\n3,1,B,AF,\n"
+    )
+    region = tmp_path / "core_region.json"
+    region.write_text(json.dumps({"core": 1, "polygons": []}))
+    out = tmp_path / "m.json"
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "qc_metrics.py",
+            "--sdata",
+            str(store),
+            "--table",
+            "cellpose_table",
+            "--out",
+            str(out),
+            "--before-image",
+            str(tif),
+            "--original-markers",
+            str(sheet),
+            "--region",
+            str(region),
+            "--backsub-cells",
+            "3",
+            "--backsub-window",
+            "20",
+            "--backsub-windows",
+            "2",
+        ],
+    )
+    assert qc_metrics.main() == 0
+    m = json.loads(out.read_text())
+    assert m["before"]["removed"] == ["AF"] and m["region"] == {"core": 1}
+    assert (m["backsub_cells"]["n_windows"], m["backsub_cells"]["window"]) == (2, 20)
+    assert "backsub    : 2 cells in 2 windows" in capsys.readouterr().out

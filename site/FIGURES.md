@@ -24,6 +24,6 @@ Paper figures are reused only under CC BY 4.0, checked on the publisher page.
 - modules/cellpose: Cellpose outlines on one full-resolution crop — "Segmentation overlay" of an exemplar-001 QC report (Cellpose-SAM preprint is CC BY-NC, Cellpose 2021 is not open access)
 - modules/projection: the projection preview, nuclear magenta and cell green — `qc/{sample}_projection.png` of an exemplar-001 run with `use_projection`
 - modules/quantification: one cell with whole-cell, nucleus and cytoplasm outlines over a marker, and its table row — exemplar-001 run with both targets
-- modules/qc-report: top of a QC report (cell count, integrity checks, channel table) — `qc/{sample}_cellpose_qc_report.html` of exemplar-001
+- modules/qc-report: the Overview tab of a QC report (cell count, tiles, integrity checks) — `qc/{sample}_cellpose_qc_report.html` of exemplar-001
 - outputs/reports: the stitched OME-TIFF in QuPath, nuclear channel and one marker — `preprocessing/registration/{sample}.ome.tif` of exemplar-001
 - outputs/reports: napari-spatialdata with `cellpose_cells` over the image — `{sample}.zarr` of exemplar-001

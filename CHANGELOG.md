@@ -20,6 +20,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `tools/he_landmark_error.py`: registration error at QuPath landmarks, run by hand.
 - `skills/histo-params/SKILL.md`: a guide any AI assistant reads to help write or check `params.yml` and the sheets.
 - `patches_per_task` (default 32): patches one segmentation task segments, with the model loaded once.
+- QC reports in tabs, one per step: Overview, Preprocessing, Dearray, Background, Segmentation,
+  H&E, Features. On a TMA the slide report links each core's report and back. New in them:
+  BaSiC profiles, the Coreograph sweep and choice, each core's crop (clipped, or holding another
+  core's centre), background subtraction before and after (pictures and per cell), the whole
+  image with the segmented region, the projection in the crops, the H&E placement, and a
+  warning when registration found no automatic landmark.
+- `{core}_region.json` gains `other_cores_in_crop`; `{slide}_core_regions.json` gains
+  `with_other_cores`.
+- `_qc.json` gains `backsub_cells` (each subtracted channel's mean before and after in up to
+  10,000 cells), `before.removed` and, on a TMA core, `region`. `qc_images.json` gains
+  `overview`, `backsub` and `projection`.
 
 ### Changed
 
@@ -41,6 +52,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   32-patch CPU task asks for 51 h.
 - `SEGMENT_PATCH_*` processes are `SEGMENT_PATCHES_*`; custom configs selecting the old names no longer
   apply, and `-resume` from an earlier run segments again.
+- QC pairs channels before and after background subtraction by `marker_name`, so channels
+  removed by backsub no longer break the comparison; `before.matched_by` is `"name"` when the
+  original marker sheet is staged, else `"position"` as before.
+- An optional QC section that fails (per-cell background, overview, before and after images,
+  projection) is recorded as `{"error": ...}` and shown as a warning; a report tab that fails
+  shows its error in place. Neither fails the run.
+- The projection appears only in Cellpose QC reports.
+- QC report images are JPEG, and a report over 20 MB is shrunk to fit, with a note. Files in
+  `qc_images/` are JPEG, not PNG.
+
+### Removed
+
+- Leiden clustering, the cluster tree and representative cells from the QC report: the clusters
+  were not reproducible between seeds. Scanpy and igraph are no longer called.
 
 ### Fixed
 

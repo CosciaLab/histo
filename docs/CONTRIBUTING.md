@@ -266,22 +266,23 @@ pipeline changes shape. Stations then group related processes, as listed at the 
 
 Read a converted export rather than trusting it. Nextflow's DAG draws an edge per channel
 consumer, so a channel that two processes read from produces edges to both even when one of them
-discards part of the tuple: the WSI export shows `ASHLAR` reaching `QC_IMAGES`, which it does not,
-because `subworkflows/local/qc/main.nf` drops the pre-subtraction image before `QC_IMAGES` sees
-it.
+discards part of the tuple.
 
 nf-metro renders light only, so the figure keeps its own light surface on a dark page.
 
 ### What the map leaves out
 
-One edge is deliberately absent. The pre-subtraction image also reaches `QC_METRICS`, which is
-how the report compares channel statistics before and after subtraction. It exists whenever
+One edge is deliberately absent. The pre-subtraction image also reaches `QC_METRICS` and
+`QC_IMAGES`, which is how the report compares channels before and after subtraction. It exists whenever
 `use_backsub` is set, on both the WSI and the TMA line: `COREOGRAPH` runs before `BACKSUB`, so a
 dearrayed core is subtracted individually and its own unsubtracted twin is what QC compares it
 against. The map leaves it out to stay readable.
 
-For the same reason a second edge is absent: `ASHLAR` also sends its QC directory to
-`QC_REPORT` and, per TMA slide, to `MERGE_REPORT`.
+For the same reason the other QC inputs are absent. `ASHLAR`'s QC directory and `BASICPY`'s
+profiles go to `QC_REPORT` and, per TMA slide, to `MERGE_REPORT`. The sweep (`COREOGRAPH`),
+`CORE_REGIONS`, `HE_QC` and `HE_PLACE` pictures go to `MERGE_REPORT` (H&E ones to `QC_REPORT`
+on a whole slide). Each core's region goes to `QC_METRICS`, and `PROJECT_CHANNELS`' preview
+to `QC_IMAGES`.
 
 That ordering is the reason the TMA column of [What runs](output.md#what-runs) lists `COREOGRAPH`
 before `BACKSUB`. The two orders

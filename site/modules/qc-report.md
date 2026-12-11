@@ -7,7 +7,7 @@ as a web page for you to read and a JSON file for scripts. It reports numbers, n
 nothing fails on bad QC, so read the report.
 
 % source: docs/output.md#qc-report
-% source: bin/qc_report.py:1784-1790
+% source: bin/qc_report.py
 % source: bin/qc_metrics.py:1-5
 
 ## Parameters
@@ -16,8 +16,7 @@ nothing fails on bad QC, so read the report.
   Ashlar's stitching report. To turn it off, write `use_qc: false` in your `params.yml`; on the
   command line it is refused.
 - [`use_qc_images`](../inputs/parameters-full.md#use_qc_images), default on: off keeps the
-  numbers and charts but drops the image crops and the clustering, which take minutes rather than
-  seconds.
+  numbers and charts but drops the pictures, which take minutes rather than seconds.
 
 More in [Quality control](../inputs/parameters.md#quality-control).
 
@@ -26,34 +25,36 @@ More in [Quality control](../inputs/parameters.md#quality-control).
 
 ## How it works
 
-The checks follow the pipeline:
+The report has one tab per step, in pipeline order:
 
-- **Channels**: intensity statistics on every pixel of the full-resolution image, zero pixels, and
-  whether the image, the table and the marker sheet agree on channel names.
-- **Nuclear stain across cycles**: the first against the last cycle's nuclear stain per cell, to
-  see cells lost in later cycles.
-- **Stitching and registration**: Ashlar's own report; see [Ashlar](ashlar.md).
-- **Before and after background subtraction**, when it ran.
-- **Cells**: the area distribution, the count of tiny cells (below 10 px²), and cells per patch
-  laid out as the patch grid.
-- **Linking**: cells by number of nuclei, unlinked nuclei, and cells their nuclei fill.
-- **Images** (`use_qc_images`): outlines on full-resolution crops across the density range, and
-  a clustering of cells by marker mean with example cells per cluster. The clusters are not yet
-  reproducible from run to run, and the report says so.
+- **Overview**: the cell count and the integrity checks, including whether the image, the table
+  and the marker sheet agree on channel names. Other tabs add their warnings here.
+- **Preprocessing**: BaSiC's illumination profiles, and Ashlar's own report; see
+  [Ashlar](ashlar.md).
+- **Dearray**, on a TMA: the downsample factor chosen, and each core's crop and region.
+- **Background**, when subtraction ran: each channel before and after, as pictures and per
+  cell, matched by marker name.
+- **Segmentation**: the area distribution, the count of tiny cells (below 10 px²), cells per
+  patch laid out as the patch grid, and (`use_qc_images`) the whole image, outlines on
+  full-resolution crops across the density range, and, with `use_projection`, what Cellpose
+  saw.
+- **H&E**, with `use_he`: placement, registration and GrandQC.
+- **Features**: intensity statistics on every pixel of the full-resolution image, zero pixels,
+  the nuclear stain across cycles (to see cells lost in later cycles), nuclei per cell, and
+  Nimbus or VirTues when they ran.
 
 % source: docs/output.md#qc-report
-% source: bin/qc_report.py:1615-1680
-% source: bin/qc_metrics.py:674-679
-% source: bin/qc_metrics.py:200-211
-% source: ROADMAP.md#findings
+% source: bin/qc_html/
+% source: bin/qc_metrics.py:1-5
 
 :::{note} Figure pending
-The top of an exemplar-001 QC report: cell count, integrity checks and the channel table, from
+The Overview tab of an exemplar-001 QC report: cell count, tiles and integrity checks, from
 `qc/{sample}_cellpose_qc_report.html`.
 :::
 
 QC runs per sample and method (per core on a TMA), reads the store and never changes it. On a TMA,
-a slide report compares the cores. When both methods segment cells, a comparison page shows their
+a slide report compares the cores and links to each core's report. When both methods segment
+cells, a comparison page shows their
 counts, median areas, the share of cells matched one-to-one (overlap of at least half, IoU ≥ 0.5),
 and both outlines on the same crops.
 
@@ -61,10 +62,11 @@ and both outlines on the same crops.
 % source: workflows/histo.nf:116-170
 % source: bin/compare_segmentations.py:1-20
 
-**Inputs and outputs.** In: the finished store, Ashlar's QC folder, and the image before
-background subtraction when it ran. Out, under `qc/`: `{sample}_{method}_qc_report.html`, a
-self-contained page you can copy anywhere and open offline; `{sample}_{method}_qc.json`; the
-image crops; and `{sample}_comparison.html` or `{slide}_{method}_slide_report.html` when they
+**Inputs and outputs.** In: the finished store, the marker sheet, BaSiC's profiles, Ashlar's QC
+folder, and when they ran, the image before background subtraction, the projection summary, the
+TMA's dearray files and the H&E's QC. Out, under `qc/`: `{sample}_{method}_qc_report.html`, a
+self-contained page under 20 MB you can copy anywhere and open offline;
+`{sample}_{method}_qc.json`; the report's images; and `{sample}_comparison.html` or `{slide}_{method}_slide_report.html` when they
 apply. File by file: [QC files](../outputs/qc.md). What each chart means:
 [Reports](../outputs/reports.md#the-qc-report).
 
