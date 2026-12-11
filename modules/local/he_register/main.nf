@@ -52,7 +52,7 @@ process HE_REGISTER {
     mkdir -p registration/maps/placement
     echo '{"matrix_um": [[1, 0, 0], [0, 1, 0], [0, 0, 1]]}' > registration/maps/placement/mif_to_he.json
     echo '{"matrix_um": [[1, 0, 0], [0, 1, 0], [0, 0, 1]]}' > registration/maps/placement/he_to_mif.json
-    echo '{"status": "failed", "error": "stub", "stages": ["placement"], "valis_version": "stub", "rigid": "given", "processed_px": 1000, "nonrigid_px": 4000, "micro": ${micro}, "minutes": 0.0, "peak_mem_gb": 0.0}' > registration/registration.json
+    echo '{"status": "failed", "error": "stub", "stages": ["placement"], "valis_version": "stub", "rigid": "given", "processed_px": 1000, "nonrigid_px": 4000, "micro": ${micro}, "hematoxylin": null, "minutes": 0.0, "peak_mem_gb": 0.0}' > registration/registration.json
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":

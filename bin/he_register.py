@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# Adapted from Levente's valis_pipeline (scripts/register.py), commit 6df4c18; image sizes, micro_px and
-# the micro field export from the same script at commit 512413f.
+# Adapted from Levente's valis_pipeline (scripts/register.py), commit 6df4c18; image sizes, micro_px, the
+# micro field export and the hematoxylin processor (with images.py's stain_reference) from commit 512413f.
 """Register one H&E crop to its mIF core with VALIS: rigid (the placement), non-rigid, optional micro.
 
 The rigid stage is not refined: VALIS is given the placement (valis.histo.given_rigid) and the
@@ -36,6 +36,7 @@ NODE_UM = 5.0  # point-map grid
 PROCESSED_PX = 1000  # VALIS max_image_dim_px and max_processed_image_dim_px, as Levente's runs
 NONRIGID_PX = 4000  # VALIS max_non_rigid_registration_dim_px, as Levente's runs
 MICRO_TILE_PX = 1024  # micro-registration tiles
+STAIN_GRID_UM = 20.0  # grid the glass and hematoxylin ceiling are measured on
 MIN_SIDE_PX = 32
 PYRAMID_MAX_PX = 1024
 ROWS_PER_CHUNK = 200
@@ -201,7 +202,7 @@ def micro_px(registrar, target_um: float, mif_um: float) -> tuple[int, float]:
     return px, float(full_per_processed * mif_um / min(px / longest, full_per_processed))
 
 
-def run_micro(registrar, args, mif_f: Path, mif_slide, he_slide, record: dict) -> bool:
+def run_micro(registrar, args, mif_f: Path, mif_slide, he_slide, processors: dict, record: dict) -> bool:
     """Micro registration at --micro-um; False (recorded, not an error) when non-rigid is already that fine."""
     from valis import registration, warp_tools
 
@@ -223,6 +224,7 @@ def run_micro(registrar, args, mif_f: Path, mif_slide, he_slide, record: dict) -
             reference_img_f=str(mif_f),
             align_to_reference=True,
             tile_wh=MICRO_TILE_PX,
+            processor_dict=processors,
         )
     finally:
         registration.TILER_THRESH_GB = threshold
@@ -250,6 +252,39 @@ def run_micro(registrar, args, mif_f: Path, mif_slide, he_slide, record: dict) -
     registrar._non_rigid_bbox, registrar._full_displacement_shape_rc = None, np.array(field.shape[:2])
     micro.update(field_um=round(float(field_um), 4), exported_field_um=round(float(field_um / factor), 4))
     return True
+
+
+def read_rgb(path, um: float, grid_um: float) -> np.ndarray:
+    """The RGB crop as block means of about grid_um µm, from the finest pyramid level not finer than needed."""
+    with tifffile.TiffFile(path) as tif:
+        levels = tif.series[0].levels
+        down = [levels[0].shape[1] / level.shape[1] for level in levels]
+        k = max(i for i, d in enumerate(down) if d * um <= grid_um * 1.001)
+        image = levels[k].asarray()
+    b = max(1, min(int(grid_um // (down[k] * um)), *image.shape[:2]))
+    h, w = image.shape[0] // b * b, image.shape[1] // b * b  # whole blocks only: no padding to bias the glass
+    return image[:h, :w].reshape(h // b, b, w // b, b, 3).mean((1, 3))
+
+
+def stain_reference(path, um: float, hematoxylin) -> tuple[float, float]:
+    """Glass brightness and hematoxylin ceiling of the H&E crop, for valis.histo.Hematoxylin.
+
+    Glass: the 99th percentile of the mean RGB, without pure white (unscanned areas, which he_crop turns white). VALIS's
+    own deconvolution assumes 240, and OD assumes 255; the mDVP15 H&E's glass is about 150. Ceiling: the 99.5th
+    percentile of hematoxylin over stained pixels (OD above 0.15 in every channel, and not near-black)."""
+    image = read_rgb(path, um, STAIN_GRID_UM)
+    scanned = ~(image == 255).all(axis=-1)
+    if not scanned.any():
+        raise ValueError("the H&E crop has no scanned pixels: nothing to measure the glass on")
+    glass = float(np.percentile(image[scanned].mean(axis=-1), 99))
+    od = -np.log(np.maximum(image.astype(np.float32), 1) / glass)
+    stained = (od > 0.15).all(axis=-1) & (image.max(axis=-1) > 10)
+    if not stained.any():
+        raise ValueError(f"the H&E crop has no stained pixels against glass {glass:.1f}")
+    h_max = float(np.percentile(hematoxylin(image[stained], glass), 99.5))
+    if not h_max > 0:
+        raise ValueError(f"the H&E crop has no hematoxylin (ceiling {h_max})")
+    return glass, h_max
 
 
 def mif_to_he_pointmap(mif_slide, he_slide, mif_wh, mif_um: float, he_um: float, bilinear) -> PointMap:
@@ -302,6 +337,16 @@ def register(args, crop: dict, maps: Path, record: dict, work: Path) -> None:
         fixed=MIF,
         other=HE,
     )
+    # The H&E as hematoxylin, against the DNA: nuclei on both sides. VALIS's default (OD) is all stain, glass at 255;
+    # it stays only where the crop has no stain to measure. The mIF keeps VALIS's default.
+    try:
+        glass, h_max = stain_reference(args.he, args.he_um, histo.hematoxylin)
+        record["hematoxylin"] = {"glass": round(glass, 2), "h_max": round(h_max, 4)}
+        processors = {str(he_f): [histo.Hematoxylin, {"glass": glass, "h_max": h_max}]}
+    except ValueError as e:
+        record["hematoxylin"] = {"skipped": f"{e}; VALIS's default OD instead"}
+        processors = {}
+    print(f"hematoxylin: {record['hematoxylin']}", flush=True)
     try:
         registrar = registration.Valis(
             str(src),
@@ -322,7 +367,7 @@ def register(args, crop: dict, maps: Path, record: dict, work: Path) -> None:
             max_processed_image_dim_px=args.processed_px,
             max_non_rigid_registration_dim_px=args.nonrigid_px,
         )
-        rigid, non_rigid, _ = registrar.register()
+        rigid, non_rigid, _ = registrar.register(processor_dict=processors)
         if rigid is None or non_rigid is None:
             raise RuntimeError("VALIS register() failed; its traceback is in the log above")
         mif_slide, he_slide = registrar.get_slide(f"0_{MIF}"), registrar.get_slide(f"1_{HE}")
@@ -350,7 +395,7 @@ def register(args, crop: dict, maps: Path, record: dict, work: Path) -> None:
             print(f"{name}: written", flush=True)
 
         stage("nonrigid")
-        if args.micro_um and run_micro(registrar, args, mif_f, mif_slide, he_slide, record):
+        if args.micro_um and run_micro(registrar, args, mif_f, mif_slide, he_slide, processors, record):
             stage("micro")
     finally:
         registration.kill_jvm()
@@ -389,6 +434,7 @@ def main(argv=None):
     record["rigid"] = "given"  # the rigid stage is the placement, passed through VALIS, not refined
     record["processed_px"], record["nonrigid_px"] = args.processed_px, args.nonrigid_px
     record["micro"] = {"requested": args.micro_um} if args.micro_um else None  # run_micro adds what it did
+    record["hematoxylin"] = None  # the H&E's glass and ceiling, once measured
     try:
         register(args, crop, maps, record, work)
         record["status"] = "ok"

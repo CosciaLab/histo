@@ -153,7 +153,8 @@ HTML report then, so `{sample}_ashlar_qc/{sample}_ashlar_report.pdf` is where to
     its top-left corner in the native H&E.
   - `registration/registration.json`: `status` (`ok` or `failed`), `error`, the `stages`
     written, VALIS version, image sizes (`processed_px`, `nonrigid_px`), `micro` (what was asked,
-    the field's pixel size, or why it was skipped), minutes and peak memory.
+    the field's pixel size, or why it was skipped), `hematoxylin` (the H&E's measured glass
+    brightness and hematoxylin ceiling), minutes and peak memory.
   - `registration/maps/{stage}/mif_to_he` and `he_to_mif`: one map per stage in both
     directions, `.json` (3 × 3 matrix) for `placement` and `rigid`, `.npz` (point map on a 5 µm
     grid) for `nonrigid` and `micro`.

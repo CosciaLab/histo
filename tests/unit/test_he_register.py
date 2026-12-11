@@ -22,6 +22,7 @@ from he_register import (
     micro_target,
     micro_um,
     node_grid,
+    stain_reference,
     write_grey,
     write_stage,
 )
@@ -86,7 +87,7 @@ def pixel_um(wh, um):
     return np.c_[xs.ravel(), ys.ravel()] * um
 
 
-def make_case(tmp_path, blank_he=False, he_wh=None, outside=False, size="small"):
+def make_case(tmp_path, blank_he=False, he_wh=None, outside=False, size="small", faint=False):
     """mIF core (CYX, DNA in channel 1), H&E crop and crop.json; returns (args, true, placement)."""
     mif_um, he_um, mif_wh = SIZES[size]
     true, crop_wh = truth_and_crop(mif_um, he_um, mif_wh)
@@ -104,6 +105,8 @@ def make_case(tmp_path, blank_he=False, he_wh=None, outside=False, size="small")
         in_mif = affine_apply(np.linalg.inv(true), pixel_um(crop_wh, he_um))
         od = np.outer(1.3 * sample(nuclei, in_mif), [0.65, 0.70, 0.29])
         od += np.outer(0.25 * sample(tissue, in_mif) + 0.35 * sample(texture, in_mif), [0.07, 0.99, 0.11])
+        if not faint:  # a light hematoxylin counterstain, so 20 µm blocks pass the stain reference's OD test
+            od += np.outer(0.6 * sample(tissue, in_mif), [0.65, 0.70, 0.29])
         rgb = np.clip(255 * np.exp(-od), 0, 255).reshape(crop_wh[1], crop_wh[0], 3).astype(np.uint8)
     write_crop(tmp_path / "he_crop.ome.tif", rgb, he_um)
 
@@ -148,6 +151,8 @@ def test_register_synthetic(tmp_path, size):
     assert record["valis_version"] == "1.2.2"
     assert record["rigid"] == "given"
     assert (record["processed_px"], record["nonrigid_px"], record["micro"]) == (1000, 4000, None)
+    assert 200 < record["hematoxylin"]["glass"] <= 255, record["hematoxylin"]
+    assert record["hematoxylin"]["h_max"] > 0
     assert stage_dirs(tmp_path) == ["nonrigid", "placement", "rigid"]
     maps = tmp_path / "registration" / "maps"
 
@@ -188,6 +193,7 @@ def test_micro_on_a_smaller_nonrigid(tmp_path):
     assert micro["micro_px"] > 1024
     assert "skipped" not in micro
     assert micro["exported_field_um"] <= NODE_UM / 4 + 1e-6
+    assert "glass" in record["hematoxylin"], record["hematoxylin"]
     assert stage_dirs(tmp_path) == ["micro", "nonrigid", "placement", "rigid"]
 
     maps = tmp_path / "registration" / "maps"
@@ -216,6 +222,32 @@ def test_micro_skipped_when_nonrigid_is_as_fine(tmp_path):
     assert stage_dirs(tmp_path) == ["nonrigid", "placement", "rigid"]
 
 
+def hematoxylin_od(rgb, glass):
+    # valis.histo.hematoxylin's formula, so this test runs without VALIS.
+    from skimage.color import hed_from_rgb
+
+    od = np.maximum(-np.log(np.maximum(rgb.astype(np.float32), 1) / glass), 0)
+    return np.maximum(od @ hed_from_rgb[:, 0].astype(np.float32), 0)
+
+
+def test_stain_reference_measures_glass_without_unscanned_white(tmp_path):
+    # A dim scan (glass 150) with an unscanned, white border and a block of hematoxylin-stained tissue.
+    rgb = np.full((400, 600, 3), 150, np.uint8)
+    rgb[:, :100] = 255
+    rgb[100:300, 250:450] = [60, 40, 110]
+    write_crop(tmp_path / "he.ome.tif", rgb, 1.0)
+    glass, h_max = stain_reference(tmp_path / "he.ome.tif", 1.0, hematoxylin_od)
+    assert glass == pytest.approx(150, abs=1)
+    stain = hematoxylin_od(np.array([[60, 40, 110]], np.uint8), glass)[0]
+    assert h_max == pytest.approx(stain, rel=0.05)
+
+
+def test_stain_reference_refuses_glass_only(tmp_path):
+    write_crop(tmp_path / "he.ome.tif", np.full((200, 200, 3), 230, np.uint8), 1.0)
+    with pytest.raises(ValueError, match="no stained pixels"):
+        stain_reference(tmp_path / "he.ome.tif", 1.0, hematoxylin_od)
+
+
 def test_micro_target():
     assert micro_target("native", 0.325, 0.22) == 0.325
     assert micro_target("native", 0.2125, 0.263) == 0.263
@@ -241,6 +273,18 @@ def test_bad_micro_um_fails_the_task(tmp_path):
     out = run([*args, "--micro-um", "fine"])
     assert out.returncode == 2
     assert not (tmp_path / "registration").exists()
+
+
+def test_no_stain_falls_back_to_od(tmp_path):
+    # A crop whose stain the reference cannot measure still registers, with VALIS's default processor.
+    pytest.importorskip("valis")
+    args, _, _ = make_case(tmp_path, faint=True)
+    out = run(args)
+    assert out.returncode == 0
+    record = json.loads((tmp_path / "registration" / "registration.json").read_text())
+    assert record["status"] == "ok", record["error"]
+    assert "no stained pixels" in record["hematoxylin"]["skipped"]
+    assert record["stages"] == ["placement", "rigid", "nonrigid"]
 
 
 def test_failure_is_recorded(tmp_path):
