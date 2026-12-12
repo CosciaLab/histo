@@ -55,6 +55,8 @@ nextflow_pipeline {
                 { assert path("$outputDir/he/testsample_he_qc/he_qc.json").exists() },
                 { assert path("$outputDir/registration/testsample/placement.json").exists() },
                 { assert path("$outputDir/registration/testsample/registration/registration.json").exists() },
+                // A whole slide asks for micro (conf/modules.config); the stub records the request.
+                { assert path("$outputDir/registration/testsample/registration/registration.json").json.micro == [requested: 'native'] },
                 { assert path("$outputDir/registration/testsample/registration_qc/summary.json").exists() },
                 { assert path("$outputDir/registration/testsample/he_warp.json").exists() },
                 // Intermediates stay in work/: the H&E lives in the published store.
@@ -110,6 +112,9 @@ nextflow_pipeline {
                 { assert names("PUBLISH_SPATIALDATA").size() == 1 },
                 { assert path("$outputDir/registration/testslide/placement.json").exists() },
                 { assert path("$outputDir/registration/testslide_core001/registration/registration.json").exists() },
+                // TMA cores never ask for micro.
+                { assert path("$outputDir/registration/testslide_core001/registration/registration.json").json.micro == null },
+                { assert path("$outputDir/registration/testslide_core002/registration/registration.json").json.micro == null },
                 { assert path("$outputDir/registration/testslide_core002/he_warp.json").exists() }
             )
         }
