@@ -41,6 +41,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   32-patch CPU task asks for 51 h.
 - `SEGMENT_PATCH_*` processes are `SEGMENT_PATCHES_*`; custom configs selecting the old names no longer
   apply, and `-resume` from an earlier run segments again.
+- Ashlar 1.22.2 (`josenimo/ashlar`) uses all the task's CPUs (`--jobs ${task.cpus}`); output is
+  identical to 1.22.1. It writes a fixed OME UUID itself, so the module no longer runs `sed` over
+  the whole mosaic. `-resume` from an earlier run stitches again.
 
 ### Fixed
 
