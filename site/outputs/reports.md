@@ -183,6 +183,8 @@ With both Cellpose and InstanSeg, the tab ends with a link to the
 
 ### H&E
 
+(he-registration)=
+
 #### H&E registration
 
 With [`use_he`](../inputs/parameters-full.md#use_he). How well the H&E was lined up with this
