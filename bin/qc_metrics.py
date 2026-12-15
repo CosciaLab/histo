@@ -82,9 +82,10 @@ def rebin(hist: Any, n_bins: int, upper: int) -> tuple[list[int], float]:
 
     width = (upper + 1) / n_bins
     counts = np.zeros(n_bins, dtype=np.int64)
-    edges = np.minimum((np.arange(n_bins) * width).astype(np.int64), len(hist) - 1)
-    summed = np.add.reduceat(hist[: min(len(hist), int(upper) + 1)], edges[edges <= upper])
-    counts[: len(summed)] = summed
+    # Value v goes to the last bin whose left edge floor(i * width) <= v; integer maths, so each
+    # value is counted once even when width < 1 (reduceat over repeated edges counted some twice).
+    values = np.arange(min(len(hist), int(upper) + 1), dtype=np.int64)
+    np.add.at(counts, ((values + 1) * n_bins - 1) // (int(upper) + 1), hist[: len(values)].astype(np.int64))
     return [int(c) for c in counts], float(width)
 
 

@@ -27,6 +27,7 @@ from qc_metrics import (
     patch_metrics,
     percentiles_from_histogram,
     read_marker_cycles,
+    rebin,
     resolve_nuclear_rows,
     sample_windows,
 )
@@ -163,6 +164,34 @@ class TestChannelMetrics:
     def test_empty_channel_refused(self):
         with pytest.raises(ValueError, match="no pixels"):
             channel_metrics(np.zeros(65536, dtype=np.int64), dtype_max=65535)
+
+
+class TestRebin:
+    @pytest.mark.parametrize("upper", [0, 3, 100, 255, 511, 512, 4095, 65535])
+    def test_total_count_is_preserved(self, upper):
+        """Below 512 values there are more bins than values; no pixel may be counted twice."""
+        hist = np.arange(1, upper + 2, dtype=np.int64)
+        counts, _ = rebin(hist, 512, upper)
+        assert len(counts) == 512
+        assert sum(counts) == hist.sum()
+
+    def test_uint8_full_range(self):
+        hist = np.full(256, 10, dtype=np.int64)
+        counts, width = rebin(hist, 512, 255)
+        assert sum(counts) == 2560
+        assert width == 0.5
+
+    def test_each_value_lands_in_its_bin(self):
+        """Value v goes to the last bin whose left edge floor(i * width) is at or below v."""
+        hist = np.zeros(1024, dtype=np.int64)
+        hist[[0, 3, 1023]] = [1, 2, 4]
+        counts, width = rebin(hist, 4, 1023)
+        assert width == 256.0
+        assert counts == [3, 0, 0, 4]
+
+    def test_values_above_upper_are_not_drawn(self):
+        hist = np.ones(10, dtype=np.int64)
+        assert sum(rebin(hist, 4, 3)[0]) == 4
 
 
 class TestAreaMetrics:
