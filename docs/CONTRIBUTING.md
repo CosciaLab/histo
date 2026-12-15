@@ -179,7 +179,7 @@ Regenerate it after adding or removing a module, or bumping a container.
 
 **Nine images are Docker-only.** `basicpy`, `coreograph` and `backsub` come from mcmicro and have no
 BioContainers Singularity build. `ashlar` uses our own public `josenimo/ashlar` image, built from
-the `Dockerfile` in [josenimo/ashlar](https://github.com/josenimo/ashlar) (branch `histo-qc`).
+the `Dockerfile` in [josenimo/ashlar](https://github.com/josenimo/ashlar) (tag `v1.22.2+histo`).
 `josenimo/sopa:2.3.0-1` (Cellpose-SAM and InstanSeg, weights baked in, plus `cpsam_v2`), `josenimo/nimbus:0.0.5`
 (Nimbus, `V1.pt` baked in), `josenimo/virtues` and `josenimo/grandqc` (built from `tools/containers/`)
 and `ghcr.io/josenimo/valis` (built by [josenimo/valis](https://github.com/josenimo/valis)) are also ours. Their `singularity_uri` column is empty. They have to be converted from Docker rather than downloaded

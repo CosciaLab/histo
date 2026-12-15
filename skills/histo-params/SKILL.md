@@ -25,8 +25,9 @@ in the pipeline's own files, which you fetch.
      change and why, by topic.
    - `https://raw.githubusercontent.com/CosciaLab/histo/<ref>/nextflow_schema.json`: every
      parameter, grouped under `$defs`, with its type, default, allowed values, description and
-     help_text. The **Requires:**, **Conflicts:** and **Ignored unless:** lines in help_text
-     are the combination rules the run enforces at startup.
+     help_text. The **Requires:** and **Conflicts:** lines in help_text are the combination
+     rules the run enforces at startup; an **Ignored unless:** parameter is usually just ignored,
+     so flag it to the user rather than calling it an error.
 3. Reading `parameters.md`: it is MyST Markdown. Ignore lines starting with `% source:`. A link
    whose anchor `#x` is a parameter name points to the full parameter list: read the schema
    entry for `x` instead. Other relative links are background; fetch them only if needed.
@@ -38,7 +39,9 @@ in the pipeline's own files, which you fetch.
 ## 2. Rules
 
 - **Every key must exist in the schema at `<ref>`.** Never invent a key or carry one over from
-  another version or pipeline.
+  another version or pipeline. One exception: a params file for the MDC dropbox may add
+  `size:` (`tiny`, `small` or `medium`) and must leave out the keys the dropbox sets; see
+  `site/mdc.md` at `<ref>`.
 - **Look before you ask.** If you can read the user's files (you run on their computer, or they
   attach or paste them), take facts from there:
   - pixel size, image size and channel names from the OME-XML of an OME-TIFF (`PhysicalSizeX`,

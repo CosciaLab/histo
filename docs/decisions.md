@@ -415,7 +415,7 @@ VALIS at run time. Its `README.histo.md` lists the fixes.
 
 **Ashlar runs from our own public image, `josenimo/ashlar`.** It is the only way to get
 rotation correction, per-cycle last-channel alignment and machine-readable stitching QC; none
-is in a bioconda release. The fork (`josenimo/ashlar`, branch `histo-qc`) merges upstream,
+is in a bioconda release. The fork (`josenimo/ashlar`, tag `v1.22.2+histo`) merges upstream,
 jmuhlich's `rotation-correction` and `qc-report`, and adds `--qc-output`. Its `Dockerfile` and
 pinned `docker/constraints.txt` are versioned there, so the image can be rebuilt.
 

@@ -270,6 +270,10 @@ estimates and will change.
 | `size_medium` | ~50–200 GB             |
 | `size_huge`   | ~200 GB and up         |
 
+Always pass one. Without it, tasks fall back to generic sizes: Ashlar, for one, gets 1 CPU and
+6 GB, so it stitches on one core. Segmentation tasks are sized by their patch batch, not by
+the profile.
+
 **Executor** — `slurm`, or omit for local execution. Without it every task runs on the machine you
 launched from.
 
@@ -289,8 +293,6 @@ use_preprocessing: true
 
 use_cellpose: true
 cellpose_channels: "DNA_1"
-patch_width_pixel: 1500
-patch_overlap_pixel: 50
 ```
 
 ## Running on the cluster
@@ -322,6 +324,22 @@ All three temp variables are needed for different consumers: `TMPDIR` for tools 
 containers, `NXF_TEMP` for Nextflow's own scratch, and `java.io.tmpdir` for the JVM,
 which is the one that fails first and least helpfully.
 
+To follow a long run in Seqera Platform, add `-with-tower` (with a `TOWER_ACCESS_TOKEN` in your
+environment), and `mdc` in the profiles at MDC, so a lost connection is retried for ~1 h instead
+of aborting the run.
+
+Validate before submitting — this catches bad paths and parameter types in seconds rather than after
+a queue wait:
+
+```bash
+nextflow run /path/to/histo -profile laptop -stub -params-file params.yml
+```
+
+**Retries.** A task killed for memory or time runs again, up to twice (three times under
+`size_huge`), with its memory and time multiplied by the attempt, up to the `slurm` profile's cap
+(172 GB). A failed `sbatch` is retried in a fresh work directory; the original job may still run,
+so check `squeue` for a duplicate. "Retrying" lines in the log are not a failure.
+
 ### `-resume` and the store
 
 Tasks that write a sample's store in place (e.g. `WRITE_SEGMENTATIONS`) are cached like any
@@ -332,7 +350,7 @@ run keeps its `he` when resumed without `use_he`. Rerun those samples without `-
 
 ### GPU segmentation
 
-`use_gpu: true` gives each Cellpose and InstanSeg patch task, and each Nimbus and VirTues task, one GPU.
+`use_gpu: true` gives each Cellpose and InstanSeg segmentation task, and each Nimbus and VirTues task, one GPU.
 With `-profile …,slurm,mdc` that is an A40 (`--gres=gpu:a40:1`): every A40 node has Ceph, and the
 sopa image cannot run on the V100s. At most 16 segmentation tasks per method run at once. Cellpose tasks get
 1 CPU and 8 GB on `size_tiny` and `size_small`, else 2 CPUs and 16 GB; InstanSeg tasks keep their
@@ -342,13 +360,6 @@ Docker there has no GPU.
 InstanSeg on GPU takes at most 10 channels, until its GPU memory is measured
 ([ROADMAP](https://github.com/CosciaLab/histo/blob/dev/ROADMAP.md)). A run with more, named in `instanseg_channels` or taken from a marker
 sheet, stops at startup: name 10 or fewer, or leave `use_gpu` off.
-
-Validate before submitting — this catches bad paths and parameter types in seconds rather than after
-a queue wait:
-
-```bash
-nextflow run /path/to/histo -profile laptop -stub -params-file params.yml
-```
 
 ### Nimbus
 

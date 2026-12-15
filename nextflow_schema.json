@@ -71,13 +71,13 @@
                     "type": "string",
                     "default": "--maximum-shift 30",
                     "description": "Extra command-line arguments passed through to Ashlar.",
-                    "help_text": "Ashlar runs from the josenimo/ashlar image, which adds rotation correction between cycles; `-c -1` aligns each cycle on its own last channel. Do not pass `--qc-output` or `--report`: the pipeline adds them when use_qc is true.\n\n**Requires:** `-c` (a within-cycle channel index, default 0, -1 for the last) to be a `dna` channel in every cycle of the marker sheet, unless `skip_reference_dna_check` is true.",
+                    "help_text": "Ashlar runs from the josenimo/ashlar image, which adds rotation correction between cycles; `-c -1` aligns each cycle on its own last channel. Do not pass `-o`, `--jobs` or `--fixed-uuid` (the pipeline sets them; `--jobs` is the task's CPUs), nor `--qc-output` or `--report` (added when use_qc is true).\n\n**Requires:** `-c` (a within-cycle channel index, default 0, -1 for the last) to be a `dna` channel in every cycle of the marker sheet, unless `skip_reference_dna_check` is true.",
                     "fa_icon": "fas fa-terminal"
                 },
                 "use_backsub": {
                     "type": "boolean",
                     "description": "Subtract background channels after stitching. Requires exposure and background columns in the marker sheet.",
-                    "help_text": "**Conflicts:** `cellpose_channels` or `instanseg_channels` naming a channel marked `remove` in the marker sheet.",
+                    "help_text": "**Conflicts:** `cellpose_channels`, `instanseg_channels` or `nimbus_channels` naming a channel marked `remove` in the marker sheet.",
                     "fa_icon": "fas fa-toggle-on"
                 },
                 "backsub_args": {
@@ -500,7 +500,7 @@
                 "nimbus_channels": {
                     "type": ["string", "integer"],
                     "description": "Channel(s) to score with Nimbus. Unset takes the `marker` channels from each sample's marker sheet. Required without a marker sheet (`use_preprocessing = false`). Use marker names, separated by space, comma or pipe characters.",
-                    "help_text": "**Ignored unless:** `use_nimbus`."
+                    "help_text": "**Conflicts:** channels marked `remove` in the marker sheet with `use_backsub`. **Ignored unless:** `use_nimbus`."
                 },
                 "use_virtues": {
                     "type": "boolean",
@@ -528,7 +528,7 @@
                 "use_he": {
                     "type": "boolean",
                     "description": "Register each sample's H&E image (a samplesheet row with IF_or_HE = HE) to the mIF and add it to the SpatialData store.",
-                    "help_text": "**Requires:** `use_preprocessing`, `pixel_size`, and one `IF_or_HE = HE` row for every sample."
+                    "help_text": "**Requires:** `use_preprocessing`, `pixel_size`, and one `IF_or_HE = HE` row for every sample. HE rows without `use_he` are rejected. With `preprocessing_only` the H&E is skipped, with a warning."
                 },
                 "he_margin_um": {
                     "type": "number",
