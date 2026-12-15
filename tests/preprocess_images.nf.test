@@ -54,7 +54,14 @@ nextflow_workflow {
                 { assert workflow.out.registration_qc[0][1].endsWith('testsample_ashlar_qc') },
                 // H&E places on the stitched slide; no dearray, no centroids.
                 { assert workflow.out.stitched.collect { it[0] } == [[id: 'testsample']] },
-                { assert workflow.out.centroids.size() == 0 }
+                { assert workflow.out.centroids.size() == 0 },
+                // QC's inputs: BaSiC profiles in cycle order (dfp1 ffp1 dfp2 ffp2), the sheet, no dearray files.
+                { assert workflow.out.illumination.collect { it[0] } == [[id: 'testsample']] },
+                { assert workflow.out.illumination[0][1].collect { it.split('/').last() } == [
+                    'testsample_cycle1-dfp.ome.tif', 'testsample_cycle1-ffp.ome.tif',
+                    'testsample_cycle2-dfp.ome.tif', 'testsample_cycle2-ffp.ome.tif'] },
+                { assert workflow.out.sheets.collect { it[0] } == [[id: 'testsample']] },
+                { assert workflow.out.dearray_qc.size() == 0 }
             )
         }
     }
@@ -128,7 +135,13 @@ nextflow_workflow {
                 // H&E cores are boxed from the slide's centroids, keyed by the bare slide id.
                 { assert workflow.out.stitched.collect { it[0] } == [[id: 'testslide']] },
                 { assert workflow.out.centroids.collect { it[0] } == [[id: 'testslide']] },
-                { assert workflow.out.centroids[0][1].endsWith('testslide_centroids.txt') }
+                { assert workflow.out.centroids[0][1].endsWith('testslide_centroids.txt') },
+                // The slide report's dearray files, keyed by the bare slide id; the sheet as written, per core.
+                { assert workflow.out.dearray_qc.collect { it[0] } == [[id: 'testslide']] },
+                { assert workflow.out.dearray_qc[0][1].collect { it.split('/').last() } == [
+                    'testslide_core_regions.png', 'testslide_core_regions.json',
+                    'testslide_sweep.tsv', 'testslide_sweep_overlays.png', 'testslide_selection.json'] },
+                { assert workflow.out.sheets.collect { it[0] }.sort(false) { it.id } == metas.sort(false) { it.id } }
             )
         }
     }
@@ -385,7 +398,9 @@ nextflow_workflow {
                 // Regions still come from Coreograph's own coremask, one per core.
                 { assert ran.count { it.contains('CORE_REGIONS') } == 1 },
                 { assert workflow.out.regions.collect { it[0].id }.sort() == ['testslide_core001', 'testslide_core002'] },
-                { assert workflow.out.centroids.collect { it[0] } == [[id: 'testslide']] }
+                { assert workflow.out.centroids.collect { it[0] } == [[id: 'testslide']] },
+                // No sweep, so only the core regions reach the slide report.
+                { assert workflow.out.dearray_qc[0][1].collect { it.split('/').last() } == ['testslide_core_regions.png', 'testslide_core_regions.json'] }
             )
         }
     }

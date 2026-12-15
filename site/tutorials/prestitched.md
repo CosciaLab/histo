@@ -109,9 +109,9 @@ No `preprocessing/`. Every file: [Outputs](../outputs/outputs.md).
 
 ## What to check
 
-1. "Channels" in [the QC report](../outputs/reports.md#the-qc-report): the names you expect,
-   not `Channel:0:0`.
-2. "Segmentation overlay" and "Cells per patch".
+1. "Channels" in the Features tab of [the QC report](../outputs/reports.md#the-qc-report): the
+   names you expect, not `Channel:0:0`.
+2. "Segmentation overlay" and "Cells per patch" in the Segmentation tab.
 3. The outlines over the image; see [Viewers](../outputs/reports.md#viewers).
 
 Something off? See [Common failures](../outputs/reports.md#common-failures).

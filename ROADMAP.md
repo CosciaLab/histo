@@ -8,7 +8,7 @@ troubleshootability. Sizes are focused working time, estimated before the releas
 
 Released work is in the [CHANGELOG](CHANGELOG.md); 3.2 shipped Nimbus, VirTues and Cellpose
 defaults from the segmentation benchmark. Next: tiling and resources, more learned features, then
-a QC report overhaul. Each release adds a QC report chapter for what it measures (MultiQC suits
+the rest of the QC report overhaul. Each release adds a QC report chapter for what it measures (MultiQC suits
 tool logs, not our figures).
 
 ### 3.3: tiling and resources
@@ -44,9 +44,10 @@ bioconda, so expect a private image. Check weight licences first.
    and that each core gets its own H&E, then score QuPath landmarks (dearrayed core and
    `he/{sample}.ome.tif`) with `tools/he_landmark_error.py`. Does the non-rigid warp change H&E
    model results enough to matter?
-2. **VALIS micro registration** was dropped: it made every test15 core worse on 1.2.2
-   ([#253](https://github.com/MathOnco/valis/issues/253)). Bring it back only if #253 is fixed and
-   hand landmarks show it beats non-rigid; then warp through the best stage, not the finest.
+2. **VALIS micro registration** runs on whole slides only: it made every test15 core worse on
+   1.2.2 ([#253](https://github.com/MathOnco/valis/issues/253)). Score micro against non-rigid with
+   hand landmarks on a whole slide, measure its memory and time for `conf/sizes.config`, and warp
+   through the best stage, not the finest, if micro loses.
 3. **Compare with Levente's `valis_pipeline` (commit 6df4c18)** once the share is back: the
    internals of `he_place`, `he_register`, `he_registration_qc` and `he_warp` were redesigned
    without it.
@@ -77,12 +78,35 @@ Left from 3.0 and 3.1.
 
 ### Then: QC report overhaul
 
-Keep every metric; improve the experience. Today a sample gets one report per method plus a
-comparison page, and a TMA slide gets one per core per method plus a slide report per method,
-so channel, nuclear stain and stitching sections repeat (`QC_METRICS` also recomputes the image
-histograms per method). First list each section, what it answers and where it appears; agree a
-layout by hand (e.g. one report per sample, methods side by side, a summary first, sections in
-pipeline order); then rebuild. Comes after learned features so their chapters are included.
+The reports have one tab per step, and the slide report links its cores (CHANGELOG, Unreleased).
+Left:
+
+1. **Check the 20 MB cap on a real 68-core slide.** Images are shrunk to fit; tested only on
+   fixtures.
+2. **A run-settings and versions panel** in each report: the parameters and tool versions behind
+   it.
+3. **Merge the segmentation comparison into the report.** The Segmentation tab only links to
+   `{sample}_comparison.html`.
+4. **One report per sample, methods side by side.** Channel, nuclear stain and stitching still
+   repeat per method, and `QC_METRICS` recomputes the image histograms per method.
+5. **Read only the polygons QC needs.** `QC_METRICS` and `QC_IMAGES` load every cell polygon to
+   measure ≤10,000 cells or draw the region; on a ~2M-cell whole slide that is the memory peak.
+   Read only the sampled rows and the elements drawn.
+6. **Cap whole-slide figures.** `ImageBudget` shrinks every image by one factor; a `max_side` on
+   whole-slide figures would leave the zooms their detail.
+
+Severity and wording, from test22 (job 4174751). Settle them with more runs and by looking at the
+reports:
+
+7. **Ashlar's "unit undefined, assuming µm"** makes "Ashlar raised no data warnings" critical on
+   both exemplars. It is harmless; a note, not a critical row.
+8. **One tiny or degenerate cell** (0.002–0.006 % of cells) makes "No cells below 10 px²" and "No
+   degenerate cells" critical. Flag a fraction, not a single cell.
+9. **Empty patches on TMA cores** are expected (crop corners outside the core) yet critical, and
+   read "all 21 patches; 5 empty". Count only patches inside the core region, and fix the wording.
+10. **Slide rollup rows hide the reason.** `rollup()` lists the failing cores after a passing label
+    ("…ran on every core: 4 of 4: core001…"), without why; test22 04's cross-cycle check could not
+    run because DNA was left in one cycle. Say "failed on 4 of 4" and give the core's reason.
 
 **Cross-run dashboard with [Depictio](https://github.com/depictio/depictio)** (MIT,
 self-hosted, pre-production per its docs), for comparing runs, slides and users:
@@ -174,12 +198,6 @@ dearray-first happens, item 4 becomes "dearray the naive mosaic once per `dna` c
 
 ### Findings
 
-- **Leiden clusters are not reproducible on our one slide.** Best seed-to-seed ARI across
-  resolutions 0.1 to 2.0 was 0.596, against a 0.9 floor; the report says so. Recheck on a
-  second slide. Also test whether `n_iterations=2` (`bin/qc_images.py:370,387`) causes part of
-  it. If it holds, show clusters as a staining summary or switch to gating.
-- **Silhouette does not work for choosing Leiden resolution.** It falls monotonically with
-  resolution, so it always picks the coarsest. Still reported; selection uses seed stability.
 - **Every `-stub` run warns about a positional argument `true`.** Nextflow 26.04.6 leaves it in
   the args for both `-stub` and `-stub-run`. Harmless.
 - **An unchanged `-resume` reruns everything from `MAKE_IMAGE_PATCHES`.** Only `TO_SPATIALDATA`

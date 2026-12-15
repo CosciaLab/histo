@@ -10,6 +10,17 @@ nextflow_pipeline {
     tag "stub"
     tag "pipeline"
 
+    // Each task's work directory, from the trace hash. Stubs do not run the scripts, so staged
+    // inputs are what shows that a file reached its task.
+    def taskDirs = { metaDir, workDir, proc ->
+        def rows = new File("$metaDir/trace.csv").readLines()*.split('\t')
+        def col = { name -> rows[0].findIndexOf { it == name } }
+        rows.tail().findAll { it[col('name')].contains(proc) }.collect { r ->
+            def hash = r[col('hash')].split('/')
+            new File("$workDir/${hash[0]}").listFiles().find { it.name.startsWith(hash[1]) }
+        }
+    }
+
     test("projection runs between tissue segmentation and patching, once per sample") {
 
         when {
@@ -34,6 +45,7 @@ nextflow_pipeline {
         then {
             def ran = workflow.trace.succeeded().collect { it.name }
             def names = { proc -> ran.findAll { it.contains(proc) } }
+            def images = taskDirs(metaDir, workDir, 'QC_IMAGES')[0]
 
             assertAll(
                 { assert workflow.success },
@@ -42,6 +54,8 @@ nextflow_pipeline {
                 { assert names("AGGREGATE").size() == 1 },
                 { assert names("WRITE_SEGMENTATIONS").size() == 1 },
                 { assert names("QC_REPORT").size() == 1 },
+                // QC_IMAGES rebuilds the projection in its crops from the summary.
+                { assert new File(images, 'projection').list().sort() == ['testsample_projection.json', 'testsample_projection.png'] },
                 { assert path("$outputDir/qc/testsample_projection.png").exists() },
                 { assert path("$outputDir/qc/testsample_projection.json").exists() },
                 // Only the preview is QC; a copy of the store there would double its disk use.

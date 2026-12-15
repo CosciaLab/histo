@@ -106,7 +106,7 @@ spot of tissue on the mIF, so cell outlines fit over it, and anything you draw o
 | How big?                 | N times the mIF image on each side, so no H&E detail is lost. N is 2 for 0.325 µm mIF and 0.22 µm H&E |
 | Lined up how?            | Each mIF pixel holds N × N H&E pixels. With N above 1, the first zoomed-out level is the mIF size     |
 | Outside the H&E?         | White                                                                                                 |
-| How well is it lined up? | Shown per core in the [QC report](reports.md#h-e-registration); the store does not say                |
+| How well is it lined up? | Shown per core in the [QC report](reports.md#he-registration); the store does not say                 |
 | On a TMA                 | One per core in the merged store: `{core_id}__he`                                                     |
 | The H&E as scanned       | Not in the store: `he/{sample}.ome.tif`                                                               |
 

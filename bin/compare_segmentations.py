@@ -194,7 +194,8 @@ def _median(area: float | None) -> str:
 
 def build(summary: dict[str, Any], asset_dir: Path) -> str:
     """One self-contained page, styled as the QC report."""
-    from qc_report import JS, css, esc, figure, inline_png, table, thousands, tile
+    from qc_html.fmt import esc, thousands
+    from qc_html.page import JS, css, figure, inline_png, table, tile
 
     methods = summary["methods"]
     (ma, a), (mb, b) = methods.items()

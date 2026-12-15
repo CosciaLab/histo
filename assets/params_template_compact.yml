@@ -109,4 +109,4 @@
 
 ## QC report
 # use_qc: true         # Whether to compute QC metrics, write Ashlar's stitching and registration QC, and render the QC report.
-# use_qc_images: true  # Whether to include the segmentation crops and the cell clustering in the QC report.
+# use_qc_images: true  # Whether to include images in the QC report: segmentation crops, the whole image, background before and after, and the projection.
