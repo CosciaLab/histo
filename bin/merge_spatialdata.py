@@ -63,6 +63,46 @@ def retarget_table(table, rename_map: dict[str, str], core: str):
     return table
 
 
+def _merge_core(merged, zarr_path: Path, core: str) -> list[str]:
+    """Write one core's elements into the merged store; return the new names.
+
+    A function so the core's SpatialData is released on return, before the next core is read.
+    """
+    import spatialdata as sd
+
+    print(f"[merge] reading {core}", flush=True)
+    # No try/except: an unreadable core must stop the run.
+    sdata = sd.read_zarr(zarr_path)
+
+    rename_map: dict[str, str] = {}
+    written: list[str] = []
+
+    for family in RASTER_AND_GEOMETRY:
+        for name, element in getattr(sdata, family).items():
+            # sopa names the image after the sample (= core ID); avoid core__core.
+            new_name = name if name == core else f"{core}{SEP}{name}"
+            rename_map[name] = new_name
+            merged[new_name] = element
+            merged.write_element(new_name)
+            # Drops the in-memory copy only; the element stays on disk.
+            del merged[new_name]
+            written.append(new_name)
+            print(f"[merge]   wrote {family}/{new_name}", flush=True)
+
+    for name, table in sdata.tables.items():
+        new_name = f"{core}{SEP}{name}"
+        merged[new_name] = retarget_table(table.copy(), rename_map, core)
+        merged.write_element(new_name)
+        del merged[new_name]
+        written.append(new_name)
+        print(f"[merge]   wrote tables/{new_name}", flush=True)
+
+    if not written:
+        raise ValueError(f"[{core}] contributed no elements; the store looks empty.")
+
+    return written
+
+
 def merge(output_zarr: Path, input_zarrs: list[Path]) -> dict:
     import spatialdata as sd
 
@@ -91,34 +131,7 @@ def merge(output_zarr: Path, input_zarrs: list[Path]) -> dict:
     manifest: dict[str, dict] = {}
 
     for zarr_path, core in zip(input_zarrs, core_ids, strict=True):
-        print(f"[merge] reading {core}", flush=True)
-        # No try/except: an unreadable core must stop the run.
-        sdata = sd.read_zarr(zarr_path)
-
-        rename_map: dict[str, str] = {}
-        written: list[str] = []
-
-        for family in RASTER_AND_GEOMETRY:
-            for name, element in getattr(sdata, family).items():
-                # sopa names the image after the sample (= core ID); avoid core__core.
-                new_name = name if name == core else f"{core}{SEP}{name}"
-                rename_map[name] = new_name
-                merged[new_name] = element
-                # Materialises and releases this element before the next; keeps peak RAM to one core.
-                merged.write_element(new_name)
-                written.append(new_name)
-                print(f"[merge]   wrote {family}/{new_name}", flush=True)
-
-        for name, table in sdata.tables.items():
-            new_name = f"{core}{SEP}{name}"
-            merged[new_name] = retarget_table(table.copy(), rename_map, core)
-            merged.write_element(new_name)
-            written.append(new_name)
-            print(f"[merge]   wrote tables/{new_name}", flush=True)
-
-        if not written:
-            raise ValueError(f"[{core}] contributed no elements; the store looks empty.")
-
+        written = _merge_core(merged, zarr_path, core)
         manifest[core] = {"source": str(zarr_path), "elements": written}
 
     return manifest

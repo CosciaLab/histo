@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Docs: shapes do not open in napari-spatialdata ≤ 0.7.4 (string cell ids); workaround given (#122).
 
+### Fixed
+
+- TMA merge holds one core in memory, not every written core (#157).
+
 ## v4.0.0 - [2026-12-15]
 
 ### Added
