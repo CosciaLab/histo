@@ -452,8 +452,8 @@ shifted mask in 1.x, so their intensities change ([CHANGELOG](https://github.com
   - Keys: `sample`, `table`, `store`, `image_element`, `image` (shape, dtype, pyramid levels),
     `cells` (area distribution, `n_cells`, degenerate counts), `channels` (`table_names`,
     `image_names`, `table_matches_image`; with a marker sheet `matches_marker_sheet`, `roles`,
-    `compartments`, `channels_without_role`; `per_channel` statistics, each with a `before` twin
-    after backsub), `before`, `backsub_cells`, `cycle_ratio` (`available`, else a `reason`),
+    `compartments`, `channels_without_role`; `per_channel` statistics keyed by `image_names`, each
+    with a `before` twin after backsub), `before`, `backsub_cells`, `cycle_ratio` (`available`, else a `reason`),
     `region`, `linking`, `patches` (`null` when the image was not tiled), and with their options
     `nimbus`, `virtues` and `he`.
   - Background subtraction: `before.matched_by` is `"name"` when the original marker sheet was

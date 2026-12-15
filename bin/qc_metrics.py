@@ -797,13 +797,14 @@ def collect(
         shared_upper = max(1, max(maxima))
     out["channels"]["histogram_upper"] = int(shared_upper)
     out["channels"]["histogram_range"] = histogram_range
-    for name, hist in zip(channel_names, hists, strict=True):
+    # The image's own labels: the table's may differ in order or count (table_matches_image says so).
+    for name, hist in zip(image_labels, hists, strict=True):
         out["channels"]["per_channel"][name] = channel_metrics(hist, dtype_max, histogram_upper=shared_upper)
 
     if marker_rows is not None:
         roles = {r["marker_name"]: r["channel_role"] for r in marker_rows if r.get("channel_role")}
         compartments = compartments_by_channel(marker_rows)
-        for name in channel_names:
+        for name in image_labels:
             if name in roles:
                 out["channels"]["per_channel"][name]["role"] = roles[name]
             if name in compartments:
@@ -858,14 +859,14 @@ def collect(
                     )
                 except Exception as e:
                     out["backsub_cells"] = section_error("qc_metrics", "backsub_cells", e)
-        elif len(before_hists) != len(channel_names):
+        elif len(before_hists) != len(image_labels):
             out["before"]["error"] = (
                 f"the pre-subtraction image has {len(before_hists)} channels and the store has "
-                f"{len(channel_names)}. Background subtraction removed channels, so they cannot be "
+                f"{len(image_labels)}. Background subtraction removed channels, so they cannot be "
                 f"paired by position, and the OME-XML carries no names to pair by instead."
             )
         else:
-            for name, hist in zip(channel_names, before_hists, strict=True):
+            for name, hist in zip(image_labels, before_hists, strict=True):
                 out["channels"]["per_channel"][name]["before"] = channel_metrics(hist, before_max)
 
     if marker_rows is not None:

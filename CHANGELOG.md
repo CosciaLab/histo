@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - QC cycle ratio: `first_cycle`/`last_cycle` name the compared nuclear channels' cycles, not the
   sheet's first and last (#155).
+- QC channel histograms are named by the image's channels, not the table's; a table with a
+  different channel count no longer crashes QC (#155).
 
 ## v4.0.0 - [2026-12-15]
 
