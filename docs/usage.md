@@ -314,7 +314,7 @@ export NXF_TEMP="$TMPDIR"
 export NXF_OPTS="-Djava.io.tmpdir=$TMPDIR"
 mkdir -p "$TMPDIR"
 
-# Stops a launch-time fetch of a config this pipeline does not use.
+# No network at launch: Nextflow downloads no plugins, so nf-schema must be fetched beforehand.
 export NXF_OFFLINE=true
 
 nextflow run /path/to/histo -profile singularity,size_small,slurm -params-file params.yml -resume

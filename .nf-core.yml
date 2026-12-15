@@ -92,7 +92,8 @@ lint:
 
   # The nf-core/configs include fetched a remote config at launch; images and configs must be
   # pre-staged (CLAUDE.md section 5), and conf/mdc.config covers our institution. The
-  # custom_config_* params stay so existing params files still validate.
+  # custom_config_* params stay so existing params files still validate. Drop the include again
+  # after an nf-core template sync.
   nextflow_config:
     - custom_config
 
