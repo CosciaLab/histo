@@ -95,6 +95,19 @@ Left:
 6. **Cap whole-slide figures.** `ImageBudget` shrinks every image by one factor; a `max_side` on
    whole-slide figures would leave the zooms their detail.
 
+Severity and wording, from test22 (job 4174751). Settle them with more runs and by looking at the
+reports:
+
+7. **Ashlar's "unit undefined, assuming µm"** makes "Ashlar raised no data warnings" critical on
+   both exemplars. It is harmless; a note, not a critical row.
+8. **One tiny or degenerate cell** (0.002–0.006 % of cells) makes "No cells below 10 px²" and "No
+   degenerate cells" critical. Flag a fraction, not a single cell.
+9. **Empty patches on TMA cores** are expected (crop corners outside the core) yet critical, and
+   read "all 21 patches; 5 empty". Count only patches inside the core region, and fix the wording.
+10. **Slide rollup rows hide the reason.** `rollup()` lists the failing cores after a passing label
+    ("…ran on every core: 4 of 4: core001…"), without why; test22 04's cross-cycle check could not
+    run because DNA was left in one cycle. Say "failed on 4 of 4" and give the core's reason.
+
 **Cross-run dashboard with [Depictio](https://github.com/depictio/depictio)** (MIT,
 self-hosted, pre-production per its docs), for comparing runs, slides and users:
 
