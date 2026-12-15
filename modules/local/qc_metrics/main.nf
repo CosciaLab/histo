@@ -8,9 +8,10 @@ process QC_METRICS {
 :         'community.wave.seqera.io/library/python_sopa:54a97bc5a187152d' }"
 
     input:
-    // unsubtracted (pre-backsub image), markers and he are optional; pass [] to omit. he lists
-    // the store's H&E QC (he_qc/, registration_qc/, he_warp.json, placement.json), staged into he/.
-    tuple val(meta), path(sdata_path), path(unsubtracted), path(markers), path(he, stageAs: "he/*")
+    // Every input after sdata_path is optional; pass [] to omit. sheet is the marker sheet as
+    // written, before backsub dropped channels; staged apart since it may share the markers' name.
+    // he lists the store's H&E QC (he_qc/, registration_qc/, he_warp.json, placement.*), staged into he/.
+    tuple val(meta), path(sdata_path), path(unsubtracted), path(markers), path(sheet, stageAs: "sheet/*"), path(region), path(he, stageAs: "he/*")
 
     output:
     tuple val(meta), path("${meta.sample}_${meta.method}_qc.json"), emit: metrics
@@ -20,15 +21,19 @@ process QC_METRICS {
     // meta.table is the method's table, set per method in subworkflows/local/qc.
     def args = task.ext.args ?: ""
     def before = unsubtracted ? "--before-image ${unsubtracted}" : ""
-    def sheet = markers ? "--markers ${markers}" : ""
+    def markers_flag = markers ? "--markers ${markers}" : ""
+    def original = sheet ? "--original-markers ${sheet}" : ""
+    def region_flag = region ? "--region ${region}" : ""
     def he_dir = he ? "--he he" : ""
     """
     qc_metrics.py \\
         --sdata ${sdata_path} \\
         --table ${meta.table} \\
         --out ${meta.sample}_${meta.method}_qc.json \\
-        ${sheet} \\
+        ${markers_flag} \\
         ${before} \\
+        ${original} \\
+        ${region_flag} \\
         ${he_dir} \\
         ${args}
 

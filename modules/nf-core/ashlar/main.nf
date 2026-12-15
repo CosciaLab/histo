@@ -2,9 +2,9 @@ process ASHLAR {
     tag "$meta.id"
     label 'process_single'
 
-    // PATCH: josenimo/ashlar fork (rotation correction, -c -1, --qc-output); see docs/decisions.md.
+    // PATCH: josenimo/ashlar fork (rotation correction, -c -1, --qc-output, --jobs); see docs/decisions.md.
     // Docker-only like coreograph: the fork is not on bioconda.
-    container "docker.io/josenimo/ashlar:1.22.1"
+    container "docker.io/josenimo/ashlar:1.22.2"
 
     input:
     tuple val(meta), path(images, stageAs: 'image*/*')
@@ -47,12 +47,12 @@ process ASHLAR {
     ashlar \\
         -o ${prefix}.ome.tif \\
         ${images} \\
+        --jobs ${task.cpus} \\
+        --fixed-uuid \\
         ${args} \\
         ${qc_args} \\
         ${dfp} \\
         ${ffp} ${tee_log}
-
-    sed -i -E 's/UUID="urn:uuid:[[:xdigit:]]{8}-[[:xdigit:]]{4}-[[:xdigit:]]{4}-[[:xdigit:]]{4}-[[:xdigit:]]{12}"/                                                    /g' ${prefix}.ome.tif
     """
 
     stub:

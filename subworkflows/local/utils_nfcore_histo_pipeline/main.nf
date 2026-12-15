@@ -863,10 +863,10 @@ def validateParams(params) {
         "Coreograph --tissue mode sizes each crop separately, which core regions do not support. " +
         "Remove --tissue from coreograph_args."
 
-    // QC clusters on the mean, and a repeated statistic would write duplicate columns.
+    // QC reads the mean, and a repeated statistic would write duplicate columns.
     if (params.quantification_statistics != null) {
         def stats = params.quantification_statistics.split(',') as List
-        assert 'mean' in stats : "quantification_statistics must include mean: QC clusters on it. " +
+        assert 'mean' in stats : "quantification_statistics must include mean: QC reads it. " +
             "Got: ${params.quantification_statistics}"
         def twice = stats.findAll { s -> stats.count(s) > 1 }.unique()
         assert !twice : "quantification_statistics lists ${twice.join(', ')} twice. " +
@@ -874,4 +874,16 @@ def validateParams(params) {
     }
 
     return params
+}
+
+// Each meta's entry in ch_optional ([meta, value]), matched on meta.id: [meta, value], or [meta, []] without one.
+// Matched on id because the sides' metas differ (e.g. Ashlar's is only [id]).
+def optionalById(ch_meta, ch_optional) {
+    return ch_meta
+        .map { meta -> [meta.id, meta] }
+        // remainder: true keeps a meta with no entry; the missing side becomes null.
+        .join(ch_optional.map { meta, value -> [meta.id, value] }, remainder: true)
+        // Indexed, not destructured: an entry with no meta is only [id, null, value], and is dropped.
+        .filter { row -> row[1] != null }
+        .map { row -> [row[1], row.size() > 2 && row[2] ? row[2] : []] }
 }

@@ -323,7 +323,7 @@ whole, so medians and SDs are exact and `tile_size` does not change results.
 is `mean,median,std`.** No benchmark ranks statistics for phenotyping, and the mean is the
 baseline. `q99` is not offered: in a 50 px cell it is the max. Min is mostly background and max
 a hot pixel or a bright neighbour, so both are QC signals, opt-in. `mean` is required, as QC
-clusters on it.
+reads it.
 
 **Morphology is computed on the polygons**, exactly, with no raster. Circularity depends on how
 the polygon was made (sopa smooths) and is unstable below ~30 px², so compare it within one
@@ -351,9 +351,19 @@ report names the stage used. An ambiguous placement is reported, not stopped on.
 **Rigid is the placement.** VALIS is given the placement as its rigid stage and does not refine
 it; non-rigid does the correction. The rigid map is checked against the placement.
 
-**No micro stage.** VALIS micro registration made every test15 core worse (landmark median
-0.3–0.5 µm non-rigid against 2.5–14 µm micro, VALIS 1.2.2; MathOnco/valis #253), and the
-finest-stage rule would have used it. Non-rigid is enough for now.
+**Micro on whole slides only.** VALIS micro registration made every test15 core worse (landmark
+median 0.3–0.5 µm non-rigid against 2.5–14 µm micro, VALIS 1.2.2; MathOnco/valis #253), and the
+finest-stage rule would have used it, so cores get none. A whole slide's non-rigid field spans the
+slide in 4000 px (about 5 µm per pixel at 20 mm), too coarse for cells, so it gets micro at the
+native pixel, as in Levente's runs. Images are 1000 px (rigid) and 4000 px (non-rigid) everywhere,
+also as in those runs. Unvalidated on a whole slide: hand landmarks decide.
+
+**DNA against hematoxylin.** VALIS registers the DNA channel against the H&E's hematoxylin
+(`valis.histo.Hematoxylin`: one fixed stain matrix, the crop's measured glass and hematoxylin
+ceiling), as Levente's runs, not against VALIS's default optical density of all stains with glass
+taken as 255. That default puts stroma and cytoplasm, which the DNA lacks, into the image, and a
+dim scan's glass (mDVP15: about 150) reads as stain. A crop with no stain to measure (no 20 µm
+block above OD 0.15 in every channel) keeps the default, recorded in `registration.json`.
 
 **Per core, on crops.** The mIF core boxes are mapped onto the H&E through one whole-slide
 placement; the H&E is not dearrayed. VALIS on a whole slide needed 256 GB and up to 24 h.
@@ -382,6 +392,18 @@ rotation correction, per-cycle last-channel alignment and machine-readable stitc
 is in a bioconda release. The fork (`josenimo/ashlar`, branch `histo-qc`) merges upstream,
 jmuhlich's `rotation-correction` and `qc-report`, and adds `--qc-output`. Its `Dockerfile` and
 pinned `docker/constraints.txt` are versioned there, so the image can be rebuilt.
+
+**Ashlar parallelises inside one task (1.22.2, `--jobs`).** It used 1 of 8 CPUs for 6–9 h per
+slide. Spawned workers read, correct and transform tiles; the main process blends and writes in
+the old order, so output equals 1.22.1. Splitting into align/assemble/merge processes was set
+aside: ~160 GB intermediates per slide and queue waits. `--fixed-uuid` writes an OME UUID from the
+output name, replacing the `sed` pass over the whole file. Spec:
+`docs/superpowers/specs/2026-12-10-ashlar-parallel-design.md`.
+Measured in test21: K79 2 h 17 m at 8 CPUs (5 h 50 m before), the K10a subset 9.6 min at 4
+(23 min), pixels and tile positions identical. CPUs stay 4, 8 and 16 by size: the subset gains
+15 % from 4 to 16, as writing and the pyramid stay serial.
+Image `docker.io/josenimo/ashlar:1.22.2` (amd64), digest
+`sha256:bd235a01ed41afa70966353ab589ca9efa60c0363653af7fb97253d3efd86580`, tag `v1.22.2+histo`.
 
 **Ashlar QC comes from Ashlar's own state, not its log.** No log line records a rejected pair
 or a discarded tile, so the fork dumps the aligners before writing the mosaic.

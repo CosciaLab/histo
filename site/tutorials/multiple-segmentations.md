@@ -123,8 +123,9 @@ and, in the layers, over the nucleus and the cytoplasm. See
    column of the marker sheet. See [Many markers](../inputs/parameters.md#many-markers-with-cellpose).
 2. `qc/exemplar-001_comparison.html`: cell counts, median areas, and the share of cells both
    methods agree on, with both outlines on the same crops.
-3. "Linking" in each method's report: cells by number of nuclei, nuclei linked to no cell, and
-   cells their nucleus fills completely (no cytoplasm). See [The QC report](../outputs/reports.md#the-qc-report).
+3. "Nuclei per cell" in each method's Features tab: cells by number of nuclei, nuclei linked to
+   no cell, and cells their nucleus fills completely (no cytoplasm). See
+   [The QC report](../outputs/reports.md#the-qc-report).
 4. Both sets of outlines over the image; see [Viewers](../outputs/reports.md#viewers).
 
 % source: docs/usage.md#two-channel-segmentation-use-projection

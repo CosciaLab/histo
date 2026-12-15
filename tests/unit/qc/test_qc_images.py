@@ -1,17 +1,15 @@
 """Window selection, intensity scaling and compositing.
 
 The parts of qc_images.py that decide *what* gets shown and *how bright*, which are
-the parts that can be wrong without looking wrong. Clustering and polygon drawing are
-not here: they need scanpy and PIL and are exercised against the real store.
+the parts that can be wrong without looking wrong. Polygon drawing is not here: it
+needs PIL and is exercised against the real store.
 """
 
 import numpy as np
 import pytest
 from qc_images import (
     boundaries_name,
-    clustering_exclusions,
     composite,
-    measured_sample,
     pick_windows,
     select_nuclear_channels,
     stretch,
@@ -211,64 +209,6 @@ class TestSelectNuclearChannels:
         assert how == "channel_role 'dna'"
 
 
-class TestClusteringExclusions:
-    def test_nuclear_autofluorescence_and_blank_all_held_out(self):
-        rows = _rows(
-            ("DNA_6", "dna", "nuclear", None),
-            ("AF_Cy5", "autofluorescence", None, None),
-            ("Empty_FITC", "blank", None, None),
-            ("CD45", "marker", "membrane", None),
-        )
-        got = clustering_exclusions(["DNA_6"], rows)
-        assert set(got) == {"DNA_6", "AF_Cy5", "Empty_FITC"}
-        assert "CD45" not in got
-
-    def test_blank_channel_was_previously_missed(self):
-        """The regression this half fixes.
-
-        A blank channel that no other channel names as its background was clustered
-        on, so an all-but-empty channel could define a cluster of its own. Only
-        `channel_role` catches it.
-        """
-        rows = _rows(("Empty_FITC", "blank", None, None), ("CD45", "marker", None, None))
-        assert "Empty_FITC" in clustering_exclusions([], rows)
-
-    def test_autofluorescence_caught_without_a_background_reference(self):
-        """Previously only excluded if some other channel pointed at it."""
-        rows = _rows(("AF_Cy5", "autofluorescence", None, None), ("CD45", "marker", None, None))
-        assert "AF_Cy5" in clustering_exclusions([], rows)
-
-    def test_background_column_still_honoured(self):
-        """A sheet with no roles must keep working the way it used to."""
-        rows = [
-            {"channel_number": 1, "cycle_number": 1, "marker_name": "AF", "background": None},
-            {"channel_number": 2, "cycle_number": 1, "marker_name": "CD45", "background": "AF"},
-        ]
-        assert "AF" in clustering_exclusions([], rows)
-
-    def test_reason_is_recorded_per_channel(self):
-        rows = _rows(
-            ("DNA_6", "dna", None, None),
-            ("AF_Cy5", "autofluorescence", None, None),
-            ("CD45", "marker", None, "AF_Cy5"),
-        )
-        got = clustering_exclusions(["DNA_6"], rows)
-        assert got["DNA_6"] == "nuclear stain"
-        assert got["AF_Cy5"] == "channel_role 'autofluorescence'"
-
-    def test_first_reason_wins(self):
-        """A nuclear channel also named as a background stays labelled nuclear.
-
-        setdefault rather than assignment, so the reason a reader sees is the one
-        that actually decided it.
-        """
-        rows = _rows(("DNA_6", "dna", None, None), ("CD45", "marker", None, "DNA_6"))
-        assert clustering_exclusions(["DNA_6"], rows)["DNA_6"] == "nuclear stain"
-
-    def test_no_sheet_excludes_only_the_nuclear_channels(self):
-        assert clustering_exclusions(["DAPI"], None) == {"DAPI": "nuclear stain"}
-
-
 class TestBoundariesName:
     @pytest.mark.parametrize("region", ["instanseg_cells", "cellpose_nuclei", "cellpose_boundaries"])
     def test_is_the_tables_region(self, region):
@@ -287,28 +227,234 @@ class TestBoundariesName:
             boundaries_name(["gone_cells"], "t", ["a"])
 
 
-class TestMeasuredSample:
-    def test_unmeasured_rows_are_left_out(self):
-        """A cell covering no pixel centre has NaN means, which clustering cannot take."""
-        x = np.array([[1.0, 2.0], [np.nan, np.nan], [3.0, 4.0]])
-        assert measured_sample(x, max_cells=0).tolist() == [0, 2]
+# Store-backed images ------------------------------------------------------------------------
 
-    def test_subsample_draws_from_measured_rows_only(self):
-        x = np.ones((10, 2))
-        x[::2] = np.nan
-        sample = measured_sample(x, max_cells=3)
-        assert len(sample) == 3 and all(i % 2 == 1 for i in sample)
-        assert sample.tolist() == sorted(sample.tolist())
 
-    def test_no_measured_row_is_a_named_error(self):
-        """Raised before scanpy is imported, so this runs without it."""
-        from qc_images import cluster_cells
+def write_store(path, data, names, shapes=None):
+    """A real spatialdata store with one 2-level image `core` and optional shapes elements."""
+    import spatialdata as sd
+    from spatialdata.models import Image2DModel
 
-        x = np.full((4, 2), np.nan)
-        with pytest.raises(ValueError, match="no cell has a mean intensity in every channel"):
-            cluster_cells(x, ["a", "b"], ["a", "b"], cofactor=1.0, resolutions=[0.5], max_cells=0)
+    image = Image2DModel.parse(
+        data, dims=("c", "y", "x"), c_coords=names, scale_factors=[2], chunks=(1, 32, 32)
+    )
+    sdata = sd.SpatialData(images={"core": image}, shapes=shapes or {})
+    sdata.attrs["cell_segmentation_image"] = "core"
+    sdata.write(path)
+    return path
 
-    def test_same_draw_as_before_when_every_row_is_measured(self):
-        """Index order of the old draw, so pinned resolutions on existing runs still apply."""
-        want = np.sort(np.random.default_rng(0).choice(100, size=10, replace=False))
-        assert measured_sample(np.ones((100, 2)), max_cells=10).tolist() == want.tolist()
+
+def decode(path):
+    from PIL import Image
+
+    with Image.open(path) as im:
+        assert im.format == "JPEG"
+        return np.asarray(im.convert("L"), dtype=np.float64)
+
+
+class TestOverview:
+    def test_overview_without_region(self, tmp_path):
+        from qc_images import render_overview
+
+        data = np.random.default_rng(0).integers(0, 1000, size=(2, 64, 64), dtype=np.uint16)
+        store = write_store(tmp_path / "s.zarr", data, ["DNA", "CD45"])
+        out = render_overview(store, "core", 0, tmp_path)
+        assert out == {"file": "overview.jpg", "scale": 1, "region_area_px": None, "region_shapes": None}
+        assert decode(tmp_path / "overview.jpg").shape == (64, 64)
+
+    def test_region_area_is_in_full_resolution_pixels(self, tmp_path):
+        """sopa keeps the tissue ROI in coarse pixels with a scale to global; the area is in image pixels."""
+        import geopandas as gpd
+        from qc_images import render_overview
+        from shapely.geometry import box
+        from spatialdata.models import ShapesModel
+        from spatialdata.transformations import Scale
+
+        roi = ShapesModel.parse(
+            gpd.GeoDataFrame(geometry=[box(2, 2, 12, 7)]),
+            transformations={"global": Scale([2.0, 2.0], axes=("x", "y"))},
+        )
+        data = np.zeros((1, 64, 64), dtype=np.uint16)
+        store = write_store(tmp_path / "s.zarr", data, ["DNA"], {"region_of_interest": roi})
+        out = render_overview(store, "core", 0, tmp_path)
+        assert out["region_shapes"] == "region_of_interest"
+        assert out["region_area_px"] == pytest.approx(200.0)  # 20 x 10 at full resolution
+        # The outline is drawn in yellow on a black image.
+        from PIL import Image
+
+        rgb = np.asarray(Image.open(tmp_path / "overview.jpg").convert("RGB"), dtype=int)
+        assert rgb[4, 10, 0] > 150 and rgb[4, 10, 1] > 150 and rgb[4, 10, 2] < 100
+
+
+def write_before(path, data):
+    import tifffile
+
+    tifffile.imwrite(path, data, ome=True, photometric="minisblack", metadata={"axes": "CYX"})
+    return path
+
+
+WINDOWS = [{"x0": 0, "y0": 0, "width": 32, "height": 32}, {"x0": 32, "y0": 32, "width": 32, "height": 32}]
+
+
+def backsub_case(tmp_path, after_of):
+    """Before A, AF, B; the store keeps A and B, as after `after_of(before plane)`."""
+    rng = np.random.default_rng(1)
+    before = rng.integers(100, 4000, size=(3, 64, 64), dtype=np.uint16)
+    after = np.stack([after_of(before[0]), after_of(before[2])]).astype(np.uint16)
+    store = write_store(tmp_path / "s.zarr", after, ["A", "B"])
+    return store, write_before(tmp_path / "before.ome.tif", before), before
+
+
+class TestBacksub:
+    def test_backsub_pairs_only_subtracted_channels(self, tmp_path):
+        from qc_images import render_backsub
+        from qc_metrics import backsub_pairs
+
+        rows = [
+            {"channel_number": 1, "cycle_number": 1, "marker_name": "A", "background": "AF"},
+            {"channel_number": 2, "cycle_number": 1, "marker_name": "AF", "background": None},
+            {"channel_number": 3, "cycle_number": 1, "marker_name": "B", "background": None},
+        ]
+        pairs = backsub_pairs(rows, ["A", "B"])
+        assert pairs == [("A", 0, 0)]
+        store, before, _ = backsub_case(tmp_path, lambda p: p)
+        out = render_backsub(before, store, "core", pairs, WINDOWS, tmp_path)
+        assert [c["name"] for c in out["channels"]] == ["A"]
+        ch = out["channels"][0]
+        assert (ch["before"], ch["after"]) == ("bs_0_before.jpg", "bs_0_after.jpg")
+        for f in (ch["before"], ch["after"]):
+            assert decode(tmp_path / f).shape == (64, 64)
+        assert len(ch["zooms"]) == 2
+        assert {z["size"] for z in ch["zooms"]} == {32}  # the image is smaller than 400 px
+
+    def test_backsub_shared_display_bounds(self, tmp_path):
+        """Halving the signal must look darker, which a per-image stretch would hide."""
+        from qc_images import render_backsub
+
+        store, before, raw = backsub_case(tmp_path, lambda p: p // 2)
+        out = render_backsub(before, store, "core", [("A", 0, 0)], WINDOWS, tmp_path)
+        ch = out["channels"][0]
+        zoomed = np.concatenate([raw[0, :32, :32].ravel(), raw[0, 32:, 32:].ravel()])  # both windows, whole
+        assert ch["display_min"] == pytest.approx(np.percentile(zoomed, 1.0))
+        assert ch["display_max"] == pytest.approx(np.percentile(zoomed, 99.5))
+        for z in ch["zooms"]:
+            assert decode(tmp_path / z["after"]).mean() < 0.75 * decode(tmp_path / z["before"]).mean()
+        assert decode(tmp_path / ch["after"]).mean() < 0.75 * decode(tmp_path / ch["before"]).mean()
+
+
+class TestProjection:
+    def test_projection_crop_matches_full_projection(self, tmp_path, monkeypatch):
+        import geopandas as gpd
+        import spatialdata as sd
+        from project_channels import project
+        from qc_images import project_window, render_projection
+        from shapely.geometry import box
+
+        rng = np.random.default_rng(2)
+        names = ["DNA_1", "DNA_2", "CD45", "ECAD"]
+        store = write_store(
+            tmp_path / "s.zarr", rng.integers(0, 1000, size=(4, 64, 64), dtype=np.uint16), names
+        )
+        sheet = tmp_path / "m.csv"
+        sheet.write_text(
+            "channel_number,cycle_number,marker_name,segmentation\n"
+            "1,1,DNA_1,nuclear\n2,2,DNA_2,nuclear\n3,1,CD45,cell\n4,1,ECAD,cell\n"
+        )
+        monkeypatch.chdir(tmp_path)
+        summary = project(store, sheet, method="max", low=1, high=99, sigma=1.5, prefix="core")
+        full = np.asarray(next(iter(sd.read_zarr(store)["core_projected"]["scale0"].values())).data) / 65535
+
+        import zarr
+
+        image = zarr.open_array(str(store / "images" / "core" / "s0"), mode="r")
+        # Inside, across the 32 px chunk seam, and against the image edge.
+        for x0, y0, w, h in [(10, 12, 30, 25), (40, 40, 24, 24), (0, 0, 20, 64)]:
+            nuclear, cell = project_window(image, summary, names, x0, y0, w, h)
+            np.testing.assert_allclose(nuclear, full[0, y0 : y0 + h, x0 : x0 + w], atol=1 / 255)
+            np.testing.assert_allclose(cell, full[1, y0 : y0 + h, x0 : x0 + w], atol=1 / 255)
+
+        windows = [
+            {"x0": 10, "y0": 12, "width": 30, "height": 25, "density_band": "dense", "grid_x": 0, "grid_y": 1}
+        ]
+        cells = gpd.GeoDataFrame(geometry=[box(15, 15, 25, 25)])
+        (tmp_path / "out").mkdir()
+        out = render_projection(store, "core", summary, names, windows, cells, tmp_path / "out")
+        assert out["summary"] == summary
+        assert out["crops"] == [{"file": "proj_dense_0_1.jpg", "x0": 10, "y0": 12, "width": 30, "height": 25}]
+        assert decode(tmp_path / "out" / "proj_dense_0_1.jpg").shape == (25, 30)
+
+
+# main(): optional sections ------------------------------------------------------------------
+
+
+def run_main(tmp_path, monkeypatch, *extra, store=None):
+    """qc_images.main on a four-cell store (by default its image is A, B); returns the index."""
+    import json
+    import sys
+
+    import qc_images
+    from test_qc_metrics_store import make_cell_store
+
+    if store is None:
+        store = make_cell_store(tmp_path, np.full((2, 40, 40), 50, dtype=np.uint16), ["A", "B"])
+    out = tmp_path / "out"
+    argv = ["qc_images.py", "--sdata", str(store), "--table", "cellpose_table", "--out-dir", str(out)]
+    monkeypatch.setattr(sys, "argv", [*argv, "--nuclear-pattern", "A", *map(str, extra)])
+    assert qc_images.main() == 0
+    return json.loads((out / "qc_images.json").read_text())
+
+
+def boom(*_args, **_kw):
+    raise ValueError("boom")
+
+
+class TestMainOptionalSections:
+    def test_overview_error_is_recorded(self, tmp_path, monkeypatch, capsys):
+        import qc_images
+
+        monkeypatch.setattr(qc_images, "region_polygons", boom)
+        index = run_main(tmp_path, monkeypatch)
+        assert index["overview"] == {"error": "ValueError: boom"}
+        assert len(index["crops"]) == 1
+        err = capsys.readouterr().err
+        assert err.startswith("[qc_images] overview skipped: ") and err.count("\n") == 1
+
+    def test_backsub_error_is_recorded(self, tmp_path, monkeypatch, capsys):
+        import qc_images
+
+        before = write_before(tmp_path / "before.ome.tif", np.full((3, 40, 40), 90, dtype=np.uint16))
+        sheet = tmp_path / "original.csv"
+        sheet.write_text("channel_number,cycle_number,marker_name,background\n1,1,A,\n2,1,AF,\n3,1,B,AF\n")
+        monkeypatch.setattr(qc_images, "render_backsub", boom)
+        index = run_main(tmp_path, monkeypatch, "--before-image", before, "--original-markers", sheet)
+        assert index["backsub"] == {"error": "ValueError: boom"}
+        assert "file" in index["overview"]
+        err = capsys.readouterr().err
+        assert err.startswith("[qc_images] backsub skipped: ") and err.count("\n") == 1
+
+    def test_projection_error_is_recorded(self, tmp_path, monkeypatch, capsys):
+        import json
+
+        summary = {"sigma": 0, "method": "max", "channels": {"nuclear": [{"marker": "X", "lo": 0, "hi": 1}]}}
+        (tmp_path / "p.json").write_text(json.dumps(summary))
+        index = run_main(tmp_path, monkeypatch, "--projection-json", tmp_path / "p.json")
+        assert index["projection"]["error"].startswith("ValueError: the projection summary uses 'X'")
+        err = capsys.readouterr().err
+        assert err.startswith("[qc_images] projection skipped: ") and err.count("\n") == 1
+
+
+def test_nuclear_channel_indexed_by_the_image_labels(tmp_path, monkeypatch):
+    """The table lists A, B; the image holds B, A. A's pixels are the ramp, B's are zero."""
+    import json
+
+    from test_qc_metrics_store import make_cell_store
+
+    ramp = np.arange(1600, dtype=np.uint16).reshape(40, 40)
+    store = make_cell_store(tmp_path, np.stack([np.zeros_like(ramp), ramp]), ["A", "B"])
+    meta = store / "images" / "core" / "zarr.json"
+    attrs = json.loads(meta.read_text())
+    attrs["attributes"]["ome"]["omero"]["channels"] = [{"label": "B"}, {"label": "A"}]
+    meta.write_text(json.dumps(attrs))
+    index = run_main(tmp_path, monkeypatch, store=store)
+    assert index["crops"][0]["display_max"] > 0
+    assert decode(tmp_path / "out" / index["overview"]["file"]).mean() > 0

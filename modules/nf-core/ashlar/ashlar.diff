@@ -31,9 +31,9 @@ Changes in 'ashlar/main.nf':
 -    container "${ workflow.containerEngine in ['singularity', 'apptainer'] && !task.ext.singularity_pull_docker_container ?
 -        'https://depot.galaxyproject.org/singularity/ashlar:1.19.0--pyhdfd78af_0' :
 -        'quay.io/biocontainers/ashlar:1.19.0--pyhdfd78af_0' }"
-+    // PATCH: josenimo/ashlar fork (rotation correction, -c -1, --qc-output); see docs/decisions.md.
++    // PATCH: josenimo/ashlar fork (rotation correction, -c -1, --qc-output, --jobs); see docs/decisions.md.
 +    // Docker-only like coreograph: the fork is not on bioconda.
-+    container "docker.io/josenimo/ashlar:1.22.1"
++    container "docker.io/josenimo/ashlar:1.22.2"
  
      input:
      tuple val(meta), path(images, stageAs: 'image*/*')
@@ -47,7 +47,7 @@ Changes in 'ashlar/main.nf':
  
      when:
      task.ext.when == null || task.ext.when
-@@ -33,17 +33,24 @@
+@@ -33,19 +33,26 @@
      if ( !dfp_validated ) { error "Please input only zero, one, or N dfp files, where N is the number of input images" }
      if ( !ffp_validated ) { error "Please input only zero, one, or N ffp files, where N is the number of input images" }
  
@@ -65,14 +65,18 @@ Changes in 'ashlar/main.nf':
      ashlar \\
          -o ${prefix}.ome.tif \\
          ${images} \\
++        --jobs ${task.cpus} \\
++        --fixed-uuid \\
          ${args} \\
 +        ${qc_args} \\
          ${dfp} \\
 -        ${ffp}
+-
+-    sed -i -E 's/UUID="urn:uuid:[[:xdigit:]]{8}-[[:xdigit:]]{4}-[[:xdigit:]]{4}-[[:xdigit:]]{4}-[[:xdigit:]]{12}"/                                                    /g' ${prefix}.ome.tif
 +        ${ffp} ${tee_log}
- 
-     sed -i -E 's/UUID="urn:uuid:[[:xdigit:]]{8}-[[:xdigit:]]{4}-[[:xdigit:]]{4}-[[:xdigit:]]{4}-[[:xdigit:]]{12}"/                                                    /g' ${prefix}.ome.tif
      """
+ 
+     stub:
 @@ -59,9 +66,11 @@
      if ( !dfp_validated ) { error "Please input only zero, one, or N dfp files, where N is the number of input images" }
      if ( !ffp_validated ) { error "Please input only zero, one, or N ffp files, where N is the number of input images" }

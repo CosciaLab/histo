@@ -36,12 +36,18 @@ workflow PREPROCESS_IMAGES {
     ch_corrected = ch_computed.mix(ch_illumination.supplied)
 
     // Stitching. The cycle_number sort keeps images and profiles in matching order for Ashlar.
-    ch_corrected
+    // [meta, images, dfps, ffps], one entry per cycle in each list.
+    ch_cycles_sorted = ch_corrected
         .map { meta, image_tiles, dfp, ffp ->
             [meta.subMap('id'), [meta.cycle_number, image_tiles, dfp, ffp]]
         }
         .groupTuple(sort: { a, b -> a[0] <=> b[0] })
         .map { meta, cycles -> [meta] + cycles.collect { it[1..-1] }.transpose() }
+
+    // The profiles for QC, computed or supplied: dfp1 ffp1 dfp2 ffp2 ..., in cycle order.
+    ch_profiles = ch_cycles_sorted.map { meta, _images, dfps, ffps -> [meta, [dfps, ffps].transpose().flatten()] }
+
+    ch_cycles_sorted
         // flatten() turns a list of empty lists into [], which Ashlar reads as "no profiles".
         .multiMap { meta, images, dfps, ffps ->
             images: [meta, images]
@@ -106,6 +112,18 @@ workflow PREPROCESS_IMAGES {
         }
         CORE_REGIONS(ch_core_regions)
 
+        // The slide report's dearray files, keyed by the bare slide id: the core regions, and the sweep's when it ran.
+        ch_dearray_qc = CORE_REGIONS.out.report.map { meta, png, json -> [meta.subMap('id'), [png, json]] }
+        if (!params.coreograph_args) {
+            // Both COREOGRAPH_SELECT outputs share its input meta, so a plain join.
+            ch_sweep_qc = COREOGRAPH_SELECT.out.report
+                .join(COREOGRAPH_SELECT.out.selection)
+                .map { meta, tsv, png, json -> [meta.subMap('id'), [tsv, png, json]] }
+            ch_dearray_qc = ch_dearray_qc
+                .join(ch_sweep_qc)
+                .map { meta, regions, sweep -> [meta, regions + sweep] }
+        }
+
         // A clipped core loses edge cells, and the script's own warning only reaches .command.err.
         // subscribe: a side effect on its own branch of the channel, so the region join is not held up.
         CORE_REGIONS.out.report.subscribe { meta, _png, summary ->
@@ -156,6 +174,7 @@ workflow PREPROCESS_IMAGES {
         ch_dearrayed_markers = ch_markersheet
         ch_regions = channel.empty()
         ch_centroids = channel.empty()
+        ch_dearray_qc = channel.empty()
     }
 
     // Background subtraction. The sheet is passed as written; backsub keeps unknown columns.
@@ -194,4 +213,7 @@ workflow PREPROCESS_IMAGES {
     regions      = ch_regions         // channel: [ val(meta), path(json) ] one per TMA core, keyed like images; empty otherwise
     stitched     = ASHLAR.out.tif     // channel: [ val(meta), path(tif) ] the slide, before dearray and backsub
     centroids    = ch_centroids       // channel: [ val(meta), path(txt) ] Coreograph's, one per slide; empty without dearray
+    sheets       = ch_dearrayed_markers  // channel: [ val(meta), path(csv) ] the sheet as written, keyed like images
+    illumination = ch_profiles        // channel: [ val(meta), [ path, ... ] ] BaSiC dfp1 ffp1 dfp2 ..., one per Ashlar task
+    dearray_qc   = ch_dearray_qc      // channel: [ val(meta), [ path, ... ] ] the slide's core regions and sweep files; empty without dearray
 }
