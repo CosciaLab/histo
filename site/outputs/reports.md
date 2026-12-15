@@ -354,6 +354,24 @@ Add the image and `{m}_cells` from the plugin's element list. With `keep_project
 also holds `<image>_projected`, what Cellpose segmented, to view under the outlines. More on the
 store: [The Zarr store](zarr.md).
 
+:::{warning} Outlines do not load in napari-spatialdata 0.7.4 or earlier
+The plugin expects integer shape ids; the store's are strings (`{image}_{m}_cells_{n}`), so a
+shapes element loads nothing and shows no error
+([scverse/napari-spatialdata#404](https://github.com/scverse/napari-spatialdata/issues/404)).
+To look at outlines, renumber them in memory before `Interactive`:
+
+```python
+for gdf in sdata.shapes.values():
+    gdf["cell_id"] = gdf.index.astype(str)
+    gdf.index = range(len(gdf))
+```
+
+This breaks the link to `{m}_table`, so colour by table values does not work. Do not write
+this `sdata` back.
+:::
+
+% source: https://github.com/scverse/napari-spatialdata/issues/404
+
 % source: https://spatialdata.scverse.org/projects/napari/en/stable/notebooks/spatialdata.html
 % source: docs/output.md#spatialdata-directory
 

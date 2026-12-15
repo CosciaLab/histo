@@ -254,6 +254,8 @@ dearray-first happens, item 4 becomes "dearray the naive mosaic once per `dna` c
   pre-subtraction edge into QC belongs on the map.
 - **Offer upstream to sopa** (decisions.md, Segmentation): `--image-key` for staining
   segmentation, then drop `bin/segment_patches.py`; hole-aware rasterize.
+- **napari-spatialdata needs integer shape ids** (#122, upstream #404). Fix upstream (map
+  index to position), or write an integer instance column next to `cell_id`.
 
 ### From 2.0
 

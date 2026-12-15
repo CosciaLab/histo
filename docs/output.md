@@ -240,6 +240,8 @@ so does the image `he`. Do not give your own elements these names.
 
 Cell ids are `{image}_{m}_cells_{n}` (`{image}_{m}_nuclei_{n}` for nuclei), unique within a
 store: the shapes' index and the table's `obs_names` and `obs['cell_id']` are the same ids.
+napari-spatialdata (up to 0.7.4) cannot show shapes with string ids
+([#122](https://github.com/CosciaLab/histo/issues/122), which gives a workaround).
 `{m}_table` holds:
 
 - `X`: the statistics per marker over the whole cell (the nucleus in a nuclei-only run), after
