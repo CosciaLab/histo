@@ -12,31 +12,33 @@ off by default. Each column's segmentation is an example: any methods and target
 Read down a column to get one run's process list, in order. The QC steps and
 `COMPARE_SEGMENTATIONS` read the store without writing to it, so they run alongside publishing.
 
-| Station                     |              mIF slide               | WSI, background subtracted |      TMA, dearrayed       |
-| --------------------------- | :----------------------------------: | :------------------------: | :-----------------------: |
-| Segmentation                | Cellpose + InstanSeg, cells + nuclei |      Cellpose, cells       | InstanSeg, cells + nuclei |
-| `BASICPY`                   |                  x                   |             x              |             x             |
-| `ASHLAR`                    |                  x                   |             x              |             x             |
-| `COREOGRAPH`                |                                      |                            |             x             |
-| `CORE_REGIONS`              |                                      |                            |         per slide         |
-| `BACKSUB`                   |                                      |             x              |         optional          |
-| `TO_SPATIALDATA`            |                  x                   |             x              |             x             |
-| `SET_CHANNEL_NAMES`         |                  x                   |             x              |             x             |
-| `SET_CORE_REGION`           |                                      |                            |             x             |
-| `MAKE_IMAGE_PATCHES`        |                  x                   |             x              |             x             |
-| `SEGMENT_PATCHES_CELLPOSE`  |          per batch × target          |         per batch          |                           |
-| `SEGMENT_PATCHES_INSTANSEG` |          per batch × target          |                            |    per batch × target     |
-| `RESOLVE`                   |         per method × target          |             x              |        per target         |
-| `LINK_COMPARTMENTS`         |              per method              |                            |             x             |
-| `AGGREGATE`                 |              per method              |             x              |             x             |
-| `WRITE_SEGMENTATIONS`       |                  x                   |             x              |             x             |
-| `MERGE_SPATIALDATA`         |                                      |                            |             x             |
-| `PUBLISH_SPATIALDATA`       |                  x                   |             x              |       x, per slide        |
-| `QC_METRICS`                |              per method              |             x              |             x             |
-| `QC_IMAGES`                 |              per method              |             x              |             x             |
-| `QC_REPORT`                 |              per method              |             x              |             x             |
-| `COMPARE_SEGMENTATIONS`     |                  x                   |                            |                           |
-| `MERGE_REPORT`              |                                      |                            |             x             |
+| Station                     |              mIF slide               | WSI, background subtracted |            TMA, dearrayed             |
+| --------------------------- | :----------------------------------: | :------------------------: | :-----------------------------------: |
+| Segmentation                | Cellpose + InstanSeg, cells + nuclei |      Cellpose, cells       |       InstanSeg, cells + nuclei       |
+| `BASICPY`                   |                  x                   |             x              |                   x                   |
+| `ASHLAR`                    |                  x                   |             x              |                   x                   |
+| `COREOGRAPH_DETECT`         |                                      |                            | factors 3-7, unless `coreograph_args` |
+| `COREOGRAPH_SELECT`         |                                      |                            |      x, unless `coreograph_args`      |
+| `COREOGRAPH`                |                                      |                            |                   x                   |
+| `CORE_REGIONS`              |                                      |                            |               per slide               |
+| `BACKSUB`                   |                                      |             x              |               optional                |
+| `TO_SPATIALDATA`            |                  x                   |             x              |                   x                   |
+| `SET_CHANNEL_NAMES`         |                  x                   |             x              |                   x                   |
+| `SET_CORE_REGION`           |                                      |                            |                   x                   |
+| `MAKE_IMAGE_PATCHES`        |                  x                   |             x              |                   x                   |
+| `SEGMENT_PATCHES_CELLPOSE`  |          per batch × target          |         per batch          |                                       |
+| `SEGMENT_PATCHES_INSTANSEG` |          per batch × target          |                            |          per batch × target           |
+| `RESOLVE`                   |         per method × target          |             x              |              per target               |
+| `LINK_COMPARTMENTS`         |              per method              |                            |                   x                   |
+| `AGGREGATE`                 |              per method              |             x              |                   x                   |
+| `WRITE_SEGMENTATIONS`       |                  x                   |             x              |                   x                   |
+| `MERGE_SPATIALDATA`         |                                      |                            |                   x                   |
+| `PUBLISH_SPATIALDATA`       |                  x                   |             x              |             x, per slide              |
+| `QC_METRICS`                |              per method              |             x              |                   x                   |
+| `QC_IMAGES`                 |              per method              |             x              |                   x                   |
+| `QC_REPORT`                 |              per method              |             x              |                   x                   |
+| `COMPARE_SEGMENTATIONS`     |                  x                   |                            |                                       |
+| `MERGE_REPORT`              |                                      |                            |                   x                   |
 
 Everything after `COREOGRAPH`, `BACKSUB` included, runs once per core on the TMA path, except
 `CORE_REGIONS`.
@@ -106,19 +108,25 @@ The pipeline is built using [Nextflow](https://www.nextflow.io/) and outputs the
 - `preprocessing/dearray/`
   - `{slide}_core001.ome.tif` and one per core, plus `masks/{slide}_core001_mask.tif`,
     `{slide}_coremask.tif`, `{slide}_tma_map.tif` and `{slide}_centroids.txt`. Only when
-    `use_tma_dearray` is true. The TMA map and centroids are what to check when a core is missing
-    or two cores were merged into one. The TMA map and `masks/` are Coreograph's own refinement,
-    not the region a core is segmented in; that is in `regions/`.
+    `use_tma_dearray` is true. When a core is missing or two cores merged, check the sweep's
+    `{slide}_sweep_overlays.png` first: its detection decides the cores. The TMA map and `masks/`
+    are Coreograph's own refinement and can differ; neither is the region a core is segmented
+    in, which is in `regions/`.
 - `preprocessing/dearray/regions/`, with `use_tma_dearray`:
   - `{slide}_core_regions.png`: red, each detected core; cyan, the region segmented for it;
     yellow, its crop. Check this first when cells look duplicated or cut at core edges.
-  - `{slide}_core001_region.json` and one per core: the region as polygons in the crop's
-    pixels, the crop's origin and size, and `clipped` (the crop cuts the detected core).
-  - `{slide}_core_regions.json`: `scale`, `crop_px`, `median_diameter_px`, `n_cores` and
-    `clipped`, the cores whose crop cuts them (also a run-log warning that points at the PNG).
+  - `{slide}_core001_region.json` and one per core: `core` (its number), `origin_yx` and
+    `crop_hw` (the crop in slide pixels, as y, x), `clipped` (the crop cuts the detected core),
+    `other_cores_in_crop` (other cores whose centre lies in the crop) and `polygons`, the region
+    in the crop's pixels as [x, y] rings. Holes are rings of their own, combined even-odd: read
+    the rings together, not as separate polygons.
+  - `{slide}_core_regions.json`: `scale` (slide pixels per Coreograph pixel), `crop_px` (the
+    side of each core's image), `median_diameter_px`, `n_cores`, `clipped`, the cores whose crop
+    cuts them (also a run-log warning that points at the PNG), and `with_other_cores`.
 - `preprocessing/dearray/sweep/`
   - `{slide}_sweep.tsv`: one row per downsample factor, best first, with its core count,
-    median diameter, size spread, `crop_needed_px` (the crop that holds 95 % of regions whole),
+    median diameter, size spread, `crop_needed_px` (the crop that holds 95 % of regions whole, in
+    pixels of that factor's downsampled image, like `core_px_at_k`),
     the `buffer` Coreograph would get, score and any warning. `{slide}_sweep_overlays.png` shows
     the detected cores at every factor side by side. Only without `coreograph_args`.
   - `{slide}_selection.json` (the chosen factor and buffer), and per factor

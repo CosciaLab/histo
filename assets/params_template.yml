@@ -343,8 +343,8 @@
 ## -----------------------------------------------------------------------------
 ## patches_per_task
 ## -----------------------------------------------------------------------------
-##     Patches segmented by one task. A TMA core's patches fit in one task; 1
-##     gives one task per patch.
+##     Patches segmented by one task. A TMA core's patches usually fit in one
+##     task; 1 gives one task per patch.
 ##     Type: integer
 ## -----------------------------------------------------------------------------
 # patches_per_task: 32

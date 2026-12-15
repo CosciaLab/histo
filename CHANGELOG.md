@@ -7,8 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- `preprocessing/dearray/regions/`: each TMA core's region (`{core}_region.json`), a per-slide
-  summary (`{slide}_core_regions.json`) and an overlay (`{slide}_core_regions.png`).
+- `preprocessing/dearray/regions/`: each TMA core's region (`{core}_region.json`, with
+  `other_cores_in_crop`), a per-slide summary (`{slide}_core_regions.json`, with
+  `with_other_cores`) and an overlay (`{slide}_core_regions.png`).
 - `use_he`: registers a same-section H&E to the mIF and adds it to each store as image `he`, on
   the mIF pixel grid at N× resolution. The H&E is one more samplesheet row, `IF_or_HE` = `HE`;
   every sample needs one. Converted with Bio-Formats (single-scene `.czi`), QC'd with GrandQC,
@@ -29,8 +30,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   core's centre), background subtraction before and after (pictures and per cell), the whole
   image with the segmented region, the projection in the crops, the H&E placement, and a
   warning when registration found no automatic landmark.
-- `{core}_region.json` gains `other_cores_in_crop`; `{slide}_core_regions.json` gains
-  `with_other_cores`.
 - `_qc.json` gains `backsub_cells` (each subtracted channel's mean before and after in up to
   10,000 cells), `before.removed` and, on a TMA core, `region`. `qc_images.json` gains
   `overview`, `backsub` and `projection`.
@@ -53,6 +52,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Segmentation task time grows with the batch and, above 2000 px, with patch area. A params file
   with a large `patch_width_pixel` should drop it or lower `patches_per_task`: at 5000 px a
   32-patch CPU task asks for 51 h.
+- `-resume` from an earlier TMA run stops at `COREOGRAPH_SELECT` ("sweep metrics predate this
+  pipeline version"): run without `-resume`.
 - `SEGMENT_PATCH_*` processes are `SEGMENT_PATCHES_*`; custom configs selecting the old names no longer
   apply, and `-resume` from an earlier run segments again.
 - Ashlar 1.22.2 (`josenimo/ashlar`) uses all the task's CPUs (`--jobs ${task.cpus}`); output is

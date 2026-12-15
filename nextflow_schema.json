@@ -109,7 +109,7 @@
                 "coreograph_args": {
                     "type": "string",
                     "description": "Command-line arguments for UNetCoreograph. Setting this skips the downsample sweep.",
-                    "help_text": "Leave unset to let the pipeline choose --downsampleFactor from tma_expected_cores and tma_core_diameter_mm (it then runs on the marker sheet's first dna channel with --buffer 2 --sensitivity 0.3). Set it, for example to '--downsampleFactor 4 --channel 0 --buffer 2', to run Coreograph exactly as given.\n\n**Requires:** a `--channel` index (default 0) that is a `dna` channel in the marker sheet, unless `skip_reference_dna_check` is true. **Ignored unless:** `use_tma_dearray` is true.",
+                    "help_text": "Leave unset to let the pipeline choose --downsampleFactor from tma_expected_cores and tma_core_diameter_mm (it then runs on the marker sheet's first dna channel, with a --buffer chosen per slide so crops hold each core's region). Set it, for example to '--downsampleFactor 4 --channel 0 --buffer 2', to run Coreograph exactly as given; without --buffer, Coreograph's default (2) applies.\n\n**Requires:** a `--channel` index (default 0) that is a `dna` channel in the marker sheet, unless `skip_reference_dna_check` is true. **Conflicts:** `--tissue`. **Ignored unless:** `use_tma_dearray` is true.",
                     "fa_icon": "fas fa-terminal"
                 }
             }
@@ -248,7 +248,7 @@
                     "type": "number",
                     "default": 2000.0,
                     "description": "Width and height of each segmentation patch, in pixels; keep the default unless memory or results call for another.",
-                    "help_text": "Sets segmentation quality and memory, not parallelism. Larger patches change results at patch edges and in per-patch normalisation, and are not benchmarked yet.\n\nTasks per image, method and target are ceil(patches / patches_per_task): a TMA core is usually one task, a whole slide one per 32 patches by default. For more tasks, lower patches_per_task.\n\nInstanSeg's memory grows with patch area times channels; above 64 GB the run warns and names a width that fits.\n\nA W x H px image has about ceil((W - o) / (p - o)) * ceil((H - o) / (p - o)) patches, with p = patch_width_pixel and o = patch_overlap_pixel.",
+                    "help_text": "Sets segmentation quality and memory, not parallelism. Larger patches change results at patch edges and in per-patch normalisation, and are not benchmarked yet. A task's time limit grows with patch area: at 5000 px a 32-patch CPU task asks 51 h.\n\nTasks per image, method and target are ceil(patches / patches_per_task): a TMA core is usually one task, a whole slide one per 32 patches by default. For more tasks, lower patches_per_task.\n\nInstanSeg's memory grows with patch area times channels; above 64 GB the run warns and names a width that fits.\n\nA W x H px image has about ceil((W - o) / (p - o)) * ceil((H - o) / (p - o)) patches, with p = patch_width_pixel and o = patch_overlap_pixel.",
                     "fa_icon": "fas fa-th-large"
                 },
                 "patch_overlap_pixel": {
@@ -261,7 +261,7 @@
                     "type": "integer",
                     "default": 32,
                     "minimum": 1,
-                    "description": "Patches segmented by one task. A TMA core's patches fit in one task; 1 gives one task per patch.",
+                    "description": "Patches segmented by one task. A TMA core's patches usually fit in one task; 1 gives one task per patch.",
                     "help_text": "Tasks per image, method and target are ceil(patches / patches_per_task). On a whole slide, lower it for more tasks in parallel; patch_width_pixel does not set parallelism.",
                     "fa_icon": "fas fa-layer-group"
                 },

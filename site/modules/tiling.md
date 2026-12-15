@@ -58,6 +58,8 @@ In this pipeline, in order:
 1. **Tissue (optional).** With `use_tissue_segmentation`, the tissue is outlined on a coarse
    level of the image: the brightest channel at each pixel (or the one you name) is thresholded
    with Otsu's method. Patches are clipped to the outline, and patches without tissue are dropped.
+   On a TMA, patches are always clipped to the core's own region (cut to the tissue, with tissue
+   segmentation).
 2. **Patches.** One grid per sample, shared by every method and target.
 3. **Segmentation.** Each patch is segmented by [Cellpose](cellpose.md) or
    [InstanSeg](instanseg.md), for cells, nuclei or both. One cluster job segments up to

@@ -97,7 +97,13 @@ cores to expect (`tma_expected_cores`, a count, not rows × columns) and how lar
 (`tma_core_diameter_mm`). It detects cores at factors 3 to 7, keeps the one whose cores best
 match, and dearrays once with it. Both values apply to every slide in the run, so run arrays
 with different layouts separately. Check `preprocessing/dearray/sweep/{slide}_sweep_overlays.png`;
-the log warns when even the best factor is off by more than 10 % in count or 25 % in diameter.
+the log and the slide report warn when even the best factor is off by more than 10 % in count or
+25 % in diameter, and the run stops when no factor finds any core.
+
+If the chosen factor is wrong, first check `tma_expected_cores` and `tma_core_diameter_mm`. To
+force another, copy its `downsample_factor` and `buffer` from `{slide}_sweep.tsv` into
+`coreograph_args`, e.g. `'--downsampleFactor 5 --channel 0 --buffer 2.4'` (the dna channel's
+index).
 
 To run Coreograph exactly as you say instead, set `coreograph_args`, for example
 `'--downsampleFactor 4 --channel 0 --buffer 2'`. The sweep is then skipped, and so is the
@@ -108,8 +114,14 @@ On a tight array a crop also holds parts of its neighbours, so each core is segm
 own region: its detected outline grown by half a core diameter, each pixel going to the nearest
 core. Regions never overlap, so no area is segmented twice; a cell lying on the boundary between
 touching cores can still be split. The sweep sets `--buffer` so crops hold these regions, up to
-two core diameters. Projection percentiles and VirTues tissue statistics also come from the region
+two core diameters, enough to hold about 95 % of regions whole; a core whose region is still cut
+is reported as clipped. To keep more, set `coreograph_args` with the chosen factor and a larger
+`--buffer`. Projection percentiles and VirTues tissue statistics also come from the region
 only. Check `preprocessing/dearray/regions/{slide}_core_regions.png`.
+
+`CORE_REGIONS` stops the run when Coreograph's crops, centroids and the sweep's detection do not
+match one another, and with `coreograph_args` on a slide of more than 255 cores (Coreograph's
+mask holds 255).
 
 ### When stitching or registration looks wrong
 
@@ -199,7 +211,13 @@ There are ⌈patches / `patches_per_task`⌉ tasks per image, method and target.
 about ⌈(W − o) / (p − o)⌉ × ⌈(H − o) / (p − o)⌉ patches, with p = `patch_width_pixel` and
 o = `patch_overlap_pixel`. A TMA core is usually one task; a whole slide gets one task per 32
 patches, so 115k × 115k px at the defaults is about 3700 patches and 117 tasks. For more tasks on
-a whole slide, lower `patches_per_task`; how many run at once is up to the cluster.
+a whole slide, lower `patches_per_task`; under `slurm`, at most 50 jobs run at once (16 per GPU
+method).
+
+Each task asks for time by its batch: 1 h plus, per 2000 px patch, 15 min on CPU or 2 min on GPU,
+times patch area above 2000 px, times the attempt. A 32-patch CPU task asks 9 h; at
+`patch_width_pixel: 5000` it asks 51 h, so a params file from before batching that sets 5000
+should drop it or lower `patches_per_task`. A killed task reruns all its patches.
 
 InstanSeg's memory follows the patch: each task asks for 2 GB + megapixels × max(1.3, 0.3 ×
 channels), megapixels counted at its model's 0.5 µm/px. At the default 2000 px and 0.65 µm/px that

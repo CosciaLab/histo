@@ -168,7 +168,9 @@ mode: staining
   smaller pieces. [`level`](parameters-full.md#level) picks the resolution it reads.
 - **Without `mode`, an image with exactly three channels** is treated as H&E (`saturation`
   mode), which expects an 8-bit colour image.
-- If no tissue is found, nothing is segmented and the run stops, naming the sample.
+- If no tissue is found, nothing is segmented and the run stops, naming the sample. On a TMA, a
+  core where none is found is segmented in its whole region; tissue found only in a neighbour's
+  part of the crop stops the run.
 - Check the outline, `region_of_interest`, over the image in a [viewer](../outputs/reports.md#viewers).
 
 % source: nextflow_schema.json:269-286
