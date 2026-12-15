@@ -392,6 +392,8 @@ output name, replacing the `sed` pass over the whole file. Spec:
 Measured in test21: K79 2 h 17 m at 8 CPUs (5 h 50 m before), the K10a subset 9.6 min at 4
 (23 min), pixels and tile positions identical. CPUs stay 4, 8 and 16 by size: the subset gains
 15 % from 4 to 16, as writing and the pyramid stay serial.
+Image `docker.io/josenimo/ashlar:1.22.2` (amd64), digest
+`sha256:bd235a01ed41afa70966353ab589ca9efa60c0363653af7fb97253d3efd86580`, tag `v1.22.2+histo`.
 
 **Ashlar QC comes from Ashlar's own state, not its log.** No log line records a rejected pair
 or a discarded tile, so the fork dumps the aligners before writing the mosaic.
