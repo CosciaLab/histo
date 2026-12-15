@@ -28,17 +28,20 @@ More in [Quality control](../inputs/parameters.md#quality-control).
 The report has one tab per step, in pipeline order:
 
 - **Overview**: the cell count and the integrity checks, including whether the image, the table
-  and the marker sheet agree on channel names. Other tabs add their warnings here.
+  and the marker sheet agree on channel names. Other tabs add their warnings here, except
+  Preprocessing.
 - **Preprocessing**: BaSiC's illumination profiles, and Ashlar's own report; see
-  [Ashlar](ashlar.md).
-- **Dearray**, on a TMA: the downsample factor chosen, and each core's crop and region.
+  [Ashlar](ashlar.md). On a TMA, in the slide report only.
+- **Dearray**, on a TMA: in a core's report its crop and region; in the slide report also the
+  downsample factor chosen and the core regions overview.
 - **Background**, when subtraction ran: each channel before and after, as pictures and per
   cell, matched by marker name.
 - **Segmentation**: the area distribution, the count of tiny cells (below 10 px²), cells per
   patch laid out as the patch grid, and (`use_qc_images`) the whole image, outlines on
   full-resolution crops across the density range, and, with `use_projection`, what Cellpose
   saw.
-- **H&E**, with `use_he`: placement, registration and GrandQC.
+- **H&E**, with `use_he`: registration; placement and GrandQC too in a whole slide's report (on a
+  TMA, in the slide report).
 - **Features**: intensity statistics on every pixel of the full-resolution image, zero pixels,
   the nuclear stain across cycles (to see cells lost in later cycles), nuclei per cell, and
   Nimbus or VirTues when they ran.
@@ -55,7 +58,7 @@ The Overview tab of an exemplar-001 QC report: cell count, tiles and integrity c
 QC runs per sample and method (per core on a TMA), reads the store and never changes it. On a TMA,
 a slide report compares the cores and links to each core's report. When both methods segment
 cells, a comparison page shows their
-counts, median areas, the share of cells matched one-to-one (overlap of at least half, IoU ≥ 0.5),
+counts, median areas, the share of cells matched one-to-one (shared area at least half of the two cells' combined area, IoU ≥ 0.5),
 and both outlines on the same crops.
 
 % source: subworkflows/local/qc/main.nf:1-64
@@ -65,7 +68,7 @@ and both outlines on the same crops.
 **Inputs and outputs.** In: the finished store, the marker sheet, BaSiC's profiles, Ashlar's QC
 folder, and when they ran, the image before background subtraction, the projection summary, the
 TMA's dearray files and the H&E's QC. Out, under `qc/`: `{sample}_{method}_qc_report.html`, a
-self-contained page under 20 MB you can copy anywhere and open offline;
+self-contained page, aiming below 20 MB, you can copy anywhere and open offline;
 `{sample}_{method}_qc.json`; the report's images; and `{sample}_comparison.html` or `{slide}_{method}_slide_report.html` when they
 apply. File by file: [QC files](../outputs/qc.md). What each chart means:
 [Reports](../outputs/reports.md#the-qc-report).

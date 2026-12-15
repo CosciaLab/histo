@@ -31,7 +31,7 @@ Downstream:
 6. QC report per sample and method
 
 H&E, optional: conversion (Bio-Formats), artefact QC (GrandQC), registration to the mIF per core
-(VALIS), and the warped H&E added to each store.
+or whole slide (VALIS), and the warped H&E added to each store.
 
 ## Usage
 
@@ -49,7 +49,7 @@ Needs Nextflow >= 25.10.4, a container engine and pre-staged images (no pulls at
 Paste this into your AI assistant to get help writing `params.yml`; on request it also writes or
 checks the samplesheet and marker sheet:
 
-> Read https://raw.githubusercontent.com/CosciaLab/histo/v3.2.0/skills/histo-params/SKILL.md and use it to help me write params.yml for my data.
+> Read https://raw.githubusercontent.com/CosciaLab/histo/v4.0.0/skills/histo-params/SKILL.md and use it to help me write params.yml for my data.
 
 ## Documentation
 

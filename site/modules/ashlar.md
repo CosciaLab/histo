@@ -99,8 +99,9 @@ To try a change quickly:
 4. When it looks right, remove `preprocessing_only` and run again with `-resume`; the stitched
    image is reused.
 
-Keep `-c` on a `dna` channel in every cycle, or the run stops at startup. Do not pass
-`--qc-output` or `--report`: the pipeline adds them.
+Keep `-c` on a `dna` channel in every cycle, or the run stops at startup. Do not pass `-o`,
+`--jobs`, `--fixed-uuid`, `--qc-output` or `--report`: the pipeline adds them (`--jobs` is the
+task's CPUs).
 
 % source: site/how-to/fix-stitching.md (removed)
 % source: workflows/histo.nf:66-67
@@ -128,8 +129,8 @@ cycle on its own last channel, and the machine-readable quality report.
 
 - The Ashlar paper: [@doi:10.1093/bioinformatics/btac544].
 - [Ashlar documentation](https://labsyspharm.github.io/ashlar/).
-- The build this pipeline runs: [josenimo/ashlar](https://github.com/josenimo/ashlar), branch
-  `histo-qc`.
+- The build this pipeline runs: [josenimo/ashlar](https://github.com/josenimo/ashlar), tag
+  `v1.22.2+histo`.
 
 Version used:
 

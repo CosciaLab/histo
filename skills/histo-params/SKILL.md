@@ -25,8 +25,9 @@ in the pipeline's own files, which you fetch.
      change and why, by topic.
    - `https://raw.githubusercontent.com/CosciaLab/histo/<ref>/nextflow_schema.json`: every
      parameter, grouped under `$defs`, with its type, default, allowed values, description and
-     help_text. The **Requires:**, **Conflicts:** and **Ignored unless:** lines in help_text
-     are the combination rules the run enforces at startup.
+     help_text. The **Requires:** and **Conflicts:** lines in help_text are the combination
+     rules the run enforces at startup; an **Ignored unless:** parameter is usually just ignored,
+     so flag it to the user rather than calling it an error.
 3. Reading `parameters.md`: it is MyST Markdown. Ignore lines starting with `% source:`. A link
    whose anchor `#x` is a parameter name points to the full parameter list: read the schema
    entry for `x` instead. Other relative links are background; fetch them only if needed.
@@ -38,7 +39,9 @@ in the pipeline's own files, which you fetch.
 ## 2. Rules
 
 - **Every key must exist in the schema at `<ref>`.** Never invent a key or carry one over from
-  another version or pipeline.
+  another version or pipeline. One exception: a params file for the MDC dropbox may add
+  `size:` (`tiny`, `small` or `medium`) and must leave out the keys the dropbox sets; see
+  `site/mdc.md` at `<ref>`.
 - **Look before you ask.** If you can read the user's files (you run on their computer, or they
   attach or paste them), take facts from there:
   - pixel size, image size and channel names from the OME-XML of an OME-TIFF (`PhysicalSizeX`,
@@ -100,8 +103,10 @@ decided (a `parameters.md` section, or the schema).
    "TMA dearray".
 7. **Background subtraction?** Did they acquire autofluorescence channels to subtract? Check
    the marker sheet for `autofluorescence` roles. "Background subtraction".
-8. **H&E?** Raw cycles only: was the same section stained with H&E after the mIF, and should it
-   be added to the results? Check the listing for a `.czi` next to the cycles. "H&E".
+8. **H&E?** Raw cycles only, and not for stitching only (`preprocessing_only` skips it): was the
+   same section stained with H&E after the mIF, and should it be added to the results? Look in
+   the listing for one extra file per slide beside the cycles, often named with HE (the
+   cycles may be `.czi` too). "H&E".
 9. **Segmentation.** Skip if stitching only. Three questions, one at a time:
    - What to find: whole cells, nuclei, or both linked? "Methods and targets".
    - Which method, or both? "Methods and targets"; comparing both is in the same section.

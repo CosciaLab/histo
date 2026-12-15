@@ -105,7 +105,7 @@ patch_width_pixel: 2000
 - [InstanSeg](../modules/instanseg.md) segments cells and, with
   [`segment_nuclei`](../inputs/parameters-full.md#segment_nuclei), nuclei too; the two are then
   [linked](../modules/linking.md). See [Methods and targets](../inputs/parameters.md#methods-and-targets).
-- Cores are about 2900 pixels across, so `patch_width_pixel: 2000` gives 2 × 2 patches per core.
+- Core images are about 3400 pixels across, so `patch_width_pixel: 2000` gives 2 × 2 patches per core.
 
 % source: conf/test_exemplar002.config
 % source: docs/usage.md#tma-dearray
@@ -115,7 +115,7 @@ patch_width_pixel: 2000
 ## Run
 
 ```bash
-nextflow run CosciaLab/histo -r v3.2.0 \
+nextflow run CosciaLab/histo -r v4.0.0 \
     -profile singularity,size_small,slurm \
     -params-file params.yml
 ```

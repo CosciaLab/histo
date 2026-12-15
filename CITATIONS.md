@@ -43,8 +43,8 @@ Both are MIT licensed. This pipeline would not exist without them.
 
   > Muhlich JL, Chen YA, Yapp C, Russell D, Santagata S, Sorger PK. Stitching and registering highly multiplexed whole-slide images of tissues and tumors using ASHLAR. Bioinformatics. 2022 Sep 30;38(19):4613-4621. doi: 10.1093/bioinformatics/btac544.
 
-  The pipeline runs a fork, [josenimo/ashlar](https://github.com/josenimo/ashlar) (branch
-  `histo-qc`), which adds rotation correction and machine-readable QC; cite the paper above.
+  The pipeline runs a fork, [josenimo/ashlar](https://github.com/josenimo/ashlar) (tag
+  `v1.22.2+histo`), which adds rotation correction, machine-readable QC and parallel stitching; cite the paper above.
 
 - [background_subtraction](https://github.com/SchapiroLabor/Background_subtraction) — pixel-level
   background subtraction, from the Schapiro Lab
@@ -98,7 +98,7 @@ Both are MIT licensed. This pipeline would not exist without them.
 
 ## H&E, under `use_he`
 
-- [VALIS](https://doi.org/10.1038/s41467-023-40218-9) — rigid and non-rigid registration of the
+- [VALIS](https://doi.org/10.1038/s41467-023-40218-9) — non-rigid and (whole-slide) micro registration of the
   H&E to the mIF
 
   > Gatenbee CR, Baker AM, Prabhakaran S, et al. Virtual alignment of pathology image series for multi-gigapixel whole slide images. Nat Commun 14, 4502 (2023). https://doi.org/10.1038/s41467-023-40218-9

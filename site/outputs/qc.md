@@ -24,9 +24,9 @@ method. `use_qc: false` skips all of it, Ashlar's QC included.
 ## The report
 
 `{sample}_{m}_qc_report.html` is one self-contained file: no external scripts, fonts or network
-access, so it opens offline and can be copied anywhere. It is kept under 20 MB, small enough to
-email: when the images would make it larger, they are shrunk and the report says so. It has one
-tab per step of the pipeline, and every chart has a table view beneath it. Tab by tab:
+access, so it opens offline and can be copied anywhere. It aims to stay under 20 MB, small enough
+to email: when the images would make it larger, they are shrunk and the report says so. It has one
+tab per step of the pipeline, and most charts have a table view beneath them. Tab by tab:
 [The QC report](reports.md#the-qc-report).
 
 % source: docs/output.md#qc-report

@@ -12,31 +12,33 @@ off by default. Each column's segmentation is an example: any methods and target
 Read down a column to get one run's process list, in order. The QC steps and
 `COMPARE_SEGMENTATIONS` read the store without writing to it, so they run alongside publishing.
 
-| Station                     |              mIF slide               | WSI, background subtracted |      TMA, dearrayed       |
-| --------------------------- | :----------------------------------: | :------------------------: | :-----------------------: |
-| Segmentation                | Cellpose + InstanSeg, cells + nuclei |      Cellpose, cells       | InstanSeg, cells + nuclei |
-| `BASICPY`                   |                  x                   |             x              |             x             |
-| `ASHLAR`                    |                  x                   |             x              |             x             |
-| `COREOGRAPH`                |                                      |                            |             x             |
-| `CORE_REGIONS`              |                                      |                            |         per slide         |
-| `BACKSUB`                   |                                      |             x              |         optional          |
-| `TO_SPATIALDATA`            |                  x                   |             x              |             x             |
-| `SET_CHANNEL_NAMES`         |                  x                   |             x              |             x             |
-| `SET_CORE_REGION`           |                                      |                            |             x             |
-| `MAKE_IMAGE_PATCHES`        |                  x                   |             x              |             x             |
-| `SEGMENT_PATCHES_CELLPOSE`  |          per batch × target          |         per batch          |                           |
-| `SEGMENT_PATCHES_INSTANSEG` |          per batch × target          |                            |    per batch × target     |
-| `RESOLVE`                   |         per method × target          |             x              |        per target         |
-| `LINK_COMPARTMENTS`         |              per method              |                            |             x             |
-| `AGGREGATE`                 |              per method              |             x              |             x             |
-| `WRITE_SEGMENTATIONS`       |                  x                   |             x              |             x             |
-| `MERGE_SPATIALDATA`         |                                      |                            |             x             |
-| `PUBLISH_SPATIALDATA`       |                  x                   |             x              |       x, per slide        |
-| `QC_METRICS`                |              per method              |             x              |             x             |
-| `QC_IMAGES`                 |              per method              |             x              |             x             |
-| `QC_REPORT`                 |              per method              |             x              |             x             |
-| `COMPARE_SEGMENTATIONS`     |                  x                   |                            |                           |
-| `MERGE_REPORT`              |                                      |                            |             x             |
+| Station                     |              mIF slide               | WSI, background subtracted |            TMA, dearrayed             |
+| --------------------------- | :----------------------------------: | :------------------------: | :-----------------------------------: |
+| Segmentation                | Cellpose + InstanSeg, cells + nuclei |      Cellpose, cells       |       InstanSeg, cells + nuclei       |
+| `BASICPY`                   |                  x                   |             x              |                   x                   |
+| `ASHLAR`                    |                  x                   |             x              |                   x                   |
+| `COREOGRAPH_DETECT`         |                                      |                            | factors 3-7, unless `coreograph_args` |
+| `COREOGRAPH_SELECT`         |                                      |                            |      x, unless `coreograph_args`      |
+| `COREOGRAPH`                |                                      |                            |                   x                   |
+| `CORE_REGIONS`              |                                      |                            |               per slide               |
+| `BACKSUB`                   |                                      |             x              |               optional                |
+| `TO_SPATIALDATA`            |                  x                   |             x              |                   x                   |
+| `SET_CHANNEL_NAMES`         |                  x                   |             x              |                   x                   |
+| `SET_CORE_REGION`           |                                      |                            |                   x                   |
+| `MAKE_IMAGE_PATCHES`        |                  x                   |             x              |                   x                   |
+| `SEGMENT_PATCHES_CELLPOSE`  |          per batch × target          |         per batch          |                                       |
+| `SEGMENT_PATCHES_INSTANSEG` |          per batch × target          |                            |          per batch × target           |
+| `RESOLVE`                   |         per method × target          |             x              |              per target               |
+| `LINK_COMPARTMENTS`         |              per method              |                            |                   x                   |
+| `AGGREGATE`                 |              per method              |             x              |                   x                   |
+| `WRITE_SEGMENTATIONS`       |                  x                   |             x              |                   x                   |
+| `MERGE_SPATIALDATA`         |                                      |                            |                   x                   |
+| `PUBLISH_SPATIALDATA`       |                  x                   |             x              |             x, per slide              |
+| `QC_METRICS`                |              per method              |             x              |                   x                   |
+| `QC_IMAGES`                 |              per method              |             x              |                   x                   |
+| `QC_REPORT`                 |              per method              |             x              |                   x                   |
+| `COMPARE_SEGMENTATIONS`     |                  x                   |                            |                                       |
+| `MERGE_REPORT`              |                                      |                            |                   x                   |
 
 Everything after `COREOGRAPH`, `BACKSUB` included, runs once per core on the TMA path, except
 `CORE_REGIONS`.
@@ -106,19 +108,25 @@ The pipeline is built using [Nextflow](https://www.nextflow.io/) and outputs the
 - `preprocessing/dearray/`
   - `{slide}_core001.ome.tif` and one per core, plus `masks/{slide}_core001_mask.tif`,
     `{slide}_coremask.tif`, `{slide}_tma_map.tif` and `{slide}_centroids.txt`. Only when
-    `use_tma_dearray` is true. The TMA map and centroids are what to check when a core is missing
-    or two cores were merged into one. The TMA map and `masks/` are Coreograph's own refinement,
-    not the region a core is segmented in; that is in `regions/`.
+    `use_tma_dearray` is true. When a core is missing or two cores merged, check the sweep's
+    `{slide}_sweep_overlays.png` first: its detection decides the cores. The TMA map and `masks/`
+    are Coreograph's own refinement and can differ; neither is the region a core is segmented
+    in, which is in `regions/`.
 - `preprocessing/dearray/regions/`, with `use_tma_dearray`:
   - `{slide}_core_regions.png`: red, each detected core; cyan, the region segmented for it;
     yellow, its crop. Check this first when cells look duplicated or cut at core edges.
-  - `{slide}_core001_region.json` and one per core: the region as polygons in the crop's
-    pixels, the crop's origin and size, and `clipped` (the crop cuts the detected core).
-  - `{slide}_core_regions.json`: `scale`, `crop_px`, `median_diameter_px`, `n_cores` and
-    `clipped`, the cores whose crop cuts them (also a run-log warning that points at the PNG).
+  - `{slide}_core001_region.json` and one per core: `core` (its number), `origin_yx` and
+    `crop_hw` (the crop in slide pixels, as y, x), `clipped` (the crop cuts the detected core),
+    `other_cores_in_crop` (other cores whose centre lies in the crop) and `polygons`, the region
+    in the crop's pixels as [x, y] rings. Holes are rings of their own, combined even-odd: read
+    the rings together, not as separate polygons.
+  - `{slide}_core_regions.json`: `scale` (slide pixels per Coreograph pixel), `crop_px` (the
+    side of each core's image), `median_diameter_px`, `n_cores`, `clipped`, the cores whose crop
+    cuts them (also a run-log warning that points at the PNG), and `with_other_cores`.
 - `preprocessing/dearray/sweep/`
   - `{slide}_sweep.tsv`: one row per downsample factor, best first, with its core count,
-    median diameter, size spread, `crop_needed_px` (the crop that holds 95 % of regions whole),
+    median diameter, size spread, `crop_needed_px` (the crop that holds 95 % of regions whole, in
+    pixels of that factor's downsampled image, like `core_px_at_k`),
     the `buffer` Coreograph would get, score and any warning. `{slide}_sweep_overlays.png` shows
     the detected cores at every factor side by side. Only without `coreograph_args`.
   - `{slide}_selection.json` (the chosen factor and buffer), and per factor
@@ -146,27 +154,34 @@ HTML report then, so `{sample}_ashlar_qc/{sample}_ashlar_report.pdf` is where to
     artefact class, its share of the tissue area; `mask.png` is the class per pixel at 1.5 µm/px;
     `overlay.jpg` draws the classes over the H&E.
 - `registration/{slide}/placement.json` and `placement.jpg`: the coarse placement of the whole
-  mIF slide on the whole H&E. `ambiguous: true` when a distinct pose scored nearly as well
-  (`gap`); the run goes on.
+  mIF slide on the whole H&E: `angle_deg`, `mirror`, the matrix (`reference_um_to_moving_um`),
+  `score`, and the best distinct other pose's `rival_score`. `ambiguous: true` when that pose
+  scored nearly as well (`gap`); the run goes on, and only the picture can settle it.
 - `registration/{id}/`, per core (`{id}` the core), or once for a whole slide (the sample):
   - `crop.json`: the H&E window registered, the mIF area plus `he_margin_um`; `he_origin_px` is
-    its top-left corner in the native H&E.
+    its top-left corner in the native H&E. `outside_he: true` when the mIF area maps outside the
+    H&E: registration then fails and `he` is white.
   - `registration/registration.json`: `status` (`ok` or `failed`), `error`, the `stages`
-    written, VALIS version, image sizes (`processed_px`, `nonrigid_px`), `micro` (what was asked,
-    the field's pixel size, or why it was skipped), `hematoxylin` (the H&E's measured glass
-    brightness and hematoxylin ceiling), minutes and peak memory.
+    written, VALIS version, `rigid: "given"` (the placement, not refined), image sizes
+    (`processed_px`, `nonrigid_px`), `micro` (`null` on a core; on a whole slide `requested`,
+    `target_um`, `micro_px`, the field's pixel size, or `skipped` and why), `hematoxylin` (the H&E's
+    measured `glass` brightness and `h_max` ceiling, or `skipped` when the crop had no stain to
+    measure and VALIS's default optical density was used), minutes and peak memory.
   - `registration/maps/{stage}/mif_to_he` and `he_to_mif`: one map per stage in both
     directions, `.json` (3 × 3 matrix) for `placement` and `rigid`, `.npz` (point map on a 5 µm
     grid) for `nonrigid` and `micro`.
-  - `registration_qc/`: `summary.json`, `overview.jpg` and `crops.jpg`.
-  - `he_warp.json`: the stage the store's `he` went through, N, its pixel size and shape.
+  - `registration_qc/`: `summary.json` (`stage_used`, and per stage the landmark median
+    `auto_landmark_median_um`, found `auto_landmark_n` of `auto_landmark_tried`), `overview.jpg` and
+    `crops.jpg`.
+  - `he_warp.json`: the stage the store's `he` went through (`stage_used`), the registration's
+    outcome (`registration`: `ok`, `failed` or `did_not_finish`), N, its pixel size and shape.
 
 </details>
 
 Stages, coarse to fine: `placement`; `rigid`, the same placement as VALIS applies it, not
 refined; `nonrigid`, on images of at most 4000 px across the tissue; and `micro`, on a whole slide
-only, at the coarser of the two pixel sizes. Micro is skipped, and recorded, when non-rigid already
-ran at full resolution. The warp uses the finest that exists.
+only, at the coarser of the two pixel sizes. Micro is skipped, and recorded, when non-rigid was
+already as fine as that. The warp uses the finest that exists.
 A failed registration keeps the stages it finished; one that did not finish (killed or crashed;
 see the `HE_REGISTER` task log) publishes no `registration/` or `registration_qc/`, and its core
 falls back to the placement.
@@ -432,6 +447,13 @@ shifted mask in 1.x, so their intensities change ([CHANGELOG](https://github.com
     (see [H&E](#hematoxylin-and-eosin)). It sets no thresholds and
     returns no exit code: the numbers that would justify a threshold need more than one dataset
     behind them.
+  - Keys: `sample`, `table`, `store`, `image_element`, `image` (shape, dtype, pyramid levels),
+    `cells` (area distribution, `n_cells`, degenerate counts), `channels` (`table_names`,
+    `image_names`, `table_matches_image`; with a marker sheet `matches_marker_sheet`, `roles`,
+    `compartments`, `channels_without_role`; `per_channel` statistics, each with a `before` twin
+    after backsub), `before`, `backsub_cells`, `cycle_ratio` (`available`, else a `reason`),
+    `region`, `linking`, `patches` (`null` when the image was not tiled), and with their options
+    `nimbus`, `virtues` and `he`.
   - Background subtraction: `before.matched_by` is `"name"` when the original marker sheet was
     staged (channels paired by `marker_name`), else `"position"`; `before.removed` lists the
     channels backsub dropped, which are not compared. `backsub_cells` holds, for up to 10,000
@@ -439,12 +461,15 @@ shifted mask in 1.x, so their intensities change ([CHANGELOG](https://github.com
     the same polygon before and after: `median_before`, `median_after`, `fraction_zero_after`,
     and `hist2d`, a 32 × 32 histogram of `log1p` means (rows after, columns before) up to
     `log1p_upper`, whose last bin holds everything above. Absent when no channel has a
-    `background`; `{"error": "<Type>: <message>"}` when it could not be measured (e.g. the two
-    images' grids differ), with one line in the task's stderr; the run goes on.
+    `background`, when channels were paired by position, or when `before` holds an `error`
+    (the sheet and the image disagree); `before.removed` too is only there when paired by name.
+    `{"error": "<Type>: <message>"}` when it could not be measured (e.g. the two images' grids
+    differ), with one line in the task's stderr; the run goes on.
   - `region`, on a TMA core: its `{core}_region.json` without the polygons.
 - `qc/{sample}_{method}_qc_report.html`
   - The same metrics rendered for a person, plus the images, in one tab per step: Overview
-    (cell count, tiles, integrity checks; each other tab adds its own checks here),
+    (cell count, tiles, integrity checks; each other tab adds its own checks here, except
+    Preprocessing, whose Ashlar rows stay in its tab),
     Preprocessing (BaSiC profiles and Ashlar's QC; whole-slide images only), Dearray (TMA cores:
     this core's crop and region), Background (per subtracted channel: whole image and two zooms
     before and after on shared display bounds, and the per-cell density plot), Segmentation
@@ -453,8 +478,15 @@ shifted mask in 1.x, so their intensities change ([CHANGELOG](https://github.com
     (channels, zero pixels, cycle ratio, nuclei per cell, Nimbus, VirTues). A tab with nothing to
     show is left out; a tab that fails shows its error in place and adds a critical row to
     Overview. Self-contained: no external scripts, fonts or network access. Images are
-    JPEG; a page over 20 MB is shrunk, never failed, with a note saying so. Every chart has a
-    table view beneath it.
+    JPEG; a page over 20 MB has its images shrunk to aim below it, never failed, with a note
+    saying so. Most charts have a table view beneath them.
+  - Status rows: ✓ passed; ⚠ a warning, for something to look at that the run tolerates (a
+    registration that fell back, channels paired by position, a failed optional section); ✗ a
+    check that failed, which may still be harmless (one cell below 10 px², one rejected tile pair
+    at the tissue edge): read its detail before acting. No row stops the run.
+  - The Preprocessing tab shows "Not computed: Ashlar QC schema N" when the Ashlar image wrote
+    QC this report cannot read: the cached Ashlar image is not the one this pipeline version
+    pins (`containers.tsv`).
 - Stitching and registration QC
   - Not copied into `qc/`: the report's Preprocessing tab (on a TMA, the slide report's) reads
     `preprocessing/registration/{sample}_ashlar_qc/` (above) and links to its PDF. It shows
@@ -488,10 +520,13 @@ shifted mask in 1.x, so their intensities change ([CHANGELOG](https://github.com
     sweep's detection. Background: the share of cells pushed to zero, cores × channels, with the
     zero-pixel table below. Segmentation: cells per core. H&E: the whole-slide placement,
     GrandQC and the per-core registration table. Features: mean intensity per channel, one
-    column per core, which a core's own page cannot compare. Core detail (crops, per-channel
+    column per core, which a core's own page cannot compare, and each core's nuclear stain
+    across cycles. Same 20 MB aim as the core reports. Core detail (crops, per-channel
     histograms, patch layout) stays in the core's report.
 - `qc/{sample}_comparison.json` and `qc/{sample}_comparison.html`
-  - **When both methods segment cells.** Cell counts, median areas (px²), the share of each
+  - **When both methods segment cells, with `use_qc`.** On a TMA, one per core
+    (`{core}_comparison.*`), linked from that core's reports, not from the slide report. Its
+    images are not shrunk. Cell counts, median areas (px²), the share of each
     method's cells matched one-to-one at IoU ≥ 0.5, and both outlines on the same three crops
     across the density range. Keys are listed in `bin/compare_segmentations.py`.
 

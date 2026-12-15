@@ -27,7 +27,7 @@ rules are given under each topic below.
 Paste this into your AI assistant and it will help you write `params.yml` for your data. It can
 also write or check your samplesheet and marker sheet on request.
 
-> Read https://raw.githubusercontent.com/CosciaLab/histo/v3.2.0/skills/histo-params/SKILL.md and use it to help me write params.yml for my data.
+> Read https://raw.githubusercontent.com/CosciaLab/histo/v4.0.0/skills/histo-params/SKILL.md and use it to help me write params.yml for my data.
 ```
 
 ## Which steps run
@@ -118,7 +118,8 @@ The width does not decide how many jobs there are;
 [`patches_per_task`](parameters-full.md#patches_per_task) does. Each job segments up to 32
 patches for one method and target, so a TMA core is usually one job. A 30 000 × 20 000 px slide
 has about 16 × 11 = 176 patches, since neighbours overlap: about 6 jobs. For more jobs on a whole
-slide, lower `patches_per_task`. How many run at once is up to the cluster.
+slide, lower `patches_per_task`. With the `slurm` profile, at most 50 jobs run at once (16 per
+GPU method).
 
 - InstanSeg's memory grows with patch area × channels: at 2000 px, 0.65 µm/px and 8 channels, a
   patch asks for 19 GB. Above 64 GB the run warns and suggests a smaller width that fits.
@@ -168,7 +169,9 @@ mode: staining
   smaller pieces. [`level`](parameters-full.md#level) picks the resolution it reads.
 - **Without `mode`, an image with exactly three channels** is treated as H&E (`saturation`
   mode), which expects an 8-bit colour image.
-- If no tissue is found, nothing is segmented and the run stops, naming the sample.
+- If no tissue is found, nothing is segmented and the run stops, naming the sample. On a TMA, a
+  core where none is found is segmented in its whole region; tissue found only in a neighbour's
+  part of the crop stops the run.
 - Check the outline, `region_of_interest`, over the image in a [viewer](../outputs/reports.md#viewers).
 
 % source: nextflow_schema.json:269-286
@@ -248,7 +251,7 @@ pixel_size: 0.325
 
 On by default. [`use_qc`](parameters-full.md#use_qc) writes the QC report and Ashlar's stitching
 QC; [`use_qc_images`](parameters-full.md#use_qc_images) adds pictures to the report (outline
-crops, the whole image, background before and after), which takes minutes rather than seconds. To switch either off, write
+crops, the whole image, background before and after, and the projection), which takes minutes rather than seconds. To switch either off, write
 `false` in the params file. What the report shows: [Reports](../outputs/reports.md#the-qc-report).
 
 % source: nextflow_schema.json:474-494

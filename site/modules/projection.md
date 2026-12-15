@@ -34,7 +34,9 @@ More in [Many markers with Cellpose](../inputs/parameters.md#many-markers-with-c
 
 For each of the two output images, `nuclear` and `cell`, every marker in its group is:
 
-1. rescaled to 0–1 between its own low and high percentile, with pixels of exactly 0 left out;
+1. rescaled to 0–1 between its own low and high percentile, with pixels of exactly 0 left out
+   (measured inside the image's region: on a TMA the core's own region, with tissue
+   segmentation the tissue);
 2. smoothed with a Gaussian, if `projection_sigma` is above 0;
 3. combined with the group's other markers, pixel by pixel, by maximum (or mean).
 

@@ -50,7 +50,7 @@
 # patch_width_pixel: 2000.0   # Width and height of each segmentation patch, in pixels; keep the default unless memory or results call for another.
 # patch_overlap_pixel: 100.0  # Overlap between neighbouring patches, in pixels.
 # patches_per_task: 32        # Patches segmented by one task.
-# use_gpu: null               # One GPU per Cellpose and InstanSeg patch task.
+# use_gpu: null               # One GPU per Cellpose and InstanSeg segmentation task, and per Nimbus and VirTues task.
 
 ## Tissue segmentation
 # use_tissue_segmentation: null     # Whether to run tissue segmentation.
@@ -105,7 +105,7 @@
 
 ## H&E integration
 # use_he: null       # Register each sample's H&E image (a samplesheet row with IF_or_HE = HE) to the mIF and add it to the SpatialData store.
-# he_margin_um: 500  # Margin in µm kept around the mIF tissue when cropping the H&E image.
+# he_margin_um: 500  # Margin in µm kept around each mIF core, or the whole mIF image, when cropping the H&E for registration.
 
 ## QC report
 # use_qc: true         # Whether to compute QC metrics, write Ashlar's stitching and registration QC, and render the QC report.

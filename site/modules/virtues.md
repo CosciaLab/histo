@@ -65,7 +65,7 @@ channel_number,cycle_number,marker_name,channel_role,channel_compartment,uniprot
 ## How it works
 
 Intensities are first scaled per marker, with numbers taken over the tissue pixels of the whole
-slide: the 0.99 quantile caps each channel, then the log, then the mean and spread. On a tissue
+slide (on a tissue microarray, of each core's own region, summed over the slide): the 0.99 quantile caps each channel, then the log, then the mean and spread. On a tissue
 microarray every core of a slide shares them, so cells stay comparable across cores. The numbers
 are saved as `{slide}_virtues_stats.json` in `learned_features/`, unless you give `virtues_stats`.
 

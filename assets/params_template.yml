@@ -1,5 +1,5 @@
 ## ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-##     CosciaLab/histo 3.2.0
+##     CosciaLab/histo 4.0.0
 ## ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 ##     This is an example parameter file to pass to the `-params-file` option
 ##     of nextflow run with the CosciaLab/histo pipeline.
@@ -20,8 +20,8 @@
 ## -----------------------------------------------------------------------------
 ## pixel_size
 ## -----------------------------------------------------------------------------
-##     µm per pixel of the image (OME PhysicalSizeX). Required by InstanSeg
-##     and Nimbus.
+##     µm per pixel of the image (OME PhysicalSizeX). Required by InstanSeg,
+##     Nimbus, VirTues and H&E registration.
 ##     Type: number
 ## -----------------------------------------------------------------------------
 # pixel_size: null
@@ -343,8 +343,8 @@
 ## -----------------------------------------------------------------------------
 ## patches_per_task
 ## -----------------------------------------------------------------------------
-##     Patches segmented by one task. A TMA core's patches fit in one task; 1
-##     gives one task per patch.
+##     Patches segmented by one task. A TMA core's patches usually fit in one
+##     task; 1 gives one task per patch.
 ##     Type: integer
 ## -----------------------------------------------------------------------------
 # patches_per_task: 32
@@ -352,8 +352,9 @@
 ## -----------------------------------------------------------------------------
 ## use_gpu
 ## -----------------------------------------------------------------------------
-##     One GPU per Cellpose and InstanSeg patch task. Cluster only; InstanSeg
-##     then takes at most 10 channels.
+##     One GPU per Cellpose and InstanSeg segmentation task, and per Nimbus
+##     and VirTues task. Cluster only; InstanSeg then takes at most 10
+##     channels.
 ##     Type: boolean
 ## -----------------------------------------------------------------------------
 # use_gpu: null
@@ -740,7 +741,8 @@
 ## -----------------------------------------------------------------------------
 ## he_margin_um
 ## -----------------------------------------------------------------------------
-##     Margin in µm kept around the mIF tissue when cropping the H&E image.
+##     Margin in µm kept around each mIF core, or the whole mIF image, when
+##     cropping the H&E for registration.
 ##     Type: number
 ## -----------------------------------------------------------------------------
 # he_margin_um: 500.0

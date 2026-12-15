@@ -100,7 +100,7 @@ cellpose_channels: "CD45 DNA_1"
 ## Run
 
 ```bash
-nextflow run CosciaLab/histo -r v3.2.0 \
+nextflow run CosciaLab/histo -r v4.0.0 \
     -profile singularity,size_medium,slurm \
     -params-file params.yml
 ```

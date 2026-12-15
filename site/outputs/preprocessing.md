@@ -46,7 +46,7 @@ stitched and registered. On a TMA it is per slide, because Ashlar runs before th
 | ---------------------------- | -------------------------------------------------------------------------------- |
 | `qc.json`                    | the summary                                                                      |
 | `{sample}_ashlar_report.pdf` | per-tile maps; the place to check stitching when there is no HTML report         |
-| `overlay_cycleN.jpg`         | cycle 1 in magenta over a later cycle in green; grey where they align            |
+| `overlay_cycleN.jpg`         | cycle 1 in magenta over a later cycle in green; white where they align           |
 | `thumb_cycleN.jpg`           | a thumbnail of each cycle                                                        |
 | `edges.csv`                  | one row per neighbouring tile pair in cycle 1: shift, error, why it was rejected |
 | `tiles.csv`                  | one row per tile per cycle: position, residual, angle, why it was discarded      |
