@@ -27,7 +27,7 @@ rules are given under each topic below.
 Paste this into your AI assistant and it will help you write `params.yml` for your data. It can
 also write or check your samplesheet and marker sheet on request.
 
-> Read https://raw.githubusercontent.com/CosciaLab/histo/v3.2.0/skills/histo-params/SKILL.md and use it to help me write params.yml for my data.
+> Read https://raw.githubusercontent.com/CosciaLab/histo/v4.0.0/skills/histo-params/SKILL.md and use it to help me write params.yml for my data.
 ```
 
 ## Which steps run
