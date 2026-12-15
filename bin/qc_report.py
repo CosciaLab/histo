@@ -1412,7 +1412,7 @@ def he_section(he: dict[str, Any] | None) -> str:
 <section>
   <h2>H&amp;E registration</h2>
   <p class="note">The H&amp;E is placed on the whole mIF slide, then VALIS registers it to
-  this image in stages (rigid, then non-rigid); the warped H&amp;E in the store uses the
+  this image in stages (rigid, non-rigid, and micro on a whole slide); the warped H&amp;E in the store uses the
   finest stage that finished. Automatic landmarks match mIF nuclei to hematoxylin and cannot
   see errors larger than their search window, so these numbers are indicators; only
   hand-drawn landmarks (<code>tools/he_landmark_error.py</code>) measure accuracy.</p>

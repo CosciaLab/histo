@@ -44,9 +44,10 @@ bioconda, so expect a private image. Check weight licences first.
    and that each core gets its own H&E, then score QuPath landmarks (dearrayed core and
    `he/{sample}.ome.tif`) with `tools/he_landmark_error.py`. Does the non-rigid warp change H&E
    model results enough to matter?
-2. **VALIS micro registration** was dropped: it made every test15 core worse on 1.2.2
-   ([#253](https://github.com/MathOnco/valis/issues/253)). Bring it back only if #253 is fixed and
-   hand landmarks show it beats non-rigid; then warp through the best stage, not the finest.
+2. **VALIS micro registration** runs on whole slides only: it made every test15 core worse on
+   1.2.2 ([#253](https://github.com/MathOnco/valis/issues/253)). Score micro against non-rigid with
+   hand landmarks on a whole slide, measure its memory and time for `conf/sizes.config`, and warp
+   through the best stage, not the finest, if micro loses.
 3. **Compare with Levente's `valis_pipeline` (commit 6df4c18)** once the share is back: the
    internals of `he_place`, `he_register`, `he_registration_qc` and `he_warp` were redesigned
    without it.
