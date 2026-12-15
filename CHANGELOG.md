@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Docs: shapes do not open in napari-spatialdata ≤ 0.7.4 (string cell ids); workaround given (#122).
+- No nf-core institutional config is fetched at launch. `custom_config_base` and
+  `custom_config_version` are kept but do nothing; pass site settings with `-c` (#154).
 
 ## v4.0.0 - [2026-12-15]
 

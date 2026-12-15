@@ -90,6 +90,12 @@ lint:
     - tests/last_dna_channel.nf.test
     - tests/patch_batches.nf.test
 
+  # The nf-core/configs include fetched a remote config at launch; images and configs must be
+  # pre-staged (CLAUDE.md section 5), and conf/mdc.config covers our institution. The
+  # custom_config_* params stay so existing params files still validate.
+  nextflow_config:
+    - custom_config
+
   multiqc_config: false
 
   # containers.tsv is the image manifest; conf/containers_*.config are not used.
