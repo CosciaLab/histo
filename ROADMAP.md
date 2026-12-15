@@ -1,9 +1,9 @@
 # Roadmap
 
-Open work is tracked as GitHub issues [#154]–[#164]; items below link their issue, and the rest
-live only here. Reasoning is in [docs/decisions.md](docs/decisions.md). Priorities, in order:
-transparency, robustness, troubleshootability. Sizes are focused working time, estimated before
-the release; rough.
+Bugs and scheduled work are GitHub issues; items here link theirs, the rest live only here.
+Reasoning is in [docs/decisions.md](docs/decisions.md). Priorities, in order: transparency,
+robustness, troubleshootability. Sizes are focused working time, estimated before the release;
+rough.
 
 ## Next releases
 
@@ -154,8 +154,8 @@ Downstream is untouched: core identity, `meta.slide` and `MERGE_SPATIALDATA` alr
 Two runs on the cluster, by hand. Images are 8.8 GB (mIF) to 14.7 GB (with Coreograph), too
 large for GitHub runners. Commands and what each run covers are in
 [CONTRIBUTING](docs/CONTRIBUTING.md#testing). Cell counts must stay within ±2% of the baselines
-in `tests/exemplar001.nf.test` and `tests/exemplar002.nf.test`; they are still 3.2.0's, refreshed
-in [#160]. Nothing checks `use_preprocessing = false` on real data (stub only).
+in `tests/exemplar001.nf.test` and `tests/exemplar002.nf.test`; they are still 3.2.0's, to be
+refreshed in [#160]. Nothing checks `use_preprocessing = false` on real data (stub only).
 
 ## Longer term
 
@@ -206,7 +206,7 @@ dearray-first happens, item 4 becomes "dearray the naive mosaic once per `dna` c
 - **An unchanged `-resume` reruns everything from `MAKE_IMAGE_PATCHES`.** Only `TO_SPATIALDATA`
   is cached (seen in the Nimbus Mac run, 2026-11-12). Suspect the in-place Zarr mutation.
   Also on the cluster (test13 07/08, 2026-11-27): the cache breaks at `SET_CHANNEL_NAMES`, same script.
-  [#160] confirms it with `-dump-hashes`.
+  To be confirmed with `-dump-hashes` in [#160].
 - **A spaced boolean (`--use_qc false`) is reported as a samplesheet error.** The startup check
   above catches it, but the message points at the wrong thing.
 - **Projection reads the tissue ROI at the wrong scale** on whole slides: [#156].
@@ -244,12 +244,7 @@ dearray-first happens, item 4 becomes "dearray the naive mosaic once per `dna` c
 
 ### Tooling
 
-- **Local Mac test profile for the partial path.** Ashlar, backsub, sopa, Cellpose and InstanSeg
-  run under `docker,emulate_amd64,laptop`; BaSiCPy and Coreograph do not (no AVX under
-  Rosetta). A real-data test without those two would catch tool behaviour before the cluster.
-  Use a one-patch crop of exemplar-001: stubs cover the wiring, and Cellpose-SAM takes 40 to
-  55 min per 1600 px patch under Rosetta. See [CONTRIBUTING](docs/CONTRIBUTING.md#on-the-mac).
-  [#160] does this on the Linux VM instead (BaSiCPy and Coreograph once it has AVX2).
+- **Real-data tests before the cluster**: on the Linux VM, [#160].
 - **`bin/set_channel_names.py` element selection is untested.** Make it a pure function; test it.
 - **`tests/unit/test_set_core_region_sopa.py` calls sopa's private `StainingSegmentation._run_patch`.**
   Recheck it on every sopa bump.
@@ -301,7 +296,6 @@ dearray-first happens, item 4 becomes "dearray the naive mosaic once per `dna` c
   the template files are still 4.0.3's.
 
 [#122]: https://github.com/CosciaLab/histo/issues/122
-[#154]: https://github.com/CosciaLab/histo/issues/154
 [#156]: https://github.com/CosciaLab/histo/issues/156
 [#160]: https://github.com/CosciaLab/histo/issues/160
 [#161]: https://github.com/CosciaLab/histo/issues/161
