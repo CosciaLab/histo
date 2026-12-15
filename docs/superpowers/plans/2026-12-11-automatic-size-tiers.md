@@ -21,7 +21,9 @@
 - Log line, exactly: `<sample>: inputs <GB with 1 decimal> GB -> size tier <tier>`.
 - No new user parameter. Never `git push`, never `sbatch`: cluster steps are handed to the user.
 - Commits: small, title < 60 chars, `git add` explicit paths, end with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
-- `feat/ashlar-parallel` Task 11 also edits ASHLAR in `sizes.config`; whichever merges second adapts.
+- Lands after open PRs #149 (parallel Ashlar) and #146 (QC tabs), which should change minimally. Tasks 1-2 touch no shared file and can start now; before Task 3, ask the user to rebase onto `dev` with both merged. Line numbers below are pre-#146: find sites by content.
+- QC and slide-report metas stay `[id:]` (spec "Carrying it"): #146's `dearray_qc` `subMap('id')`, H&E `slide_qc`, and the per-slide grouping before MERGE_REPORT. QC_REPORT, MERGE_REPORT, CORE_REGIONS get fixed values, no tier.
+- `HE_REGISTER`'s `ext.args` in `conf/modules.config` (micro on whole slides, #148) stays on `meta.slide`.
 
 ## Review Focus
 
@@ -30,6 +32,7 @@
 3. **An input whose size cannot be read** (remote URL, permissions). Expected: tier `huge`, a warning, the run continues (Task 1 test `an unreadable size is null`, Task 3 maps null to `huge`).
 4. **A process reached by a meta without `size_tier`** (an unforeseen rebuild site). Expected: `huge` values, no closure error (Task 4 test: every stub test still passes; one test asserts a missing tier resolves to `huge`).
 5. **A launch still passing `-profile ...,size_medium`.** Expected: runs, warns once that the profile is ignored (Task 3 test).
+6. **A slide's dearray and H&E report files split into two groups** because one side gained `size_tier` (#146's `groupTuple` in `workflows/histo.nf`). Expected: `tests/tma.nf.test` and `tests/he.nf.test` MERGE_REPORT counts unchanged.
 
 ---
 
@@ -88,7 +91,14 @@ R=/Volumes/AG_Coscia/Jose/HISTO/test19_full_slides/runs/dev_f32f23d/20261210-102
 uv run python tools/resource_report.py $(for t in $R/0*/outdir/pipeline_info/execution_trace_*.txt; do echo --trace $t; done) \
   --sample mDVP17_K6a=118.5 --sample mDVP17_K10a=107.1 --sample mDVP17_K79=80.6 --sample mDVP17_K89=120.2 \
   --sample TMA1=42.3 --sample K10a_Subset1=11.0 --out $R/resource_report/proposed_rows.tsv
+# H&E as of #148 (cores and the whole subset with micro):
+T20=/Volumes/AG_Coscia/Jose/HISTO/test20_he_micro/runs/pr148_34f6216/20261214-155350_4172843
+uv run python tools/resource_report.py --trace $T20/01_tma_he/outdir/pipeline_info/execution_trace_*.txt \
+  --trace $T20/02_wsi_he/outdir/pipeline_info/execution_trace_*.txt --sample K10a_Subset1=11.0 \
+  --out $T20/proposed_rows.tsv
 ```
+
+If test22 (`HISTO/test22_qc_tabs`, #146) has run, do the same for its traces (`--log` gives the sizes); else QC rows keep today's values. test21's ASHLAR benches are not Nextflow traces: take its times from `test21_ashlar_parallel/runs.tsv` by hand (subset 11 GB: 574 s at 4 CPUs; K79 80.6 GB: 8209 s at 8).
 
 Expected: rows for `core`, `small`, `medium`; e.g. `BACKSUB core` about 5 GB, `BASICPY medium` about 75 GB (spec examples, within rounding).
 
@@ -100,7 +110,7 @@ Expected: rows for `core`, `small`, `medium`; e.g. `BACKSUB core` about 5 GB, `B
 
 - Modify: `subworkflows/local/utils_nfcore_histo_pipeline/main.nf` (parsing ~105-151, marker sheets ~162-182, resume hint line 80)
 - Modify: `subworkflows/local/preprocess_images/main.nf` (lines 41, 65, 83, 93, 95, 136, 142)
-- Modify: `workflows/histo.nf:218`
+- Modify: `workflows/histo.nf` (the `[id: meta.slide, sample: meta.slide]` MERGE_SPATIALDATA meta)
 - Test: `tests/default.nf.test`, `tests/tma.nf.test`, `tests/preprocess_images.nf.test` (assertions added); all stub tests rerun
 
 **Interfaces:**
@@ -119,8 +129,9 @@ Expected: rows for `core`, `small`, `medium`; e.g. `BACKSUB core` about 5 GB, `B
   - `workflow.profile.tokenize(',')` entries matching `size_(tiny|small|medium|huge)`: one `log.warn "-profile <name> is ignored: resources are sized automatically from the input (docs/usage.md#profiles)."`
   - Resume hint (line 80): drop `size_small`.
   - `preprocess_images/main.nf`: every `meta.subMap('id')` on a slide meta becomes `subMap('id', 'size_tier')`; line 136 adds `size_tier: 'core', slide_size_tier: meta.size_tier`; line 142 key becomes `[id: meta.slide, size_tier: meta.slide_size_tier]`. Add `failOnMismatch: true` to the `join` at line 65.
-  - `workflows/histo.nf:218`: `[id: meta.slide, sample: meta.slide, size_tier: meta.slide_size_tier]`.
-  - Grep the rest (`he_registration`, `learned_features`, `histo.nf:243`) for `[id:` keys joined against slide metas; carry `size_tier` where a join needs it.
+  - `workflows/histo.nf`, MERGE_SPATIALDATA grouping: `[id: meta.slide, sample: meta.slide, size_tier: meta.slide_size_tier]`.
+  - Leave #146's `[id:]` QC metas alone (Global Constraints); never add `size_tier` to `dearray_qc`'s `subMap('id')`.
+  - Grep the rest (`he_registration`, `learned_features`, `qc`, `histo.nf`) for `[id:` keys joined against slide metas; carry `size_tier` where a join needs it.
 - [ ] **Step 4: Run** `nf-test test tests/he_samplesheet.nf.test tests/validate_*.nf.test` and every stub test (`nf-test test --tag stub`) — all PASS, task counts unchanged.
 - [ ] **Step 5: Commit** `Carry size tier from input to every task` (one commit; prek clean).
 
@@ -152,8 +163,11 @@ memory = { def r = [tiny: 4.GB, small: 21.GB, medium: 96.GB, huge: 128.GB, core:
 
     If strict syntax rejects the statement form (`prek` Nextflow Lint, or a stub run), use `[...].with { r -> ... }`; same semantics.
 
-- Values from `proposed_rows.tsv` per the Global Constraints; each block's comment names peaks and sources (`test19 cores`, `test19 05`, `test19 06`, `test19 02-04`) or `not measured`. Slide-tier values capped at today's `size_*` value. `HE_REGISTER`: `core` from test19, slide tiers from today's whole-slide (`meta.slide` false) values. H&E slide steps: fixed values, no map. Processes on labels with no tier data keep the label value in non-core tiers.
-- `ASHLAR` CPUs stay as today (parallel Ashlar sets them).
+- Values from `proposed_rows.tsv` per the Global Constraints; each block's comment names peaks and sources (`test19 cores`, `test19 05`, `test19 06`, `test19 02-04`) or `not measured`. Slide-tier values capped at today's `size_*` value. H&E slide steps: fixed values, no map. Processes on labels with no tier data keep the label value in non-core tiers.
+- `ASHLAR`: CPUs 4/8/16 and #149's test21 comments verbatim; time from test21 by the slide-tier rule (expected ~1.5 h small, ~11.5 h medium); memory today's, comment `1.22.2 memory not measured`.
+- `HE_REGISTER`: `core` from test20 01 (peak 4.6 GB, 1.5 min: expect 6 GB, 1 h), CPUs 8; `small` from test20 02 (15.7 GB, 14.4 min on 11 GB with micro: memory capped at today's 48 GB, time ~2.5 h), comment that the uncapped estimate is ~89 GB; `medium`, `huge` today's whole-slide values, `micro not measured`.
+- `QC_METRICS`, `QC_IMAGES`: `tiny` and `core` from test22 if run, else today's; drop the stale `graph over cells` comment (#146 removed clustering).
+- `QC_REPORT`, `MERGE_REPORT`, `CORE_REGIONS`: one fixed value each (max measured peak x 1.25, time rule), no map.
 - Remove `maxRetries = 3`.
 - [ ] **Step 4: `conf/gpu.config`:** Cellpose `cpus = 2`, `memory = { 6.GB * task.attempt }` (test19: 1.0 CPU, 4.1 GB peak), no `workflow.profile` test.
 - [ ] **Step 5: Show the user** a table of old vs new values per process and tier (from the config diff) before committing. Wait for their OK.
@@ -171,14 +185,14 @@ memory = { def r = [tiny: 4.GB, small: 21.GB, medium: 96.GB, huge: 128.GB, core:
 
 ### Task 6: Cluster check (user submits)
 
-**Files:** outside the repo: `/fast/AG_Coscia/Jose/HISTO/test20_size_tiers/` (`run_test20.sh`, `params/`, `retry.config`, `check_test20.py`, `README.md`), patterned on test19.
+**Files:** outside the repo: `/fast/AG_Coscia/Jose/HISTO/test23_size_tiers/` (`run_test23.sh`, `params/`, `retry.config`, `check_test23.py`, `README.md`), patterned on test19 (test20-22 are taken).
 
 - [ ] **Step 1: Write the sets:**
   - `01_retry`: exemplar-002 (`test_exemplar002` profile) with `retry.config`: `BACKSUB` `memory = { task.attempt == 1 ? 500.MB : 8.GB }`, `beforeScript = { task.attempt == 1 ? 'head -c 2G /dev/zero | tail > /dev/null' : '' }`; `TO_SPATIALDATA` `time = { task.attempt == 1 ? 1.min : 1.h }`, `beforeScript = { task.attempt == 1 ? 'sleep 180' : '' }`.
   - `02_tma1`: test19 05 params (small slide + cores).
   - `03_subset_wsi`: test19 06 params (small WSI).
   - Profiles `singularity,slurm,mdc`, no `size_*`.
-- [ ] **Step 2: Checker** `check_test20.py`: 01: BACKSUB and TO_SPATIALDATA each have a failed attempt 1 (exit in 130-145 or 104/175-177) and a COMPLETED attempt 2; 02-03: no failed task; each task's requested memory, CPUs and time equal its tier row (core tasks by `_coreNNN` tag); the log line present per sample. Runs `tools/resource_report.py --log` on each set into `resource_report.tsv`.
+- [ ] **Step 2: Checker** `check_test23.py`: 01: BACKSUB and TO_SPATIALDATA each have a failed attempt 1 (exit in 130-145 or 104/175-177) and a COMPLETED attempt 2; 02-03: no failed task; each task's requested memory, CPUs and time equal its tier row (core tasks by `_coreNNN` tag); the log line present per sample. Runs `tools/resource_report.py --log` on each set into `resource_report.tsv`.
 - [ ] **Step 3: Hand to the user:** the `sbatch` command and expected runtime (~3 h). Do not submit.
 - [ ] **Step 4: Read the results.** If 01's out-of-memory attempt has no exit status (trace `exit` `-`) and the run stopped: change `base.config` `errorStrategy` to also retry when `task.exitStatus == Integer.MAX_VALUE`, add a stub test with an `ext.stub_exit`-style config (as `tests/he_killed.config`) if feasible, commit `Retry tasks killed without an exit code`, and ask the user to rerun 01.
 - [ ] **Step 5:** Report to the user: per process and tier, requested vs used for 02-03, and the retry outcome. Update `ROADMAP.md` if a benchmark item was covered.
