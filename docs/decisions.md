@@ -389,6 +389,9 @@ the old order, so output equals 1.22.1. Splitting into align/assemble/merge proc
 aside: ~160 GB intermediates per slide and queue waits. `--fixed-uuid` writes an OME UUID from the
 output name, replacing the `sed` pass over the whole file. Spec:
 `docs/superpowers/specs/2026-12-10-ashlar-parallel-design.md`.
+Measured in test21: K79 2 h 17 m at 8 CPUs (5 h 50 m before), the K10a subset 9.6 min at 4
+(23 min), pixels and tile positions identical. CPUs stay 4, 8 and 16 by size: the subset gains
+15 % from 4 to 16, as writing and the pyramid stay serial.
 
 **Ashlar QC comes from Ashlar's own state, not its log.** No log line records a rejected pair
 or a discarded tile, so the fork dumps the aligners before writing the mosaic.
