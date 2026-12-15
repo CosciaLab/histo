@@ -152,17 +152,21 @@ HTML report then, so `{sample}_ashlar_qc/{sample}_ashlar_report.pdf` is where to
   - `crop.json`: the H&E window registered, the mIF area plus `he_margin_um`; `he_origin_px` is
     its top-left corner in the native H&E.
   - `registration/registration.json`: `status` (`ok` or `failed`), `error`, the `stages`
-    written, VALIS version, minutes and peak memory.
+    written, VALIS version, image sizes (`processed_px`, `nonrigid_px`), `micro` (what was asked,
+    the field's pixel size, or why it was skipped), `hematoxylin` (the H&E's measured glass
+    brightness and hematoxylin ceiling), minutes and peak memory.
   - `registration/maps/{stage}/mif_to_he` and `he_to_mif`: one map per stage in both
     directions, `.json` (3 × 3 matrix) for `placement` and `rigid`, `.npz` (point map on a 5 µm
-    grid) for `nonrigid`.
+    grid) for `nonrigid` and `micro`.
   - `registration_qc/`: `summary.json`, `overview.jpg` and `crops.jpg`.
   - `he_warp.json`: the stage the store's `he` went through, N, its pixel size and shape.
 
 </details>
 
 Stages, coarse to fine: `placement`; `rigid`, the same placement as VALIS applies it, not
-refined; and `nonrigid`. The warp uses the finest that exists.
+refined; `nonrigid`, on images of at most 4000 px across the tissue; and `micro`, on a whole slide
+only, at the coarser of the two pixel sizes. Micro is skipped, and recorded, when non-rigid already
+ran at full resolution. The warp uses the finest that exists.
 A failed registration keeps the stages it finished; one that did not finish (killed or crashed;
 see the `HE_REGISTER` task log) publishes no `registration/` or `registration_qc/`, and its core
 falls back to the placement.

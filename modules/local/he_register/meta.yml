@@ -1,8 +1,10 @@
 name: "he_register"
 description: |
-  Register one H&E crop to its mIF core (or a whole slide) with VALIS 1.2.2 (the lab's fork): rigid, then
-  non-rigid, on the last cycle's DNA channel. The rigid stage is the coarse placement given to
-  VALIS, not refined (registration.json "rigid": "given"); the non-rigid stage does all the
+  Register one H&E crop to its mIF core (or a whole slide) with VALIS 1.2.2 (the lab's fork): rigid,
+  non-rigid (1000 px processed, 4000 px non-rigid images) and, on a whole slide only, micro at the coarser
+  image's pixel (ext.args --micro-um native, conf/modules.config), on the last cycle's DNA channel
+  against the H&E's hematoxylin (valis.histo.Hematoxylin, glass and ceiling measured on the crop). The rigid stage is the coarse placement given to
+  VALIS, not refined (registration.json "rigid": "given"); non-rigid and micro do all the
   correction. A rigid map off the placement by more than 1 µm fails the
   registration. Writes point maps both ways. A failure is recorded in registration.json and never fails the run; the placement map,
   written first, is then the fallback.
@@ -56,9 +58,11 @@ output:
           type: directory
           description: |
             maps/<stage>/{mif_to_he,he_to_mif}: placement and rigid as JSON 3 × 3 (matrix_um),
-            nonrigid as a point map (.npz, 5 µm grid), in mIF core µm and H&E crop µm.
+            nonrigid and micro as point maps (.npz, 5 µm grid), in mIF core µm and H&E crop µm.
             registration.json: status (ok | failed), error, stages, minutes, peak_mem_gb,
-            valis_version, rigid ("given": the placement).
+            valis_version, rigid ("given": the placement), processed_px, nonrigid_px, micro
+            (null, or requested, target_um, micro_px, predicted_um, then skipped or field_um and
+            exported_field_um), hematoxylin (glass, h_max: the H&E's stain reference; or skipped, then VALIS's default OD).
           pattern: "registration"
   versions:
     - versions.yml:

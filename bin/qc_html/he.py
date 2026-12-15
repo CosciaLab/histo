@@ -219,7 +219,7 @@ def he_section(he: dict[str, Any] | None, budget: ImageBudget, grandqc: bool = T
 <section>
   <h2>H&amp;E registration</h2>
   <p class="note">The H&amp;E is placed on the whole mIF slide, then VALIS registers it to
-  this image in stages (rigid, then non-rigid); the warped H&amp;E in the store uses the
+  this image in stages (rigid, non-rigid, and micro on a whole slide); the warped H&amp;E in the store uses the
   finest stage that finished. Automatic landmarks match mIF nuclei to hematoxylin and cannot
   see errors larger than their search window, so these numbers are indicators; only
   hand-drawn landmarks (<code>tools/he_landmark_error.py</code>) measure accuracy.</p>
@@ -304,7 +304,7 @@ def he_cores_section(cores: list[dict[str, Any]]) -> str:
 <section>
   <h2>H&amp;E registration per core</h2>
   <p class="note">The map each core's warped H&amp;E went through, finest first:
-  non-rigid, rigid, then placement only. Automatic landmarks (found of tried, in brackets) are
+  micro (whole slides only), non-rigid, rigid, then placement only. Automatic landmarks (found of tried, in brackets) are
   indicators; only hand-drawn landmarks (<code>tools/he_landmark_error.py</code>) measure
   accuracy. Each core's registration images are in its own report.</p>
   {"".join(he_cores_checks(have))}
