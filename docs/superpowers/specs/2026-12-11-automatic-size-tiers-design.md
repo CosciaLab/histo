@@ -107,8 +107,8 @@ unmeasured process (WRITE_FEATURES, VIRTUES, VIRTUES_HISTOGRAM, NIMBUS, TISSUE_S
 today's requests; else `huge`. The builder may use a small helper if Nextflow 25.10's config
 syntax allows one cleanly; plain map literals otherwise. `resourceLimits` caps everything.
 
-Values, from `resource_report/` plus test5, test20-22 (Data coverage) and the existing `size_tiny`
-comments:
+Values, from `resource_report/` plus test5, test20-23 (Data coverage) and the existing `size_tiny`
+comments; the result is in Values below:
 
 - **Measured, slide tiers** (`tiny` to `huge`): data covers only part of a tier (whole-slide
   `small` was measured at ~7 GB of a 1-50 GB tier), so memory is scaled to the tier's top: the
@@ -177,28 +177,30 @@ tier. Sizes are raw input GB. Sources: test19 sets 02-04 (medium, 81-120 GB), 05
 (exemplar-001/002). Steps changed since test19 take their numbers from the run that tested the
 change: H&E from test20 (PR #148 head on the 11 GB K10a subset: 4 cores, and the whole subset with
 micro); ASHLAR time from test21 (PR #149, 1.22.2: subset 9.6 min at 4 CPUs, K79 80.6 GB 2 h 17 m at
-8; MaxRSS not recorded); QC from test22 (PR #146, exemplars, a test15 crop, a pre-stitched image)
-once it has run, else today's values.
+8; MaxRSS not recorded); QC from test22 (PR #146, exemplars, a test15 crop, a pre-stitched image).
+test23 (release dev 7685792: exemplars, the K10a subset as TMA and WSI with H&E, TMA1) adds ASHLAR
+1.22.2 memory, QC on 95 cores, and repeats H&E and every unchanged step: TMA1's unchanged steps
+match test19 within ~10 %.
 
-| step                                                                          | runs once per               | tiny                                                          | small               | medium              | huge | core       |
-| ----------------------------------------------------------------------------- | --------------------------- | ------------------------------------------------------------- | ------------------- | ------------------- | ---- | ---------- |
-| BASICPY                                                                       | slide x cycle               | ✓                                                             | ✓ 11, 42            | ✓                   | —    | n/a        |
-| ASHLAR (1.22.2)                                                               | slide                       | ✓                                                             | time ✓ 11; memory — | time ✓ 81; memory — | —    | n/a        |
-| COREOGRAPH_DETECT, COREOGRAPH, COREOGRAPH_SELECT, MERGE_SPATIALDATA           | slide (TMA)                 | —                                                             | ✓ 42                | ✓                   | —    | n/a        |
-| BACKSUB                                                                       | core, or slide (WSI)        | —                                                             | ~ 11                | —                   | —    | ✓          |
-| TO_SPATIALDATA, RESOLVE, AGGREGATE                                            | core, or slide (WSI)        | ✓                                                             | ~ 11                | —                   | —    | ✓          |
-| SET_CHANNEL_NAMES, MAKE_IMAGE_PATCHES, WRITE_SEGMENTATIONS                    | core, or slide              | —                                                             | ~ 11                | —                   | —    | ✓          |
-| LINK_COMPARTMENTS, COMPARE_SEGMENTATIONS, PROJECT_CHANNELS                    | core, or slide              | —                                                             | —                   | —                   | —    | ✓          |
-| QC_METRICS, QC_IMAGES (changed by PR #146)                                    | core, or slide              | test22                                                        | —                   | —                   | —    | test22     |
-| SET_CORE_REGION                                                               | core                        | n/a                                                           | n/a                 | n/a                 | n/a  | ✓          |
-| HE_CROP, HE_WARP, HE_REGISTRATION_QC, ADD_HE                                  | core, or slide              | —                                                             | ~ 11 (test20)       | —                   | —    | ✓ (test20) |
-| HE_REGISTER (micro on slides, PR #148)                                        | core, or slide              | —                                                             | ~ 11 (test20)       | —                   | —    | ✓ (test20) |
-| CORE_REGIONS, MERGE_REPORT, QC_REPORT                                         | slide (TMA); core, or slide | fixed values: test19 for CORE_REGIONS, test22 for the reports |                     |                     |      |            |
-| BFTOOLS_SHOWINF, BIOFORMATS2RAW, RAW2OMETIFF, HE_DESCRIBE, HE_QC, HE_PLACE    | H&E file                    | fixed values: ✓ 7.5-11.9 GB H&E files                         |                     |                     |      |            |
-| VIRTUES                                                                       | core, or slide              | ✓                                                             | —                   | —                   | —    | —          |
-| NIMBUS, VIRTUES_HISTOGRAM, VIRTUES_STATS, WRITE_FEATURES, TISSUE_SEGMENTATION | core, or slide              | —                                                             | —                   | —                   | —    | —          |
-| SEGMENT*PATCHES*\*                                                            | patch batch                 | out of scope: sized by patches (ROADMAP 3.3)                  |                     |                     |      |            |
-| PUBLISH_SPATIALDATA                                                           | slide                       | n/a: native task, no resources                                |                     |                     |      |            |
+| step                                                                          | runs once per               | tiny                                                                 | small             | medium              | huge | core           |
+| ----------------------------------------------------------------------------- | --------------------------- | -------------------------------------------------------------------- | ----------------- | ------------------- | ---- | -------------- |
+| BASICPY                                                                       | slide x cycle               | ✓                                                                    | ✓ 11, 42          | ✓                   | —    | n/a            |
+| ASHLAR (1.22.2)                                                               | slide                       | ✓                                                                    | ✓ 11, 42          | time ✓ 81; memory — | —    | n/a            |
+| COREOGRAPH_DETECT, COREOGRAPH, COREOGRAPH_SELECT, MERGE_SPATIALDATA           | slide (TMA)                 | ✓ (exemplar-002)                                                     | ✓ 11, 42          | ✓                   | —    | n/a            |
+| BACKSUB                                                                       | core, or slide (WSI)        | —                                                                    | ~ 11              | —                   | —    | ✓              |
+| TO_SPATIALDATA, RESOLVE, AGGREGATE                                            | core, or slide (WSI)        | ✓                                                                    | ~ 11              | —                   | —    | ✓              |
+| SET_CHANNEL_NAMES, MAKE_IMAGE_PATCHES, WRITE_SEGMENTATIONS                    | core, or slide              | —                                                                    | ~ 11              | —                   | —    | ✓              |
+| LINK_COMPARTMENTS, COMPARE_SEGMENTATIONS, PROJECT_CHANNELS                    | core, or slide              | —                                                                    | —                 | —                   | —    | ✓              |
+| QC_METRICS, QC_IMAGES (changed by PR #146)                                    | core, or slide              | ✓ (test22-23)                                                        | ~ 11 (test23)     | —                   | —    | ✓ (test22-23)  |
+| SET_CORE_REGION                                                               | core                        | n/a                                                                  | n/a               | n/a                 | n/a  | ✓              |
+| HE_CROP, HE_WARP, HE_REGISTRATION_QC, ADD_HE                                  | core, or slide              | —                                                                    | ~ 11 (test20, 23) | —                   | —    | ✓ (test20, 23) |
+| HE_REGISTER (micro on slides, PR #148)                                        | core, or slide              | —                                                                    | ~ 11 (test20, 23) | —                   | —    | ✓ (test20, 23) |
+| CORE_REGIONS, MERGE_REPORT, QC_REPORT                                         | slide (TMA); core, or slide | fixed values: test19, 23 for CORE_REGIONS, test22-23 for the reports |                   |                     |      |                |
+| BFTOOLS_SHOWINF, BIOFORMATS2RAW, RAW2OMETIFF, HE_DESCRIBE, HE_QC, HE_PLACE    | H&E file                    | fixed values: ✓ 7.5-11.9 GB H&E files                                |                   |                     |      |                |
+| VIRTUES                                                                       | core, or slide              | ✓                                                                    | —                 | —                   | —    | —              |
+| NIMBUS, VIRTUES_HISTOGRAM, VIRTUES_STATS, WRITE_FEATURES, TISSUE_SEGMENTATION | core, or slide              | —                                                                    | —                 | —                   | —    | —              |
+| SEGMENT*PATCHES*\*                                                            | patch batch                 | out of scope: sized by patches (ROADMAP 3.3)                         |                   |                     |      |                |
+| PUBLISH_SPATIALDATA                                                           | slide                       | n/a: native task, no resources                                       |                   |                     |      |                |
 
 Benchmarks still needed, most useful first:
 
@@ -208,18 +210,55 @@ Benchmarks still needed, most useful first:
 2. **Learned features on cores and a WSI:** NIMBUS, VIRTUES (+ HISTOGRAM, STATS), WRITE_FEATURES.
 3. **A huge slide** (>= 200 GB raw), end to end.
 4. **Whole-slide H&E registration with micro** (no dearray, PR #148) on a medium slide, with
-   ADD_HE and the H&E per-sample steps (ROADMAP H&E 2 and 4). test20 measured only an 11 GB
-   subset (15.7 GB, 14 min); scaled to 50 GB it would need ~89 GB, above today's 48 GB cap, so a
+   ADD_HE and the H&E per-sample steps (ROADMAP H&E 2 and 4). test20 and test23 measured only an
+   11 GB subset (15.7 GB, 14-16 min, identical in both); scaled to 50 GB it would need ~89 GB, above today's 48 GB cap, so a
    30-50 GB slide may take one retry.
-5. **ASHLAR 1.22.2 memory** (sacct MaxRSS with workers; test21 recorded none).
-6. **Tiny tier for the dearray and backsub steps** (exemplar-002 TMA), cheap and fills the `—`.
+5. **ASHLAR 1.22.2 memory on a medium slide.** test23 measured small only: 25.7 GB at 8 CPUs on
+   TMA1 (1.22.1: 14.1 GB), 8.7 GB at 4 on the subset.
 
 `ROADMAP.md` gets these as the follow-up list.
+
+### Values
+
+The rules above applied to test19-23 traces, 2026-12-15 (`HISTO/test23_release/runs/dev_7685792/20261215-092513_4175339/resource_report/`: `propose.py`, `proposed.tsv`; Task 2's
+`tools/resource_report.py` must reproduce them). CPUs / GB / hours, each × `task.attempt`. `tiny`
+and `huge` keep today's `size_tiny` and `size_huge` rows; "today" is today's value for that tier,
+kept because the step is not measured there. (cap) marks a value held at today's.
+
+| process                                                    | core            | small                  | medium                | measured on                                                                 |
+| ---------------------------------------------------------- | --------------- | ---------------------- | --------------------- | --------------------------------------------------------------------------- |
+| BASICPY                                                    | n/a             | 3 / 42 / 3 (cap; 3.5)  | 4 / 78 / 5 (cap; 8)   | small: TMA1 27 GB, 78 min (test23); medium: K89 33.7 GB, 2.4 h              |
+| ASHLAR                                                     | n/a             | 4 / 50 / 2.5           | 8 / 150 / 11.5        | small: test23 (TMA1 25.7 GB, 63 min); medium: time test21 K79, memory today |
+| COREOGRAPH_DETECT                                          | n/a             | 4 / 19 / 1             | 3 / 44 / 1            | max 6.6 min per k on any slide (today 4 h, 12 h)                            |
+| COREOGRAPH                                                 | n/a             | 2 / 17 / 3.5           | 2 / 40 / 10           | TMA1 88 min (test23); K10a 2.5 h                                            |
+| COREOGRAPH_SELECT                                          | n/a             | 2 / 2 / 1              | 2 / 2 / 1             | < 0.2 GB, seconds                                                           |
+| MERGE_SPATIALDATA                                          | n/a             | 3 / 7 / 1              | 2 / 36 / 6 (cap; 6.5) | TMA1 23 min; K10a 16 GB, 1.7 h                                              |
+| BACKSUB                                                    | 2 / 5 / 1       | 2 / 37 / 1             | today                 | core 3.5 GB; small WSI test5 4.1 GB on 7 GB                                 |
+| TO_SPATIALDATA                                             | 5 / 10 / 1      | 5 / 32 / 1 (cap; 44)   | today                 | core 7.6 GB (mDVP17, 21 channels)                                           |
+| RESOLVE                                                    | 2 / 2 / 1       | 1 / 4 / 1              | today                 |                                                                             |
+| AGGREGATE                                                  | 3 / 2 / 1       | 2 / 10 / 1             | today                 |                                                                             |
+| SET_CHANNEL_NAMES                                          | 2 / 2 / 1       | 1 / 2 / 1              | today                 |                                                                             |
+| SET_CORE_REGION                                            | 2 / 2 / 1       | n/a                    | n/a                   |                                                                             |
+| MAKE_IMAGE_PATCHES                                         | 1 / 2 / 1       | 1 / 3 / 1              | today                 |                                                                             |
+| WRITE_SEGMENTATIONS                                        | 2 / 2 / 1       | 2 / 5 / 1              | today                 |                                                                             |
+| LINK_COMPARTMENTS, COMPARE_SEGMENTATIONS, PROJECT_CHANNELS | 3, 2, 2 / 2 / 1 | today                  | today                 | cores of test19 02-04                                                       |
+| QC_METRICS                                                 | 1 / 2 / 1       | 1 / 5 / 1              | today                 | 95 cores (test22-23); subset WSI (test23)                                   |
+| QC_IMAGES                                                  | 1 / 2 / 1       | 1 / 3 / 1              | today                 | same                                                                        |
+| HE_REGISTER                                                | 8 / 6 / 1       | 8 / 48 / 2.5 (cap; 90) | today                 | core 4.6 GB; small WSI with micro 15.7 GB, 16 min                           |
+| HE_CROP                                                    | 2 / 2 / 1       | 2 / 5 / 1              | today                 | test20, test23                                                              |
+| HE_WARP                                                    | 4 / 4 / 1       | 4 / 19 / 1             | today                 | same                                                                        |
+| HE_REGISTRATION_QC                                         | 3 / 2 / 1       | 1 / 2 / 1              | today                 | same                                                                        |
+| ADD_HE                                                     | 2 / 2 / 1       | 2 / 5 / 1              | today                 | same                                                                        |
+| WRITE_FEATURES, VIRTUES\*, NIMBUS, TISSUE_SEGMENTATION     | slide's tier    | today                  | today                 | not measured                                                                |
+
+Fixed, no tier: QC_REPORT, MERGE_REPORT, CORE_REGIONS 1 / 2 / 1; BFTOOLS_SHOWINF 2 / 2 / 1;
+BIOFORMATS2RAW 12 / 7 / 1; RAW2OMETIFF 3 / 4 / 1; HE_DESCRIBE 1 / 2 / 1; HE_QC 4 / 2 / 1;
+HE_PLACE 4 / 2 / 1 (four 7.5-11.9 GB H&E files, test20 and test23).
 
 ### Retries must actually fire
 
 No task in any HISTO trace has ever reached attempt 2 for resources, so the safety net is
-unproven on MDC. Before the release is tagged, the user submits one small forced run (exemplar-002,
+unproven on MDC. Before size tiers is released, the user submits one small forced run (exemplar-002,
 `-c` config giving BACKSUB too little memory and TO_SPATIALDATA too little time) and the trace must
 show attempt 2 succeeding for both. A node-failure kill already came back as exit 143 and retried
 (test19 01_K6a), so time-limit kills likely work; out-of-memory kills are the open case. If they
@@ -236,10 +275,9 @@ return no exit code, `errorStrategy` in `base.config` must treat a missing exit 
 
 ## Constraints and coordination
 
-- This branch lands after the open PRs #149 (parallel Ashlar) and #146 (QC tabs), which should
-  change minimally: it rebases onto `dev` once both merge, before any wiring or config change.
-  #149's ASHLAR CPUs (4, 8, 16) and test21 comments move into the new format unchanged. #146
-  needs nothing from this branch; its slide-report metas stay `[id:]` (Carrying it).
+- #146 (QC tabs) and #149 (parallel Ashlar) are on `dev` and released in 4.0.0; size tiers is
+  not, and starts from `dev`. #149's ASHLAR CPUs (4, 8, 16) stay. #146's slide-report metas stay
+  `[id:]` (Carrying it).
 - PR #148 (merged) added micro registration on whole slides: HE_REGISTER's slide rows come from
   test20, and today's `meta.slide` values no longer describe what a slide task does.
 - `resourceLimits` (32 CPUs, 172 GB) still caps every request.
@@ -248,5 +286,4 @@ return no exit code, `errorStrategy` in `base.config` must treat a missing exit 
 
 ## Left to the builder
 
-The helper-vs-literal choice; the exact numbers from the rules above (shown to the user before
-committing); meta rebuild sites beyond the three named; test layout.
+The helper-vs-literal choice; confirming Values with `tools/resource_report.py`; meta rebuild sites beyond the three named; test layout.

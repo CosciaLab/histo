@@ -21,7 +21,7 @@
 - Log line, exactly: `<sample>: inputs <GB with 1 decimal> GB -> size tier <tier>`.
 - No new user parameter. Never `git push`, never `sbatch`: cluster steps are handed to the user.
 - Commits: small, title < 60 chars, `git add` explicit paths, end with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
-- Lands after open PRs #149 (parallel Ashlar) and #146 (QC tabs), which should change minimally. Tasks 1-2 touch no shared file and can start now; before Task 3, ask the user to rebase onto `dev` with both merged. Line numbers below are pre-#146: find sites by content.
+- Starts from `dev` after 4.0.0 (#146 QC tabs, #149 parallel Ashlar, #148 H&E micro all merged). Line numbers below are pre-#146: find sites by content.
 - QC and slide-report metas stay `[id:]` (spec "Carrying it"): #146's `dearray_qc` `subMap('id')`, H&E `slide_qc`, and the per-slide grouping before MERGE_REPORT. QC_REPORT, MERGE_REPORT, CORE_REGIONS get fixed values, no tier.
 - `HE_REGISTER`'s `ext.args` in `conf/modules.config` (micro on whole slides, #148) stays on `meta.slide`.
 
@@ -98,9 +98,9 @@ uv run python tools/resource_report.py --trace $T20/01_tma_he/outdir/pipeline_in
   --out $T20/proposed_rows.tsv
 ```
 
-If test22 (`HISTO/test22_qc_tabs`, #146) has run, do the same for its traces (`--log` gives the sizes); else QC rows keep today's values. test21's ASHLAR benches are not Nextflow traces: take its times from `test21_ashlar_parallel/runs.tsv` by hand (subset 11 GB: 574 s at 4 CPUs; K79 80.6 GB: 8209 s at 8).
+Do the same for test22 (`HISTO/test22_qc_tabs/runs/feat-qc-report-tabs_0f59637/20261215-074235_4174751`, QC) and test23 (`HISTO/test23_release/runs/dev_7685792/20261215-092513_4175339`, all steps on the release code; inputs: K10a*Subset1=11.0, TMA1=42.3, exemplars tiny). For ASHLAR, QC*\* and MERGE_REPORT use only test22-23 traces (code changed since test19). test21's ASHLAR benches are not Nextflow traces: take its times from `test21_ashlar_parallel/runs.tsv` by hand (subset 11 GB: 574 s at 4 CPUs; K79 80.6 GB: 8209 s at 8).
 
-Expected: rows for `core`, `small`, `medium`; e.g. `BACKSUB core` about 5 GB, `BASICPY medium` about 75 GB (spec examples, within rounding).
+Expected: the spec's Values table (2026-12-15), e.g. `BACKSUB core` 2 / 5 / 1, `BASICPY medium` 78 GB, `COREOGRAPH_DETECT` 1 h. Report any row that differs.
 
 - [ ] **Step 6: Commit** `Add tools/resource_report.py`.
 
@@ -163,10 +163,10 @@ memory = { def r = [tiny: 4.GB, small: 21.GB, medium: 96.GB, huge: 128.GB, core:
 
     If strict syntax rejects the statement form (`prek` Nextflow Lint, or a stub run), use `[...].with { r -> ... }`; same semantics.
 
-- Values from `proposed_rows.tsv` per the Global Constraints; each block's comment names peaks and sources (`test19 cores`, `test19 05`, `test19 06`, `test19 02-04`) or `not measured`. Slide-tier values capped at today's `size_*` value. H&E slide steps: fixed values, no map. Processes on labels with no tier data keep the label value in non-core tiers.
-- `ASHLAR`: CPUs 4/8/16 and #149's test21 comments verbatim; time from test21 by the slide-tier rule (expected ~1.5 h small, ~11.5 h medium); memory today's, comment `1.22.2 memory not measured`.
-- `HE_REGISTER`: `core` from test20 01 (peak 4.6 GB, 1.5 min: expect 6 GB, 1 h), CPUs 8; `small` from test20 02 (15.7 GB, 14.4 min on 11 GB with micro: memory capped at today's 48 GB, time ~2.5 h), comment that the uncapped estimate is ~89 GB; `medium`, `huge` today's whole-slide values, `micro not measured`.
-- `QC_METRICS`, `QC_IMAGES`: `tiny` and `core` from test22 if run, else today's; drop the stale `graph over cells` comment (#146 removed clustering).
+- Values: the spec's Values table, confirmed by `proposed_rows.tsv` (Task 2); each block's comment names peaks and sources (`test19 cores`, `test19 05`, `test19 06`, `test19 02-04`) or `not measured`. Slide-tier values capped at today's `size_*` value. H&E slide steps: fixed values, no map. Processes on labels with no tier data keep the label value in non-core tiers.
+- `ASHLAR`: CPUs 4/8/16; small 50 GB / 2.5 h from test23 (TMA1 25.7 GB, 63 min); medium time 11.5 h from test21 K79, memory today's, comment `1.22.2 memory not measured at medium`.
+- `HE_REGISTER`: `core` from test20 01 and test23 03 (peak 4.6 GB, 1.6 min: 6 GB, 1 h), CPUs 8; `small` from test20 02 and test23 04 (15.7 GB, 16 min on 11 GB with micro: memory capped at today's 48 GB, time 2.5 h), comment that the uncapped estimate is 90 GB; `medium`, `huge` today's whole-slide values, `micro not measured`.
+- `QC_METRICS`, `QC_IMAGES`: `core` and `small` from test22-23 (Values); drop the stale `graph over cells` comment (#146 removed clustering).
 - `QC_REPORT`, `MERGE_REPORT`, `CORE_REGIONS`: one fixed value each (max measured peak x 1.25, time rule), no map.
 - Remove `maxRetries = 3`.
 - [ ] **Step 4: `conf/gpu.config`:** Cellpose `cpus = 2`, `memory = { 6.GB * task.attempt }` (test19: 1.0 CPU, 4.1 GB peak), no `workflow.profile` test.
@@ -185,16 +185,16 @@ memory = { def r = [tiny: 4.GB, small: 21.GB, medium: 96.GB, huge: 128.GB, core:
 
 ### Task 6: Cluster check (user submits)
 
-Runs on `dev` after #146, #149 and this branch merge (the release's feature set), with the release's other HPC tests; it gates the tag, not the merge.
+Runs on `dev` after this branch merges; it gates the size-tiers release, not the merge.
 
-**Files:** outside the repo: `/fast/AG_Coscia/Jose/HISTO/test23_size_tiers/` (`run_test23.sh`, `params/`, `retry.config`, `check_test23.py`, `README.md`), patterned on test19 (test20-22 are taken).
+**Files:** outside the repo: `/fast/AG_Coscia/Jose/HISTO/test24_size_tiers/` (`run_test24.sh`, `params/`, `retry.config`, `check_test24.py`, `README.md`), patterned on test23 (test20-23 are taken). Runner uses `-with-tower` and the `mdc` profile.
 
 - [ ] **Step 1: Write the sets:**
   - `01_retry`: exemplar-002 (`test_exemplar002` profile) with `retry.config`: `BACKSUB` `memory = { task.attempt == 1 ? 500.MB : 8.GB }`, `beforeScript = { task.attempt == 1 ? 'head -c 2G /dev/zero | tail > /dev/null' : '' }`; `TO_SPATIALDATA` `time = { task.attempt == 1 ? 1.min : 1.h }`, `beforeScript = { task.attempt == 1 ? 'sleep 180' : '' }`.
-  - `02_tma1`: test19 05 params (small slide + cores).
-  - `03_subset_wsi`: test19 06 params (small WSI).
+  - `02_tma1`: test23 05 params (small slide + cores).
+  - `03_subset_wsi`: test23 04 params (small WSI with H&E).
   - Profiles `singularity,slurm,mdc`, no `size_*`.
-- [ ] **Step 2: Checker** `check_test23.py`: 01: BACKSUB and TO_SPATIALDATA each have a failed attempt 1 (exit in 130-145 or 104/175-177) and a COMPLETED attempt 2; 02-03: no failed task; each task's requested memory, CPUs and time equal its tier row (core tasks by `_coreNNN` tag); the log line present per sample. Runs `tools/resource_report.py --log` on each set into `resource_report.tsv`.
+- [ ] **Step 2: Checker** `check_test24.py`: 01: BACKSUB and TO_SPATIALDATA each have a failed attempt 1 (exit in 130-145 or 104/175-177) and a COMPLETED attempt 2; 02-03: no failed task; each task's requested memory, CPUs and time equal its tier row (core tasks by `_coreNNN` tag); the log line present per sample. Runs `tools/resource_report.py --log` on each set into `resource_report.tsv`.
 - [ ] **Step 3: Hand to the user:** the `sbatch` command and expected runtime (~3 h). Do not submit.
 - [ ] **Step 4: Read the results.** If 01's out-of-memory attempt has no exit status (trace `exit` `-`) and the run stopped: change `base.config` `errorStrategy` to also retry when `task.exitStatus == Integer.MAX_VALUE`, add a stub test with an `ext.stub_exit`-style config (as `tests/he_killed.config`) if feasible, commit `Retry tasks killed without an exit code`, and ask the user to rerun 01.
 - [ ] **Step 5:** Report to the user: per process and tier, requested vs used for 02-03, and the retry outcome. Update `ROADMAP.md` if a benchmark item was covered.
