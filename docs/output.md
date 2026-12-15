@@ -439,6 +439,13 @@ shifted mask in 1.x, so their intensities change ([CHANGELOG](https://github.com
     (see [H&E](#hematoxylin-and-eosin)). It sets no thresholds and
     returns no exit code: the numbers that would justify a threshold need more than one dataset
     behind them.
+  - Keys: `sample`, `table`, `store`, `image_element`, `image` (shape, dtype, pyramid levels),
+    `cells` (area distribution, `n_cells`, degenerate counts), `channels` (`table_names`,
+    `image_names`, `table_matches_image`; with a marker sheet `matches_marker_sheet`, `roles`,
+    `compartments`, `channels_without_role`; `per_channel` statistics, each with a `before` twin
+    after backsub), `before`, `backsub_cells`, `cycle_ratio` (`available`, else a `reason`),
+    `region`, `linking`, `patches` (`null` when the image was not tiled), and with their options
+    `nimbus`, `virtues` and `he`.
   - Background subtraction: `before.matched_by` is `"name"` when the original marker sheet was
     staged (channels paired by `marker_name`), else `"position"`; `before.removed` lists the
     channels backsub dropped, which are not compared. `backsub_cells` holds, for up to 10,000
@@ -446,12 +453,15 @@ shifted mask in 1.x, so their intensities change ([CHANGELOG](https://github.com
     the same polygon before and after: `median_before`, `median_after`, `fraction_zero_after`,
     and `hist2d`, a 32 × 32 histogram of `log1p` means (rows after, columns before) up to
     `log1p_upper`, whose last bin holds everything above. Absent when no channel has a
-    `background`; `{"error": "<Type>: <message>"}` when it could not be measured (e.g. the two
-    images' grids differ), with one line in the task's stderr; the run goes on.
+    `background`, when channels were paired by position, or when `before` holds an `error`
+    (the sheet and the image disagree); `before.removed` too is only there when paired by name.
+    `{"error": "<Type>: <message>"}` when it could not be measured (e.g. the two images' grids
+    differ), with one line in the task's stderr; the run goes on.
   - `region`, on a TMA core: its `{core}_region.json` without the polygons.
 - `qc/{sample}_{method}_qc_report.html`
   - The same metrics rendered for a person, plus the images, in one tab per step: Overview
-    (cell count, tiles, integrity checks; each other tab adds its own checks here),
+    (cell count, tiles, integrity checks; each other tab adds its own checks here, except
+    Preprocessing, whose Ashlar rows stay in its tab),
     Preprocessing (BaSiC profiles and Ashlar's QC; whole-slide images only), Dearray (TMA cores:
     this core's crop and region), Background (per subtracted channel: whole image and two zooms
     before and after on shared display bounds, and the per-cell density plot), Segmentation
@@ -460,8 +470,15 @@ shifted mask in 1.x, so their intensities change ([CHANGELOG](https://github.com
     (channels, zero pixels, cycle ratio, nuclei per cell, Nimbus, VirTues). A tab with nothing to
     show is left out; a tab that fails shows its error in place and adds a critical row to
     Overview. Self-contained: no external scripts, fonts or network access. Images are
-    JPEG; a page over 20 MB is shrunk, never failed, with a note saying so. Every chart has a
-    table view beneath it.
+    JPEG; a page over 20 MB has its images shrunk to aim below it, never failed, with a note
+    saying so. Most charts have a table view beneath them.
+  - Status rows: ✓ passed; ⚠ a warning, for something to look at that the run tolerates (a
+    registration that fell back, channels paired by position, a failed optional section); ✗ a
+    check that failed, which may still be harmless (one cell below 10 px², one rejected tile pair
+    at the tissue edge): read its detail before acting. No row stops the run.
+  - The Preprocessing tab shows "Not computed: Ashlar QC schema N" when the Ashlar image wrote
+    QC this report cannot read: the cached Ashlar image is not the one this pipeline version
+    pins (`containers.tsv`).
 - Stitching and registration QC
   - Not copied into `qc/`: the report's Preprocessing tab (on a TMA, the slide report's) reads
     `preprocessing/registration/{sample}_ashlar_qc/` (above) and links to its PDF. It shows
@@ -495,10 +512,13 @@ shifted mask in 1.x, so their intensities change ([CHANGELOG](https://github.com
     sweep's detection. Background: the share of cells pushed to zero, cores × channels, with the
     zero-pixel table below. Segmentation: cells per core. H&E: the whole-slide placement,
     GrandQC and the per-core registration table. Features: mean intensity per channel, one
-    column per core, which a core's own page cannot compare. Core detail (crops, per-channel
+    column per core, which a core's own page cannot compare, and each core's nuclear stain
+    across cycles. Same 20 MB aim as the core reports. Core detail (crops, per-channel
     histograms, patch layout) stays in the core's report.
 - `qc/{sample}_comparison.json` and `qc/{sample}_comparison.html`
-  - **When both methods segment cells.** Cell counts, median areas (px²), the share of each
+  - **When both methods segment cells, with `use_qc`.** On a TMA, one per core
+    (`{core}_comparison.*`), linked from that core's reports, not from the slide report. Its
+    images are not shrunk. Cell counts, median areas (px²), the share of each
     method's cells matched one-to-one at IoU ≥ 0.5, and both outlines on the same three crops
     across the density range. Keys are listed in `bin/compare_segmentations.py`.
 

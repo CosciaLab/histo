@@ -33,6 +33,9 @@ slideB,/data/myproject/stitched/slideB.ome.tif
   `cellpose_channels` as the image does. An image without names gives `Channel:0:0`, and so on.
 - That includes this pipeline's own stitched images from [Tutorial 5](stitching-only.md):
   Ashlar writes no channel names, so add them to the image first.
+- The QC pictures find the nuclear stain by name: a channel whose name contains `DAPI`. Without
+  one, the QC pictures step stops the run. Name the nuclear channel with `DAPI` in it, or set
+  `use_qc_images: false` to keep the report without pictures.
 
 Columns: [The samplesheet](../inputs/samplesheet.md).
 

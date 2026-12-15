@@ -332,6 +332,31 @@ method only.
 **Pixel units.** Areas and lengths are px and px², as `area` was. Pixel size in the Zarr is
 deferred (ROADMAP).
 
+## QC report
+
+**Observations, no verdicts.** The report and its JSON set no thresholds and return no exit code:
+thresholds need more than one dataset behind them. A ✗ row is a failed check, not a failed run.
+
+**One tab per step, one module per tab.** The report was one long page that missed steps. On a TMA
+the slide report is the entry point and links each core's report and back. Both reports render
+the same `bin/qc_html/` tab code. One slide page embedding every core was rejected: a 68-core TMA
+would be hundreds of MB.
+
+**Metrics apart from images.** `QC_METRICS` writes the JSON contract in seconds; `QC_IMAGES` draws
+the pictures in minutes and can be switched off (`use_qc_images`). The JSON gains keys, never loses
+them.
+
+**Self-contained and under 20 MB.** No network, fonts or scripts from outside, so a report can be
+emailed. Images are JPEG; above 20 MB the largest are re-encoded smaller, never failed. Charts are
+inline SVG, not Plotly: Plotly is not in the sopa image and adds ~4 MB to every page.
+
+**An optional section records its error.** A picture or per-cell comparison that fails is written
+as `{"error": ...}` and shown in place; it never fails the run, since the metrics around it still
+hold.
+
+**No clustering.** Leiden clusters, the cluster tree and representative cells were removed: the
+clusters were not reproducible between seeds.
+
 ## H&E
 
 **Warped pixels in the store, not a transform.** spatialdata 0.9 has no displacement-field

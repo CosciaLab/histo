@@ -62,10 +62,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   removed by backsub no longer break the comparison; `before.matched_by` is `"name"` when the
   original marker sheet is staged, else `"position"` as before.
 - An optional QC section that fails (per-cell background, overview, before and after images,
-  projection) is recorded as `{"error": ...}` and shown as a warning; a report tab that fails
+  projection) is recorded as `{"error": ...}` and shown as a warning (per-cell background: a note
+  in the Background tab, and the slide report names the core); a report tab that fails
   shows its error in place. Neither fails the run.
 - The projection appears only in Cellpose QC reports.
-- QC report images are JPEG, and a report over 20 MB is shrunk to fit, with a note. Files in
+- QC report images are JPEG, and a report over 20 MB has its images shrunk to aim below it, with a
+  note. Files in
   `qc_images/` are JPEG, not PNG.
 
 ### Removed

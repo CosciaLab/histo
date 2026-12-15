@@ -15,7 +15,7 @@
                 "pixel_size": {
                     "type": "number",
                     "exclusiveMinimum": 0,
-                    "description": "µm per pixel of the image (OME PhysicalSizeX). Required by InstanSeg and Nimbus."
+                    "description": "µm per pixel of the image (OME PhysicalSizeX). Required by InstanSeg, Nimbus, VirTues and H&E registration."
                 },
                 "input": {
                     "type": "string",
@@ -267,7 +267,7 @@
                 },
                 "use_gpu": {
                     "type": "boolean",
-                    "description": "One GPU per Cellpose and InstanSeg patch task. Cluster only; InstanSeg then takes at most 10 channels.",
+                    "description": "One GPU per Cellpose and InstanSeg segmentation task, and per Nimbus and VirTues task. Cluster only; InstanSeg then takes at most 10 channels.",
                     "help_text": "**Conflicts:** `use_instanseg` on more than 10 channels."
                 }
             },
@@ -548,7 +548,7 @@
                 "use_qc": {
                     "type": "boolean",
                     "description": "Whether to compute QC metrics, write Ashlar's stitching and registration QC, and render the QC report",
-                    "help_text": "Writes a machine-readable JSON of metrics next to a self-contained HTML report, per sample and method, into `<outdir>/qc`, plus `{sample}_comparison.json` and `.html` when both methods segment cells. The JSON is the contract an unattended run should read; the HTML is for a person. With use_preprocessing, Ashlar also writes its stitching and registration QC to `<outdir>/preprocessing/registration/{sample}_ashlar_qc/`, which the report reads.",
+                    "help_text": "Writes a machine-readable JSON of metrics next to a self-contained HTML report, per sample and method, into `<outdir>/qc`, with the pictures in `{sample}_{method}_qc_images/` (use_qc_images), one `{slide}_{method}_slide_report.html` per TMA slide, and `{sample}_comparison.json` and `.html` when both methods segment cells. The JSON is the contract an unattended run should read; the HTML is for a person. With use_preprocessing, Ashlar also writes its stitching and registration QC to `<outdir>/preprocessing/registration/{sample}_ashlar_qc/`, which the report reads.",
                     "default": true
                 },
                 "use_qc_images": {

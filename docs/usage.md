@@ -141,31 +141,33 @@ not work and never did: Nextflow reads the flag on its own, sets it true, and th
 before the pipeline sees it, so `--use_backsub false` would perform background subtraction. The
 pipeline stops at startup rather than letting that happen, for every boolean it declares.
 
-| Parameter                  | Default              | Change it when                                                                                              |
-| -------------------------- | -------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `use_preprocessing`        | `true`               | Your image is already stitched. Then the samplesheet is one row per sample with a `data_path` column.       |
-| `preprocessing_only`       | `false`              | You only want stitched images. No segmentation, quantification or sample QC; Ashlar's QC stays.             |
-| `ashlar_args`              | `--maximum-shift 30` | Stitching misaligns.                                                                                        |
-| `use_backsub`              | `false`              | You have background channels to subtract.                                                                   |
-| `skip_reference_dna_check` | `false`              | Ashlar or Coreograph should deliberately use a channel that is not `dna`.                                   |
-| `use_tma_dearray`          | `false`              | Your slide is a tissue microarray. Each core is then processed alone and the results merged per slide.      |
-| `tma_expected_cores`       | none                 | With `use_tma_dearray`: how many cores the slide has. See [TMA dearray](#tma-dearray).                      |
-| `tma_core_diameter_mm`     | none                 | With `use_tma_dearray`: the core diameter in mm.                                                            |
-| `pixel_size`               | none                 | You use `use_instanseg`, `use_nimbus` or `use_virtues`: µm per pixel of your image (OME PhysicalSizeX).     |
-| `use_cellpose`             | `false`              | At least one of `use_cellpose` and `use_instanseg`; both may be on.                                         |
-| `cellpose_channels`        | none                 | Always, unless `use_projection`. Marker names, nuclear last, e.g. `"CD45 DNA_1"`.                           |
-| `use_projection`           | `false`              | Cellpose should see many markers, not one. See below.                                                       |
-| `use_instanseg`            | `false`              | You want InstanSeg. Needs `pixel_size`; channels default from each sheet.                                   |
-| `segment_cells`            | `true`               | You want nuclei only. See [Methods and targets](#methods-and-targets).                                      |
-| `segment_nuclei`           | `false`              | You want nuclei, linked to their cells.                                                                     |
-| `use_nimbus`               | `false`              | You want a per-cell marker positivity score. Needs `pixel_size` and `segment_cells`. See [Nimbus](#nimbus). |
-| `use_virtues`              | `false`              | You want 512-number embeddings per cell, tissue square and core. See [VirTues](#virtues).                   |
-| `use_he`                   | `false`              | You have an H&E of the same section, to register onto the mIF. See [H&E](#hematoxylin-and-eosin).           |
-| `use_gpu`                  | `false`              | On the cluster: one GPU per segmentation task. See [GPU segmentation](#gpu-segmentation).                   |
-| `patch_width_pixel`        | `2000`               | Memory or results call for another width; not for speed. See below.                                         |
-| `patches_per_task`         | `32`                 | You want more segmentation tasks in parallel on a whole slide. See below.                                   |
-| `patch_overlap_pixel`      | `100`                | Set to roughly twice a cell diameter. Clipped patches narrower than this are skipped.                       |
-| `use_tissue_segmentation`  | `false`              | Large empty areas you want skipped.                                                                         |
+| Parameter                  | Default              | Change it when                                                                                                                                                                   |
+| -------------------------- | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `use_preprocessing`        | `true`               | Your image is already stitched. Then the samplesheet is one row per sample with a `data_path` column; name the nuclear channel with `DAPI` in it, or set `use_qc_images: false`. |
+| `preprocessing_only`       | `false`              | You only want stitched images. No segmentation, quantification or sample QC; Ashlar's QC stays.                                                                                  |
+| `ashlar_args`              | `--maximum-shift 30` | Stitching misaligns.                                                                                                                                                             |
+| `use_backsub`              | `false`              | You have background channels to subtract.                                                                                                                                        |
+| `skip_reference_dna_check` | `false`              | Ashlar or Coreograph should deliberately use a channel that is not `dna`.                                                                                                        |
+| `use_tma_dearray`          | `false`              | Your slide is a tissue microarray. Each core is then processed alone and the results merged per slide.                                                                           |
+| `tma_expected_cores`       | none                 | With `use_tma_dearray`: how many cores the slide has. See [TMA dearray](#tma-dearray).                                                                                           |
+| `tma_core_diameter_mm`     | none                 | With `use_tma_dearray`: the core diameter in mm.                                                                                                                                 |
+| `pixel_size`               | none                 | You use `use_instanseg`, `use_nimbus`, `use_virtues` or `use_he`: µm per pixel of your image (OME PhysicalSizeX).                                                                |
+| `use_cellpose`             | `false`              | At least one of `use_cellpose` and `use_instanseg`; both may be on.                                                                                                              |
+| `cellpose_channels`        | none                 | Always, unless `use_projection`. Marker names, nuclear last, e.g. `"CD45 DNA_1"`.                                                                                                |
+| `use_projection`           | `false`              | Cellpose should see many markers, not one. See below.                                                                                                                            |
+| `use_instanseg`            | `false`              | You want InstanSeg. Needs `pixel_size`; channels default from each sheet.                                                                                                        |
+| `segment_cells`            | `true`               | You want nuclei only. See [Methods and targets](#methods-and-targets).                                                                                                           |
+| `segment_nuclei`           | `false`              | You want nuclei, linked to their cells.                                                                                                                                          |
+| `use_nimbus`               | `false`              | You want a per-cell marker positivity score. Needs `pixel_size` and `segment_cells`. See [Nimbus](#nimbus).                                                                      |
+| `use_virtues`              | `false`              | You want 512-number embeddings per cell, tissue square and core. See [VirTues](#virtues).                                                                                        |
+| `use_he`                   | `false`              | You have an H&E of the same section, to register onto the mIF. See [H&E](#hematoxylin-and-eosin).                                                                                |
+| `use_gpu`                  | `false`              | On the cluster: one GPU per segmentation task. See [GPU segmentation](#gpu-segmentation).                                                                                        |
+| `patch_width_pixel`        | `2000`               | Memory or results call for another width; not for speed. See below.                                                                                                              |
+| `patches_per_task`         | `32`                 | You want more segmentation tasks in parallel on a whole slide. See below.                                                                                                        |
+| `patch_overlap_pixel`      | `100`                | Set to roughly twice a cell diameter. Clipped patches narrower than this are skipped.                                                                                            |
+| `use_tissue_segmentation`  | `false`              | Large empty areas you want skipped.                                                                                                                                              |
+| `use_qc`                   | `true`               | Rarely: the QC report per sample and method. See [output.md](https://github.com/CosciaLab/histo/blob/dev/docs/output.md#qc-report).                                              |
+| `use_qc_images`            | `true`               | You want the report without pictures, to save minutes per sample.                                                                                                                |
 
 Every parameter and its default is in two generated files.
 [assets/params_template_compact.yml](https://github.com/CosciaLab/histo/blob/dev/assets/params_template_compact.yml) has one line each:
