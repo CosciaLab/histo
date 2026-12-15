@@ -330,6 +330,20 @@ class TestCollect:
         assert m["channels"]["table_matches_image"] is False
 
 
+class TestCycleRatio:
+    def test_cycles_are_the_compared_pair(self, store):
+        """DNA in cycles 2 and 4 of 1..5: the labels name the pair's cycles, not the sheet's span."""
+        rows = [
+            {"channel_number": i + 1, "cycle_number": c, "marker_name": n, "channel_role": role}
+            for i, (n, c, role) in enumerate(
+                [("CD3", 1, "marker"), ("ch0", 2, "dna"), ("ch1", 4, "dna"), ("CD8", 5, "marker")]
+            )
+        ]
+        r = collect(store, table="table", min_cell_area=10.0, marker_rows=rows)["cycle_ratio"]
+        assert (r["first_channel"], r["last_channel"]) == ("ch0", "ch1")
+        assert (r["first_cycle"], r["last_cycle"]) == (2, 4)
+
+
 def add_links(store, table, n_nuclei, cytoplasm_area, nuclei_name, linked):
     """obs columns from LINK_COMPARTMENTS and the nuclei element with its link column."""
     root = zarr.open_group(str(store / "tables" / table), mode="a")

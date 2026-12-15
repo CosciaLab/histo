@@ -899,14 +899,16 @@ def collect(
             x = np.asarray(table["X"].oindex[:, mean_cols])
             first_i = channel_names.index(pair[0])
             last_i = channel_names.index(pair[1])
+            # The pair's own cycles; the sheet can have cycles without a nuclear stain.
+            nuclear_cycles = sorted({r["cycle_number"] for r in nuclear_rows})
             out["cycle_ratio"] = {
                 "available": True,
                 "nuclear_selected_by": nuclear_how,
                 "nuclear_pattern": nuclear_pattern,
                 "first_channel": pair[0],
                 "last_channel": pair[1],
-                "first_cycle": cycles[0],
-                "last_cycle": cycles[-1],
+                "first_cycle": nuclear_cycles[0],
+                "last_cycle": nuclear_cycles[-1],
                 **cycle_ratio_metrics(x[:, first_i], x[:, last_i]),
             }
 
