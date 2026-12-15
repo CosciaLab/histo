@@ -80,7 +80,7 @@ def test_sheet_marks_required():
 def test_module_facts_ashlar():
     md = render_module_facts([REPO / "modules/nf-core/ashlar"], REPO / "containers.tsv")
     assert "ashlar" in md and "10.1093/bioinformatics/btac544" in md
-    assert "1.22.1" in md
+    assert "1.22.2" in md
 
 
 def test_module_facts_conda_pin_beats_image_tag():
