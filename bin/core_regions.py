@@ -97,6 +97,19 @@ def coreograph_crop(c: float, d: int, n: int) -> tuple[int, int]:
     return origin, min(lo + d, n) - origin
 
 
+def other_cores_in_cropbox(
+    centroids: np.ndarray, origins: list[list[int]], crop_hws: list[list[int]]
+) -> list[list[int]]:
+    """Per core, the 1-based numbers of other cores whose (y, x) centroid lies in its crop."""
+    c = np.asarray(centroids, float)
+    out = []
+    for i, (o, hw) in enumerate(zip(origins, crop_hws, strict=True)):
+        lo, hi = np.asarray(o), np.asarray(o) + np.asarray(hw)
+        inside = np.all((c >= lo) & (c < hi), axis=1)
+        out.append([int(j) + 1 for j in np.flatnonzero(inside) if j != i])
+    return out
+
+
 def crop_size_px(centroids: np.ndarray, shapes: list[tuple[int, int]], slide_hw: tuple[int, int]) -> int:
     """Coreograph's crop side, solved from the crop files rather than read off the largest one.
 
@@ -264,6 +277,11 @@ def main(argv: list[str] | None = None) -> None:
             "crop rule may have changed:\n  " + "\n  ".join(mismatched)
         )
 
+    others = other_cores_in_cropbox(
+        centroids, [r["origin_yx"] for r in results], [r["crop_hw"] for r in results]
+    )
+    for r, o in zip(results, others, strict=True):
+        r["other_cores_in_crop"] = o
     for r in results:
         # The core id rule of preprocess_images/main.nf, so slide ids may contain dots.
         stem = re.sub(r"(?i)\.(ome\.)?tiff?$", "", cores[r["core"]].name)
@@ -275,6 +293,7 @@ def main(argv: list[str] | None = None) -> None:
         "median_diameter_px": diameter * s,
         "n_cores": n,
         "clipped": clipped,
+        "with_other_cores": [r["core"] for r in results if r["other_cores_in_crop"]],
     }
     Path(f"{p}_core_regions.json").write_text(json.dumps(summary, indent=2) + "\n")
     if clipped:

@@ -247,8 +247,8 @@ pixel_size: 0.325
 ## Quality control
 
 On by default. [`use_qc`](parameters-full.md#use_qc) writes the QC report and Ashlar's stitching
-QC; [`use_qc_images`](parameters-full.md#use_qc_images) adds outline crops and a clustering of
-cells to the report, which takes minutes rather than seconds. To switch either off, write
+QC; [`use_qc_images`](parameters-full.md#use_qc_images) adds pictures to the report (outline
+crops, the whole image, background before and after), which takes minutes rather than seconds. To switch either off, write
 `false` in the params file. What the report shows: [Reports](../outputs/reports.md#the-qc-report).
 
 % source: nextflow_schema.json:474-494

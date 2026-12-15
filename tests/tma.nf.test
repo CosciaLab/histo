@@ -21,6 +21,17 @@ nextflow_pipeline {
         }
     }
 
+    // Each task's work directory, from the trace hash. Stubs do not run the scripts, so staged
+    // inputs are what shows that a file reached its task.
+    def taskDirs = { metaDir, workDir, proc ->
+        def rows = new File("$metaDir/trace.csv").readLines()*.split('\t')
+        def col = { name -> rows[0].findIndexOf { it == name } }
+        rows.tail().findAll { it[col('name')].contains(proc) }.collect { r ->
+            def hash = r[col('hash')].split('/')
+            new File("$workDir/${hash[0]}").listFiles().find { it.name.startsWith(hash[1]) }
+        }
+    }
+
     test("with QC, every core gets a report and the slide gets one more") {
 
         when {
@@ -47,6 +58,9 @@ nextflow_pipeline {
         then {
             def ran = workflow.trace.succeeded().collect { it.name }
             def names = { proc -> ran.findAll { it.contains(proc) } }
+            def merge = taskDirs(metaDir, workDir, 'MERGE_REPORT')[0]
+            def metrics = taskDirs(metaDir, workDir, 'QC_METRICS')
+            def reports = taskDirs(metaDir, workDir, 'QC_REPORT')
 
             assertAll(
                 { assert workflow.success },
@@ -63,6 +77,19 @@ nextflow_pipeline {
                 { assert names("MERGE_SPATIALDATA").size() == 1 },
                 { assert names("MERGE_REPORT").size() == 1 },
                 { assert names("PUBLISH_SPATIALDATA").size() == 1 },
+
+                // The slide report gets the slide's dearray files and BaSiC profiles (dfp1 ffp1 dfp2 ffp2).
+                { assert new File(merge, 'slide').list().sort() == [
+                    'testslide_core_regions.json', 'testslide_core_regions.png', 'testslide_selection.json',
+                    'testslide_sweep.tsv', 'testslide_sweep_overlays.png'] },
+                { assert ['01', '02', '03', '04'].collect { new File(merge, "basic/$it").list() as List } == [
+                    ['testslide_cycle1-dfp.ome.tif'], ['testslide_cycle1-ffp.ome.tif'],
+                    ['testslide_cycle2-dfp.ome.tif'], ['testslide_cycle2-ffp.ome.tif']] },
+                // Each core gets its own region and the sheet as written; the profiles go to the slide only.
+                { assert metrics.collect { d -> d.list().find { it.endsWith('_region.json') } }.sort() == [
+                    'testslide_core001_region.json', 'testslide_core002_region.json'] },
+                { assert metrics.every { new File(it, 'sheet/markers.csv').exists() } },
+                { assert reports.every { !new File(it, 'basic').exists() } },
 
                 // A missing entry means a module lost its version capture.
                 { assert path("$outputDir/pipeline_info/histo_software_versions.yml").text.contains('MERGE_REPORT') }

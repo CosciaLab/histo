@@ -96,23 +96,6 @@ Both are MIT licensed. This pipeline would not exist without them.
 
   > Virshup I, Rybakov S, Theis FJ, Angerer P, Wolf FA. bioRxiv 2021.12.16.473007; doi: https://doi.org/10.1101/2021.12.16.473007
 
-- [Scanpy](https://github.com/theislab/scanpy). The QC report's clustering is `sc.tl.leiden`.
-
-  > Wolf F, Angerer P, Theis F. SCANPY: large-scale single-cell gene expression data analysis. Genome Biol 19, 15 (2018). doi: https://doi.org/10.1186/s13059-017-1382-0
-
-- [Leiden](https://www.nature.com/articles/s41598-019-41695-z). The community-detection algorithm
-  behind the QC report's clusters. The report presents them as a summary of staining rather than
-  as cell types, because seed-to-seed agreement on the one slide measured so far peaked at 0.596
-  adjusted Rand.
-
-  > Traag VA, Waltman L, van Eck NJ. From Louvain to Leiden: guaranteeing well-connected communities. Sci Rep 9, 5233 (2019). https://doi.org/10.1038/s41598-019-41695-z
-
-- [python-igraph](https://igraph.org/). The Leiden implementation actually called.
-  `bin/qc_images.py` passes `flavor="igraph"` to `sc.tl.leiden`, so the clustering runs through
-  igraph's own implementation rather than through leidenalg, which is not a sopa dependency.
-
-  > Csardi G, Nepusz T. The igraph software package for complex network research. InterJournal, Complex Systems, 1695 (2006). https://igraph.org
-
 ## H&E, under `use_he`
 
 - [VALIS](https://doi.org/10.1038/s41467-023-40218-9) — rigid and non-rigid registration of the

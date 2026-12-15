@@ -45,7 +45,7 @@ output:
             e.g. [ id:'slide1', dearray_channel:0 ]
       - "*_region.json":
           type: file
-          description: Per core, origin, crop size, clipped flag and region polygons in crop pixels
+          description: Per core, origin, crop size, clipped flag, region polygons in crop pixels and other_cores_in_crop (numbers of other cores whose centre lies in this crop)
           pattern: "*_region.json"
   report:
     - - meta:
@@ -59,7 +59,7 @@ output:
           pattern: "*_core_regions.png"
       - "*_core_regions.json":
           type: file
-          description: Per slide, scale, crop size, median core diameter and clipped cores
+          description: Per slide, scale, crop size, median core diameter, clipped cores and with_other_cores (cores whose crop holds another core's centre)
           pattern: "*_core_regions.json"
   versions_coreograph:
     - - ${task.process}:

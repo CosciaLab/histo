@@ -143,11 +143,11 @@ Every file: [Outputs](../outputs/outputs.md).
 
 1. `preprocessing/background_subtraction/wsi01_backsub.csv`: the marker sheet everything after
    subtraction reads. The background channels are gone and `channel_number` is renumbered.
-2. "Zero pixels per channel" in [the QC report](../outputs/reports.md#the-qc-report), before
-   and after subtraction. Many zero pixels after means real signal was subtracted away.
+2. The Background tab of [the QC report](../outputs/reports.md#background): each subtracted
+   channel before and after. Many cells pushed to zero means real signal was subtracted away.
 3. `wsi01.ome.tif` beside `wsi01_backsub.ome.tif` in a viewer; see
    [Viewers](../outputs/reports.md#viewers).
-4. "Segmentation overlay" and "Cells per patch"; see
+4. "Segmentation overlay" and "Cells per patch" in the Segmentation tab; see
    [Common failures](../outputs/reports.md#common-failures).
 
 % source: docs/output.md#preprocessing

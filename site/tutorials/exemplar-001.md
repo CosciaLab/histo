@@ -159,13 +159,14 @@ Every file is described in [Outputs](../outputs/outputs.md).
 
 ## What to check
 
-1. Open `qc/exemplar-001_instanseg_qc_report.html` in a browser. Start with "Stitching and
-   registration": did all three cycles align? See [The QC report](../outputs/reports.md#the-qc-report).
-2. In "Channels", the twelve names match the marker sheet.
-3. "Nuclear stain across cycles" compares `DNA_6` with `DNA_8` per cell: a drop means cells were
-   lost or bleached in later cycles.
-4. "Segmentation overlay" and "Cells per patch": outlines sit on cells, and no patch inside the
-   tissue is empty.
+1. Open `qc/exemplar-001_instanseg_qc_report.html` in a browser. Start with the Preprocessing
+   tab, "Stitching and registration": did all three cycles align? See
+   [The QC report](../outputs/reports.md#the-qc-report).
+2. In the Features tab, "Channels": the twelve names match the marker sheet.
+3. "Nuclear stain across cycles", also in Features, compares `DNA_6` with `DNA_8` per cell: a
+   drop means cells were lost or bleached in later cycles.
+4. In the Segmentation tab, "Segmentation overlay" and "Cells per patch": outlines sit on cells,
+   and no patch inside the tissue is empty.
 5. Open the store with the outlines over the image; see [Viewers](../outputs/reports.md#viewers).
 
 If something looks wrong, see [Common failures](../outputs/reports.md#common-failures).

@@ -22,6 +22,13 @@ PERCENTILES = (1.0, 25.0, 50.0, 75.0, 99.0, 99.9, 99.99)
 NIMBUS_THRESHOLD = 0.5
 
 
+def section_error(script: str, key: str, e: Exception) -> dict[str, str]:
+    """An optional section that failed: its error for the report and one line on stderr."""
+    msg = f"{type(e).__name__}: {e}"
+    print(f"[{script}] {key} skipped: {msg}", file=sys.stderr)
+    return {"error": msg}
+
+
 def percentiles_from_histogram(hist: Any, percentiles: tuple[float, ...] = PERCENTILES) -> dict[str, float]:
     """Exact percentiles from a full-range histogram where `hist[v]` counts pixels of value `v`.
 
@@ -425,6 +432,194 @@ def tiff_channel_histograms(path: Path) -> tuple[list[Any], int, list[int]]:
         return hists, dtype_max, list(array.shape)
 
 
+BACKSUB_BINS = 32
+
+
+def sample_windows(
+    centroids: Any, shape_yx: tuple[int, int], window: int, n: int, seed: int = 0
+) -> list[tuple[int, int]]:
+    """Up to `n` random windows holding at least one centroid, as `(x0, y0)` origins in raster order."""
+    import numpy as np
+    from qc_images import window_counts  # lazy, as qc_images imports this module lazily: no import cycle
+
+    counts = window_counts(np.asarray(centroids, dtype=np.float64).reshape(-1, 2), shape_yx, window)
+    ys, xs = np.nonzero(counts)
+    picked = np.sort(np.random.default_rng(seed).choice(len(ys), size=min(n, len(ys)), replace=False))
+    return [(int(xs[i]) * window, int(ys[i]) * window) for i in picked]
+
+
+def label_image(polygons: Any, x0: int, y0: int, h: int, w: int) -> Any:
+    """Rasterise polygons into an `(h, w)` label image; polygon k (from 0) gets label k + 1."""
+    import numpy as np
+    from PIL import Image, ImageDraw
+
+    img = Image.new("I", (w, h), 0)
+    draw = ImageDraw.Draw(img)
+    for k, geom in enumerate(polygons, start=1):
+        if geom is None or geom.is_empty:
+            continue
+        for part in geom.geoms if geom.geom_type.startswith("Multi") else [geom]:
+            points = [(x - x0, y - y0) for x, y in part.exterior.coords]
+            if len(points) >= 3:
+                draw.polygon(points, fill=k)
+    return np.asarray(img)
+
+
+def label_means(image: Any, labels: Any, n: int, x0: int, y0: int, channels: list[int]) -> Any:
+    """Channel means of `image[c, y0:, x0:]` for labels 1..n, as n x channels; NaN for a label with no pixels."""
+    import numpy as np
+
+    h, w = labels.shape
+    flat = labels.ravel()
+    counts = np.bincount(flat, minlength=n + 1)[1:]
+    out = np.empty((n, len(channels)))
+    for j, c in enumerate(channels):
+        plane = np.asarray(image[c, y0 : y0 + h, x0 : x0 + w], dtype=np.float64)
+        sums = np.bincount(flat, weights=plane.ravel(), minlength=n + 1)[1:]
+        with np.errstate(invalid="ignore", divide="ignore"):
+            out[:, j] = sums / counts
+    return out
+
+
+def cell_means(image: Any, polygons: Any, x0: int, y0: int, h: int, w: int, channels: list[int]) -> Any:
+    """Mean of each channel inside each polygon, in an `(h, w)` window at `(x0, y0)`; n_cells x n_channels."""
+    return label_means(image, label_image(polygons, x0, y0, h, w), len(polygons), x0, y0, channels)
+
+
+def backsub_cell_metrics(
+    before: Any,
+    after: Any,
+    pairs: list[tuple[str, int, int]],
+    polygons: Any,
+    centroids: Any,
+    max_cells: int,
+    window: int,
+    n_windows: int,
+    seed: int = 0,
+) -> dict[str, Any]:
+    """Per-cell means before and after background subtraction for `pairs` of (name, before c, after c).
+
+    Reads only the sampled windows, so a whole slide costs the same as a core.
+    """
+    import numpy as np
+
+    _, height, width = after.shape
+    centroids = np.asarray(centroids, dtype=np.float64).reshape(-1, 2)
+    windows = sample_windows(centroids, (height, width), window, n_windows, seed)
+    # The grid rule of window_counts, so each cell falls in exactly one window.
+    nx, ny = max(1, math.ceil(width / window)), max(1, math.ceil(height / window))
+    ix = np.clip((centroids[:, 0] // window).astype(int), 0, nx - 1) * window
+    iy = np.clip((centroids[:, 1] // window).astype(int), 0, ny - 1) * window
+    in_window = np.zeros(len(centroids), dtype=bool)
+    for wx, wy in windows:
+        in_window |= (ix == wx) & (iy == wy)
+    chosen = np.flatnonzero(in_window)
+    if len(chosen) > max_cells:
+        chosen = np.sort(np.random.default_rng(seed).choice(chosen, size=max_cells, replace=False))
+
+    before_c = [p[1] for p in pairs]
+    after_c = [p[2] for p in pairs]
+    befores, afters, used = [], [], 0
+    for wx, wy in windows:
+        cells = chosen[(ix[chosen] == wx) & (iy[chosen] == wy)]
+        if not len(cells):
+            continue
+        geoms = polygons.iloc[cells]
+        minx, miny, maxx, maxy = geoms.total_bounds
+        if not np.isfinite([minx, miny, maxx, maxy]).all():
+            continue
+        # Grown to the polygons' bounds, so a cell crossing the window edge is measured whole.
+        x0, y0 = max(0, math.floor(minx)), max(0, math.floor(miny))
+        x1, y1 = min(width, math.ceil(maxx) + 1), min(height, math.ceil(maxy) + 1)
+        labels = label_image(list(geoms), x0, y0, y1 - y0, x1 - x0)
+        b = label_means(before, labels, len(cells), x0, y0, before_c)
+        a = label_means(after, labels, len(cells), x0, y0, after_c)
+        keep = ~np.isnan(b).any(axis=1)
+        befores.append(b[keep])
+        afters.append(a[keep])
+        used += 1
+
+    before_all = np.vstack(befores) if befores else np.empty((0, len(pairs)))
+    after_all = np.vstack(afters) if afters else np.empty((0, len(pairs)))
+    out: dict[str, Any] = {
+        "n_cells": len(before_all),
+        "n_windows": used,
+        "window": window,
+        "bins": BACKSUB_BINS,
+        "per_channel": {},
+    }
+    if not len(before_all):
+        return out
+    for j, (name, _, _) in enumerate(pairs):
+        lb, la = np.log1p(before_all[:, j]), np.log1p(after_all[:, j])
+        upper = float(max(np.percentile(lb, 99.9), np.percentile(la, 99.9)))
+        # An all-zero channel still needs a non-empty range for the bins.
+        upper = upper if upper > 0 else 1.0
+        # The tail above p99.9 goes in the last bin, so the counts sum to n_cells.
+        hist, _, _ = np.histogram2d(
+            np.minimum(la, upper), np.minimum(lb, upper), bins=BACKSUB_BINS, range=[[0, upper], [0, upper]]
+        )
+        out["per_channel"][name] = {
+            "median_before": float(np.median(before_all[:, j])),
+            "median_after": float(np.median(after_all[:, j])),
+            "fraction_zero_after": float((after_all[:, j] == 0).mean()),
+            "log1p_upper": upper,
+            "hist2d": hist.astype(int).tolist(),
+        }
+    return out
+
+
+def cell_polygons(sdata_path: Path, table: Any, table_name: str, n_rows: int) -> Any:
+    """The table's region polygons as a GeoSeries in table row order (sopa writes them aligned)."""
+    from qc_images import boundaries_name, read_boundaries  # lazy, see sample_windows
+
+    shapes_dir = sdata_path / "shapes"
+    shapes = [p.name for p in shapes_dir.glob("*")] if shapes_dir.is_dir() else []
+    name = boundaries_name(read_column(table["obs"]["region"]), table_name, shapes)
+    polygons = read_boundaries(sdata_path, name).geometry
+    if len(polygons) != n_rows:
+        raise ValueError(
+            f"shapes '{name}' has {len(polygons)} polygons but table '{table_name}' has {n_rows} rows"
+        )
+    return polygons
+
+
+def backsub_pairs(original_rows: list[dict[str, Any]], image_labels: list[str]) -> list[tuple[str, int, int]]:
+    """(name, before channel, store channel) for each subtracted channel still in the store.
+
+    Row i of the original sheet, in channel order, names channel i of the pre-subtraction image.
+    """
+    return [
+        (r["marker_name"], i, image_labels.index(r["marker_name"]))
+        for i, r in enumerate(original_rows)
+        if r.get("background") and r["marker_name"] in image_labels
+    ]
+
+
+def before_after_cells(
+    before_image: Path,
+    after: Any,
+    pairs: list[tuple[str, int, int]],
+    polygons: Any,
+    centroids: Any,
+    max_cells: int,
+    window: int,
+    n_windows: int,
+) -> dict[str, Any]:
+    """`backsub_cell_metrics` with the before image opened lazily, so only the sampled windows are read."""
+    import tifffile
+    import zarr
+
+    with tifffile.TiffFile(before_image) as tf:
+        before = zarr.open(tf.series[0].aszarr(level=0), mode="r")
+        if tuple(before.shape[1:]) != tuple(after.shape[1:]):
+            raise ValueError(
+                f"the pre-subtraction image is {list(before.shape[1:])} (y, x) and the store image "
+                f"{list(after.shape[1:])}, so the cell polygons do not fit both"
+            )
+        return backsub_cell_metrics(before, after, pairs, polygons, centroids, max_cells, window, n_windows)
+
+
 def segmentation_image_element(sdata_path: Path) -> str:
     """The image element cells were segmented from and quantified on, as named by sopa.
 
@@ -537,8 +732,17 @@ def collect(
     histogram_range: str = "channels-max",
     nimbus_table: str | None = None,
     virtues_table: str | None = None,
+    original_rows: list[dict[str, Any]] | None = None,
+    region: dict[str, Any] | None = None,
+    backsub_cells: int = 10_000,
+    backsub_window: int = 1024,
+    backsub_windows: int = 25,
 ) -> dict[str, Any]:
-    """Every metric for one sample; `before_image`, `marker_rows` and `nimbus_table` add optional sections."""
+    """Every metric for one sample; `before_image`, `marker_rows` and `nimbus_table` add optional sections.
+
+    `original_rows`, the marker sheet before backsub removed channels, names the before image's
+    channels, so they pair by name and the channels with a `background` get `backsub_cells`.
+    """
     import numpy as np
     import pyarrow.parquet as pq
     import zarr
@@ -623,10 +827,38 @@ def collect(
             "image": str(before_image),
             "shape_cyx": before_shape,
             "n_channels": len(before_hists),
-            # Ashlar writes no channel names, so a count mismatch cannot be paired.
-            "matched_by": "position",
+            # Ashlar writes no channel names; the original sheet, when given, supplies them.
+            "matched_by": "position" if original_rows is None else "name",
         }
-        if len(before_hists) != len(channel_names):
+        before_names = [r["marker_name"] for r in original_rows or []]
+        if original_rows is not None and len(before_names) != len(before_hists):
+            out["before"]["error"] = (
+                f"the original marker sheet has {len(before_names)} rows and the pre-subtraction image "
+                f"has {len(before_hists)} channels, so its channels cannot be named and paired."
+            )
+        elif original_rows is not None:
+            # The image's own labels, as backsub_pairs reads them, so the two always agree.
+            out["before"]["removed"] = [n for n in before_names if n not in image_labels]
+            for name, hist in zip(before_names, before_hists, strict=True):
+                if name in out["channels"]["per_channel"]:
+                    out["channels"]["per_channel"][name]["before"] = channel_metrics(hist, before_max)
+            pairs = backsub_pairs(original_rows, image_labels)
+            if pairs:
+                # Optional: a failure here is recorded for the report, never fatal.
+                try:
+                    out["backsub_cells"] = before_after_cells(
+                        before_image,
+                        image,
+                        pairs,
+                        cell_polygons(sdata_path, table, table_name, len(centroids)),
+                        centroids,
+                        backsub_cells,
+                        backsub_window,
+                        backsub_windows,
+                    )
+                except Exception as e:
+                    out["backsub_cells"] = section_error("qc_metrics", "backsub_cells", e)
+        elif len(before_hists) != len(channel_names):
             out["before"]["error"] = (
                 f"the pre-subtraction image has {len(before_hists)} channels and the store has "
                 f"{len(channel_names)}. Background subtraction removed channels, so they cannot be "
@@ -677,6 +909,10 @@ def collect(
                 "last_cycle": cycles[-1],
                 **cycle_ratio_metrics(x[:, first_i], x[:, last_i]),
             }
+
+    if region is not None:
+        # The outline is for drawing; the report needs only the crop facts.
+        out["region"] = {k: v for k, v in region.items() if k != "polygons"}
 
     # n_nuclei is in obs only when nuclei were linked to cells (both targets).
     if "n_nuclei" in table["obs"]:
@@ -773,6 +1009,29 @@ def main() -> int:
         help="name of the VirTues table under tables/, e.g. cellpose_virtues; adds its provenance facts",
     )
     ap.add_argument(
+        "--original-markers",
+        type=Path,
+        help="the marker sheet before background subtraction removed channels; names the "
+        "--before-image channels so they pair by name, and its `background` column picks the "
+        "channels measured per cell before and after",
+    )
+    ap.add_argument("--region", type=Path, help="this core's {core}_region.json; copied in as `region`")
+    ap.add_argument(
+        "--backsub-cells",
+        type=int,
+        default=10_000,
+        help="most cells measured before and after (default: 10000)",
+    )
+    ap.add_argument(
+        "--backsub-window",
+        type=int,
+        default=1024,
+        help="side of each sampled window in pixels (default: 1024)",
+    )
+    ap.add_argument(
+        "--backsub-windows", type=int, default=25, help="most windows sampled for those cells (default: 25)"
+    )
+    ap.add_argument(
         "--he",
         type=Path,
         help="the store's H&E QC directory, as qc_report.py --he reads it; copied in as `he`",
@@ -799,11 +1058,16 @@ def main() -> int:
         histogram_range=args.histogram_range,
         nimbus_table=args.nimbus_table,
         virtues_table=args.virtues_table,
+        original_rows=read_marker_cycles(args.original_markers) if args.original_markers else None,
+        region=json.loads(args.region.read_text()) if args.region else None,
+        backsub_cells=args.backsub_cells,
+        backsub_window=args.backsub_window,
+        backsub_windows=args.backsub_windows,
     )
     if args.he:
         # Here, so the slide report reads each core's H&E from the metrics it already gets.
         sys.path.insert(0, str(Path(__file__).resolve().parent))
-        from qc_report import load_he
+        from qc_html.he import load_he
 
         metrics["he"] = {k: v for k, v in load_he(args.he).items() if k != "images"}
 
@@ -829,6 +1093,13 @@ def main() -> int:
     if "before" in metrics:
         b = metrics["before"]
         print(f"  before     : {b['n_channels']} channels" + (f" — {b['error']}" if "error" in b else ""))
+    if "backsub_cells" in metrics:
+        bc = metrics["backsub_cells"]
+        print(
+            f"  backsub    : {bc['error']}"
+            if "error" in bc
+            else f"  backsub    : {bc['n_cells']} cells in {bc['n_windows']} windows"
+        )
     ratio = metrics.get("cycle_ratio")
     if ratio and ratio.get("available"):
         print(

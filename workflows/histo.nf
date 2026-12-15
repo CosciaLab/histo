@@ -25,6 +25,7 @@ include { ADD_HE                  } from '../modules/local/add_he'
 
 
 include { argsCLI; featureSpecs; pixelSize; segmentationSpecs } from '../modules/local/utils'
+include { optionalById } from '../subworkflows/local/utils_nfcore_histo_pipeline'
 /*
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
     RUN MAIN WORKFLOW
@@ -186,8 +187,8 @@ workflow HISTO {
 
         // Each store's H&E QC as one file list, which QC stages into he/; no registration_qc when HE_REGISTER did not finish.
         def ch_he_qc = params.use_he
-            ? HE_REGISTRATION.out.qc.map { meta, he_qc, reg_qc, warp, placement ->
-                [meta, reg_qc ? [he_qc, reg_qc, warp, placement] : [he_qc, warp, placement]]
+            ? HE_REGISTRATION.out.qc.map { meta, he_qc, reg_qc, warp, placement, placement_jpg ->
+                [meta, reg_qc ? [he_qc, reg_qc, warp, placement, placement_jpg] : [he_qc, warp, placement, placement_jpg]]
             }
             : channel.empty()
 
@@ -199,13 +200,42 @@ workflow HISTO {
                 ? PREPROCESS_IMAGES.out.unsubtracted.map { meta, tif -> [addSampleKeys(meta), tif] }
                 : channel.empty()
 
-            QC(ch_final, ch_markers, ch_unsubtracted, ch_registration_qc, ch_he_qc, specs*.method.unique())
-            ch_versions = ch_versions.mix(QC.out.versions)
-
             // A second opinion when both methods segmented cells; reads the written store beside QC.
             // From the specs, so it follows segmentationTargets' truthiness (a bare flag is "true").
             def cell_methods = specs.findAll { spec -> spec.target == 'cells' }*.method as Set
-            if (cell_methods == ['cellpose', 'instanseg'] as Set) {
+            def compare = cell_methods == ['cellpose', 'instanseg'] as Set
+
+            // The sheet as written (pairs the unsubtracted image's channels by name) and each core's region.
+            def ch_qc_sheets = params.use_preprocessing
+                ? PREPROCESS_IMAGES.out.sheets.map { meta, sheet -> [addSampleKeys(meta), sheet] }
+                : channel.empty()
+            def ch_qc_regions = params.use_preprocessing
+                ? PREPROCESS_IMAGES.out.regions.map { meta, region -> [addSampleKeys(meta), region] }
+                : channel.empty()
+            def ch_projection = params.use_projection
+                ? PROJECT_CHANNELS.out.preview
+                : channel.empty()
+            // Per Ashlar task, so only a whole-slide sample matches; a TMA's go to MERGE_REPORT.
+            def ch_basic = params.use_preprocessing
+                ? PREPROCESS_IMAGES.out.illumination
+                : channel.empty()
+
+            QC(
+                ch_final,
+                ch_markers,
+                ch_unsubtracted,
+                ch_registration_qc,
+                ch_he_qc,
+                ch_qc_sheets,
+                ch_qc_regions,
+                ch_projection,
+                ch_basic,
+                specs*.method.unique(),
+                compare,
+            )
+            ch_versions = ch_versions.mix(QC.out.versions)
+
+            if (compare) {
                 COMPARE_SEGMENTATIONS(ch_final)
                 ch_versions = ch_versions.mix(COMPARE_SEGMENTATIONS.out.versions)
             }
@@ -226,21 +256,31 @@ workflow HISTO {
 
             // One slide-level QC page per method from the per-core metrics, grouped by slide as the merge is.
             if (params.use_qc) {
-                // Grouped per slide first, so the slide's Ashlar QC joins once ([] when absent); join
-                // pairs only the first item per key. Then one row per slide and method.
-                ch_slide_metrics = QC.out.metrics
-                    .map { meta, metrics -> [meta.slide, meta.method, metrics] }
+                // Grouped per slide first, so each slide-level input joins once; join pairs only the
+                // first item per key. Then one row per slide and method.
+                def ch_slide_grouped = QC.out.metrics
+                    .map { meta, metrics -> [[id: meta.slide], meta.method, metrics] }
                     .groupTuple()
-                    .join(ch_registration_qc.map { meta, dir -> [meta.id, dir] }, remainder: true)
-                    // Indexed, not destructured: remainder rows with no metrics side are only [slide, null, dir].
-                    .filter { row -> row[1] != null }
-                    .flatMap { row ->
-                        def (slide, methods, metrics) = [row[0], row[1], row[2]]
-                        def dir = row.size() > 3 && row[3] ? row[3] : []
+                def ch_slide_meta = ch_slide_grouped.map { row -> row[0] }
+
+                // The slide's dearray and H&E files as one list. groupTuple without size waits for
+                // both sources to finish; acceptable, as MERGE_REPORT waits for every core anyway.
+                def ch_slide_files = PREPROCESS_IMAGES.out.dearray_qc
+                    .mix(params.use_he ? HE_REGISTRATION.out.slide_qc : channel.empty())
+                    .groupTuple()
+                    // Sorted by name: mix() order varies between runs and would break -resume.
+                    .map { meta, lists -> [meta, lists.flatten().sort(false) { f -> f.name }] }
+
+                // Ashlar QC, BaSiC profiles and slide files, each [] when the slide has none.
+                ch_slide_metrics = ch_slide_grouped
+                    .join(optionalById(ch_slide_meta, ch_registration_qc))
+                    .join(optionalById(ch_slide_meta, PREPROCESS_IMAGES.out.illumination))
+                    .join(optionalById(ch_slide_meta, ch_slide_files))
+                    .flatMap { meta, methods, metrics, dir, basic, files ->
                         [methods, metrics].transpose()
                             .groupBy { pair -> pair[0] }
                             // Sorted by name, so -resume does not depend on the order cores finished.
-                            .collect { method, pairs -> [[id: slide, sample: slide, method: method], pairs*.get(1).sort(false) { m -> m.name }, dir] }
+                            .collect { method, pairs -> [[id: meta.id, sample: meta.id, method: method], pairs*.get(1).sort(false) { m -> m.name }, dir, basic, files] }
                     }
 
                 MERGE_REPORT(ch_slide_metrics)

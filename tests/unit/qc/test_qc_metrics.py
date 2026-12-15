@@ -12,6 +12,7 @@ import pytest
 from qc_metrics import (
     _pct_key,
     area_metrics,
+    cell_means,
     cells_per_patch,
     channel_metrics,
     channels_with_role,
@@ -27,6 +28,7 @@ from qc_metrics import (
     percentiles_from_histogram,
     read_marker_cycles,
     resolve_nuclear_rows,
+    sample_windows,
 )
 
 
@@ -691,3 +693,40 @@ class TestVirtuesMetrics:
         got = read_uns(zarr.open_group(str(tmp_path / "t.zarr"), mode="r")["uns"]["virtues"])
         assert got["unembedded"] == ["DAPI", "X"]
         assert virtues_metrics(got, "cellpose")["n_cells"] == 5
+
+
+class TestSampleWindows:
+    CENTROIDS = np.array([[5.0, 5.0], [15.0, 5.0], [35.0, 35.0], [36.0, 36.0], [5.0, 25.0]])
+
+    def test_deterministic(self):
+        a = sample_windows(self.CENTROIDS, (40, 40), 10, 2, seed=0)
+        assert a == sample_windows(self.CENTROIDS, (40, 40), 10, 2, seed=0)
+        assert len(a) == 2
+
+    def test_only_non_empty_windows(self):
+        """A random window on a mostly empty slide is mostly background, so only occupied ones count."""
+        got = sample_windows(self.CENTROIDS, (40, 40), 10, 100)
+        assert sorted(got) == [(0, 0), (0, 20), (10, 0), (30, 30)]
+
+    def test_no_cells_no_windows(self):
+        assert sample_windows(np.zeros((0, 2)), (40, 40), 10, 5) == []
+
+
+class TestCellMeans:
+    def test_same_polygon_both_images(self):
+        from shapely.geometry import box
+
+        before = np.zeros((2, 20, 20), dtype=np.uint16)
+        before[1, 5:15, 5:15] = 5
+        after = before // 5
+        cells = [box(7, 7, 12, 12), box(16, 16, 19, 19)]
+        assert cell_means(before, cells, 0, 0, 20, 20, [1]).tolist() == [[5.0], [0.0]]
+        assert cell_means(after, cells, 0, 0, 20, 20, [1]).tolist() == [[1.0], [0.0]]
+
+    def test_window_offset(self):
+        """Polygons are in image pixels; the window origin is subtracted before drawing."""
+        from shapely.geometry import box
+
+        image = np.zeros((1, 20, 20), dtype=np.uint16)
+        image[0, 5:15, 5:15] = 5
+        assert cell_means(image, [box(7, 7, 12, 12)], 5, 5, 10, 10, [0]).tolist() == [[5.0]]

@@ -323,7 +323,7 @@ whole, so medians and SDs are exact and `tile_size` does not change results.
 is `mean,median,std`.** No benchmark ranks statistics for phenotyping, and the mean is the
 baseline. `q99` is not offered: in a 50 px cell it is the max. Min is mostly background and max
 a hot pixel or a bright neighbour, so both are QC signals, opt-in. `mean` is required, as QC
-clusters on it.
+reads it.
 
 **Morphology is computed on the polygons**, exactly, with no raster. Circularity depends on how
 the polygon was made (sopa smooths) and is unstable below ~30 px², so compare it within one

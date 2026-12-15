@@ -6,7 +6,15 @@ import re
 import numpy as np
 import pytest
 import tifffile
-from core_regions import background_level, crop_needed_px, crop_size_px, grow_labels, image_hw, main
+from core_regions import (
+    background_level,
+    crop_needed_px,
+    crop_size_px,
+    grow_labels,
+    image_hw,
+    main,
+    other_cores_in_cropbox,
+)
 from skimage.measure import points_in_poly, regionprops
 
 R = 10
@@ -61,6 +69,19 @@ def test_crop_needed_px_grid():
     labels, _ = grid(1.18)
     # +2: edge cores grow outward to the cap, and the far box edge (max+1) adds one pixel.
     assert 1.18 * D <= crop_needed_px(labels, 0.5 * D) <= 2 * D + 2
+
+
+def test_neighbour_centre_inside_crop_is_listed():
+    c = np.array([[100, 100], [100, 140], [400, 400]], float)
+    origins = [[50, 50], [50, 90], [350, 350]]
+    hws = [[100, 100]] * 3
+    assert other_cores_in_cropbox(c, origins, hws) == [[2], [1], []]
+
+
+def test_edge_is_exclusive():
+    """A centroid exactly at origin + crop_hw is outside; one at origin is inside."""
+    c = np.array([[0, 0], [100, 50], [50, 100], [0, 99]], float)
+    assert other_cores_in_cropbox(c, [[0, 0]] * 4, [[100, 100]] * 4)[0] == [4]
 
 
 def test_crop_needed_px_empty():
@@ -191,6 +212,14 @@ def test_polygon_holds_its_tissue_and_no_neighbours(tmp_path, monkeypatch):
     assert neighbour_in_crop
 
 
+def test_other_cores_in_wide_crops(tmp_path, monkeypatch):
+    # d=1000: core 3's crop holds every centre; core 4's crop reaches core 3 only.
+    regions, slide = run(tmp_path, monkeypatch, write_tma(tmp_path, 1000))
+    assert regions[3]["other_cores_in_crop"] == [1, 2, 4]
+    assert regions[4]["other_cores_in_crop"] == [3]
+    assert slide["with_other_cores"] == [1, 2, 3, 4]
+
+
 def test_polygon_centred_on_tissue(tmp_path, monkeypatch):
     """Isolated core 3: polygon mean vertex is the tissue's centre; +s/2 would miss by 4 px."""
     regions, _ = run(tmp_path, monkeypatch, write_tma(tmp_path))
@@ -276,12 +305,14 @@ def test_scale_mismatch_exits(tmp_path, monkeypatch):
 def test_outputs_written(tmp_path, monkeypatch):
     regions, slide = run(tmp_path, monkeypatch, write_tma(tmp_path))
     for n, r in regions.items():
-        assert set(r) == {"core", "origin_yx", "crop_hw", "clipped", "polygons"}
+        assert set(r) == {"core", "origin_yx", "crop_hw", "clipped", "polygons", "other_cores_in_crop"}
+        assert r["other_cores_in_crop"] == []
         assert r["core"] == n
         assert len(r["polygons"]) == 1 and len(r["polygons"][0][0]) == 2
     assert slide["scale"] == S
     assert slide["crop_px"] == 320
     assert slide["n_cores"] == len(CORES)
+    assert slide["with_other_cores"] == []
     # Median of three radius-10 discs (317 px) and one radius-12 disc, in full-res px.
     assert slide["median_diameter_px"] == pytest.approx(2 * np.sqrt(317 / np.pi) * S)
     png = tmp_path / "S_core_regions.png"

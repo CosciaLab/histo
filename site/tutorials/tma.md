@@ -173,10 +173,13 @@ In the merged store every element is prefixed by its core, for example
    factor. Four round cores, none split or merged. The log warns when even the best factor is off.
    Then `preprocessing/dearray/regions/exemplar-002_core_regions.png`: each cyan region holds one
    whole core.
-2. `qc/exemplar-002_instanseg_slide_report.html`: it names any core that failed a check, and
-   holds the stitching QC for the slide. See [The QC report](../outputs/reports.md#the-qc-report).
+2. `qc/exemplar-002_instanseg_slide_report.html`: its Overview names any core that failed a
+   check and links to every core's report; its Dearray tab shows each core's crop, and its
+   Preprocessing tab the stitching QC for the slide. See
+   [Slide report](../outputs/reports.md#slide-report).
 3. A failing core's own report next.
-4. In a core's report, "Channels" lists nine names: no `AF488`, `AF555` or `AF647`.
+4. In a core's report, the Features tab's "Channels" lists nine names: no `AF488`, `AF555` or
+   `AF647`.
 5. `exemplar-002_merged.zarr` with the outlines over the image; see
    [Viewers](../outputs/reports.md#viewers).
 
