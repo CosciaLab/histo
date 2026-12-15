@@ -47,9 +47,10 @@
 # show_hidden: null          # Display hidden parameters in the help message (only works when --help or --help_full are provided).
 
 ## Patches
-# patch_width_pixel: 2000.0   # Width and height of each segmentation patch, in pixels.
+# patch_width_pixel: 2000.0   # Width and height of each segmentation patch, in pixels; keep the default unless memory or results call for another.
 # patch_overlap_pixel: 100.0  # Overlap between neighbouring patches, in pixels.
-# use_gpu: null               # One GPU per Cellpose and InstanSeg patch task.
+# patches_per_task: 32        # Patches segmented by one task.
+# use_gpu: null               # One GPU per Cellpose and InstanSeg segmentation task, and per Nimbus and VirTues task.
 
 ## Tissue segmentation
 # use_tissue_segmentation: null     # Whether to run tissue segmentation.
@@ -102,6 +103,10 @@
 # use_virtues: null      # Embed each segmented cell with VirTues, a multiplex protein-marker foundation model.
 # virtues_stats: null    # A `{slide}_virtues_stats.json` from an earlier run, applied to every slide instead of computing per-slide statistics.
 
+## H&E integration
+# use_he: null       # Register each sample's H&E image (a samplesheet row with IF_or_HE = HE) to the mIF and add it to the SpatialData store.
+# he_margin_um: 500  # Margin in µm kept around each mIF core, or the whole mIF image, when cropping the H&E for registration.
+
 ## QC report
 # use_qc: true         # Whether to compute QC metrics, write Ashlar's stitching and registration QC, and render the QC report.
-# use_qc_images: true  # Whether to include the segmentation crops and the cell clustering in the QC report.
+# use_qc_images: true  # Whether to include images in the QC report: segmentation crops, the whole image, background before and after, and the projection.

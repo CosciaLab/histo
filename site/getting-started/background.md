@@ -120,13 +120,14 @@ table is what you analyse. See [Outputs](../outputs/outputs.md).
 
 ### Whole slides
 
-- **Size is not the limit**, but the patch size must be set for large images: aim for 16 to 200
-  patches. See [patch size](../inputs/parameters.md#patch-size).
+- **Size is not the limit.** Keep the default patch size; a large slide is split into more
+  parallel jobs for you. See [patch size](../inputs/parameters.md#patch-size).
 - **Empty glass can be skipped** with tissue detection, which is off by default. See
   [skip empty glass](../inputs/parameters.md#skip-empty-glass).
 - **Background subtraction is optional**, and can also be done later on the measured table.
 
 % source: docs/usage.md#choosing-patch-width-pixel
+% source: nextflow_schema.json:241-275
 % source: site/modules/tiling.md
 % source: site/modules/backsub.md
 
@@ -143,8 +144,13 @@ table is what you analyse. See [Outputs](../outputs/outputs.md).
 
 ### H&E
 
-- **Not supported yet.** Only fluorescence images work today; see the
-  [introduction](introduction.md).
+- **Same section only.** The H&E must be stained on the section the mIF was imaged on, after the
+  last round. Neighbouring (serial) sections are not supported.
+- **One `.czi` file with one scene per slide.** A file with several scenes stops the run.
+- **A failed alignment does not stop the run.** A core whose alignment failed keeps the finest
+  step that finished, or the rough whole-slide position if it did not finish; the QC report says
+  which. A poor alignment is reported, never corrected or dropped. See
+  [H&E registration](../modules/he-registration.md).
 
-% source: README.md:5
-% source: ROADMAP.md:135
+% source: docs/usage.md#hematoxylin-and-eosin
+% source: docs/decisions.md#he

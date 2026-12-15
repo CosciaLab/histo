@@ -34,8 +34,10 @@ process RESOLVE {
     """
 
     stub:
+    // Lists the parquets in the order the script gets them, which numbers the cells, for stub tests.
     """
     touch ${spec.name}.parquet
+    echo ${parquets} > staged_parquets.txt
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":

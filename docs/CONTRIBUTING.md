@@ -16,7 +16,7 @@ a GitHub issue; contact the maintainer if you want to use it.
 
 ## Testing
 
-Four tiers, cheapest first. CI runs unit tests and `--tag stub,validation`; neither needs a
+Five tiers, cheapest first. CI runs unit tests and `--tag stub,validation`; neither needs a
 container. `tests/nextflow.config` caps tasks at 2 CPUs and 6 GB to fit the GitHub runner. The docs site
 build and link check also run in CI (see [Docs site](#docs-site)).
 
@@ -45,6 +45,14 @@ and reports, container cache filenames.
 
 ```bash
 pytest tests/unit
+```
+
+The H&E registration test skips without VALIS; run the H&E tests in the VALIS image (digest in
+`containers.tsv`), offline and read-only as Apptainer runs it:
+
+```bash
+docker run --rm --platform linux/amd64 --user 1000:1000 --network none --read-only --tmpfs /tmp \
+    -e HOME=/tmp -v "$PWD:/w:ro" -w /w <valis image> python -m pytest -p no:cacheprovider tests/unit/test_he_*.py
 ```
 
 ### Validation tests (seconds)
@@ -79,6 +87,22 @@ nf-test test --tag stub
   targets, linking and the comparison, also on a TMA.
 - `tests/tma.nf.test` runs a dearrayed slide end to end: cores merge into one store, and
   `MERGE_REPORT` runs with `use_qc` and not without.
+- `tests/he.nf.test` runs the H&E track on a whole slide and a TMA, checks that no H&E process
+  runs without `use_he`, and that a registration that does not finish falls back to the placement.
+
+### Fake SLURM (seconds, by hand)
+
+After changing executor or `errorStrategy` config:
+
+```bash
+tests/fake_slurm/run.sh SEGMENT_PATCHES
+```
+
+A `-stub` run through `tests/fake_slurm/bin`, which stands in for `sbatch`, `squeue` and `scancel`.
+The first job whose name matches the regex starts, but its `sbatch` reports
+`Socket timed out`, as on the cluster. The test passes if the run succeeds and that task ran
+again under a new hash. Further arguments go to `nextflow run`; for `HE_REGISTER`, pass the
+params of `tests/he.nf.test` (bare boolean flags, a samplesheet with absolute paths).
 
 ### Pre-release tests (cluster, by hand)
 
@@ -153,11 +177,12 @@ tools/container_manifest.py --check    # fail if stale; the container-manifest p
 
 Regenerate it after adding or removing a module, or bumping a container.
 
-**Six images are Docker-only.** `basicpy`, `coreograph` and `backsub` come from mcmicro and have no
+**Nine images are Docker-only.** `basicpy`, `coreograph` and `backsub` come from mcmicro and have no
 BioContainers Singularity build. `ashlar` uses our own public `josenimo/ashlar` image, built from
-the `Dockerfile` in [josenimo/ashlar](https://github.com/josenimo/ashlar) (branch `histo-qc`).
-`josenimo/sopa:2.3.0-1` (Cellpose-SAM and InstanSeg, weights baked in, plus `cpsam_v2`) and `josenimo/nimbus:0.0.5`
-(Nimbus, `V1.pt` baked in) are also ours. Their `singularity_uri` column is empty. They have to be converted from Docker rather than downloaded
+the `Dockerfile` in [josenimo/ashlar](https://github.com/josenimo/ashlar) (tag `v1.22.2+histo`).
+`josenimo/sopa:2.3.0-1` (Cellpose-SAM and InstanSeg, weights baked in, plus `cpsam_v2`), `josenimo/nimbus:0.0.5`
+(Nimbus, `V1.pt` baked in), `josenimo/virtues` and `josenimo/grandqc` (built from `tools/containers/`)
+and `ghcr.io/josenimo/valis` (built by [josenimo/valis](https://github.com/josenimo/valis)) are also ours. Their `singularity_uri` column is empty. They have to be converted from Docker rather than downloaded
 directly, which is slower and subject to Docker Hub rate limiting. Budget for that.
 
 ### Building an image
@@ -206,8 +231,9 @@ npx myst start    # live preview, from site/
   doi.org. Get it with `curl -LH 'Accept: application/x-bibtex' https://doi.org/<doi>`.
 - Parameter rules (**Requires**, **Conflicts**, **Ignored unless**) go in the schema `help_text`;
   `tests/unit/test_schema_rules.py` checks coverage.
-- At release, bump the `-r vX.Y.Z` strings in `site/` (`grep -rn -- '-r v' site`);
-  `tests/unit/test_version_strings.py` fails on a copy that differs from `manifest.version`.
+- At release, bump the `-r vX.Y.Z` strings in `site/` (`grep -rn -- '-r v' site`) and the
+  `histo/vX.Y.Z` params-guide URL in `site/` and `README.md` (`grep -rn 'histo/v[0-9]' site README.md`);
+  `tests/unit/test_version_strings.py` covers both and fails on a copy that differs from `manifest.version`.
 
 ## Metro map
 
@@ -240,28 +266,32 @@ pipeline changes shape. Stations then group related processes, as listed at the 
 
 Read a converted export rather than trusting it. Nextflow's DAG draws an edge per channel
 consumer, so a channel that two processes read from produces edges to both even when one of them
-discards part of the tuple: the WSI export shows `ASHLAR` reaching `QC_IMAGES`, which it does not,
-because `subworkflows/local/qc/main.nf` drops the pre-subtraction image before `QC_IMAGES` sees
-it.
+discards part of the tuple.
 
 nf-metro renders light only, so the figure keeps its own light surface on a dark page.
 
 ### What the map leaves out
 
-One edge is deliberately absent. The pre-subtraction image also reaches `QC_METRICS`, which is
-how the report compares channel statistics before and after subtraction. It exists whenever
+One edge is deliberately absent. The pre-subtraction image also reaches `QC_METRICS` and
+`QC_IMAGES`, which is how the report compares channels before and after subtraction. It exists whenever
 `use_backsub` is set, on both the WSI and the TMA line: `COREOGRAPH` runs before `BACKSUB`, so a
 dearrayed core is subtracted individually and its own unsubtracted twin is what QC compares it
 against. The map leaves it out to stay readable.
 
-For the same reason a second edge is absent: `ASHLAR` also sends its QC directory to
-`QC_REPORT` and, per TMA slide, to `MERGE_REPORT`.
+For the same reason the other QC inputs are absent. `ASHLAR`'s QC directory and `BASICPY`'s
+profiles go to `QC_REPORT` and, per TMA slide, to `MERGE_REPORT`. The sweep (`COREOGRAPH`),
+`CORE_REGIONS`, `HE_QC` and `HE_PLACE` pictures go to `MERGE_REPORT` (H&E ones to `QC_REPORT`
+on a whole slide). Each core's region goes to `QC_METRICS`, and `PROJECT_CHANNELS`' preview
+to `QC_IMAGES`.
 
 That ordering is the reason the TMA column of [What runs](output.md#what-runs) lists `COREOGRAPH`
 before `BACKSUB`. The two orders
 produce the same pixels, since subtraction has no whole-slide term, but subtracting first leaves
 only a slide-sized before-image that cannot be paired with a core-sized store, and the
 comparison then silently does not happen.
+
+`CORE_REGIONS` runs per slide beside `BACKSUB` and feeds `SET_CORE_REGION` directly. The map
+draws it before `BACKSUB` as a schematic and omits its edge to `SET_CORE_REGION`.
 
 ## Use of AI and LLMs
 

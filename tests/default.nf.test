@@ -34,9 +34,9 @@ nextflow_pipeline {
                 // No marker sheet on this path, so no channel renaming.
                 { assert names("SET_CHANNEL_NAMES").isEmpty() },
 
-                // Two patches at 5000 px; one would mean tiling silently collapsed.
-                { assert names("SEGMENT_PATCH_CELLPOSE").size() == 2 },
-                { assert names("SEGMENT_PATCH_INSTANSEG").isEmpty() },
+                // Two patches at 5000 px, in one batch of patches_per_task.
+                { assert names("SEGMENT_PATCHES_CELLPOSE").size() == 1 },
+                { assert names("SEGMENT_PATCHES_INSTANSEG").isEmpty() },
                 { assert names("RESOLVE").size() == 1 },
                 { assert names("AGGREGATE").size() == 1 },
                 { assert names("WRITE_SEGMENTATIONS").size() == 1 },
@@ -56,6 +56,30 @@ nextflow_pipeline {
                 { assert path("$outputDir/pipeline_info/histo_software_versions.yml").exists() },
                 { assert path("$outputDir/pipeline_info/histo_software_versions.yml").text.contains('AGGREGATE') },
                 { assert path("$outputDir/pipeline_info/histo_software_versions.yml").text.contains('WRITE_SEGMENTATIONS') }
+            )
+        }
+    }
+
+    test("a wider patch gets more time per patch") {
+
+        config "./time_10h.config"
+
+        when {
+            params {
+                outdir = "$outputDir"
+                patch_width_pixel = 4000
+            }
+        }
+
+        then {
+            // CPU: 1 h plus 15 min per 2000 px patch, times the area ratio 4: 1 h + 2 × 15 min × 4.
+            def rows = new File("$metaDir/trace.csv").readLines()*.split('\t')
+            def col = { name -> rows[0].findIndexOf { it == name } }
+            def time = rows.tail().findAll { it[col('name')].contains('SEGMENT_PATCHES_CELLPOSE') }.collect { it[col('time')] }
+
+            assertAll(
+                { assert workflow.success },
+                { assert time == ['3h'] }
             )
         }
     }

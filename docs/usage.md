@@ -3,7 +3,7 @@
 ## Quick start
 
 ```bash
-nextflow run CosciaLab/histo -r v3.2.0 \
+nextflow run CosciaLab/histo -r v4.0.0 \
     -profile singularity,size_small,slurm \
     -params-file params.yml
 ```
@@ -33,6 +33,17 @@ column rather than a parameter: one run can carry samples with different channel
 
 Optional `dfp` and `ffp` columns supply pre-computed illumination profiles. If you give them for one
 cycle you must give them for all; otherwise BaSiCPy computes them.
+
+The optional `IF_or_HE` column adds the same section's H&E (see
+[Hematoxylin and eosin](#hematoxylin-and-eosin)): one more row with `HE`, needing only `sample`
+and `image_tiles`. Empty means `IF`, a cycle.
+
+```csv
+sample,IF_or_HE,cycle_number,image_tiles,marker_sheet
+mysample,,1,/abs/path/cycle01.ome.tiff,/abs/path/markers_mysample.csv
+mysample,,2,/abs/path/cycle02.ome.tiff,/abs/path/markers_mysample.csv
+mysample,HE,,/abs/path/mysample_he.czi,
+```
 
 **Marker sheet**, one row per channel, `channel_number` running 1..N without gaps:
 
@@ -86,14 +97,35 @@ cores to expect (`tma_expected_cores`, a count, not rows × columns) and how lar
 (`tma_core_diameter_mm`). It detects cores at factors 3 to 7, keeps the one whose cores best
 match, and dearrays once with it. Both values apply to every slide in the run, so run arrays
 with different layouts separately. Check `preprocessing/dearray/sweep/{slide}_sweep_overlays.png`;
-the log warns when even the best factor is off by more than 10 % in count or 25 % in diameter.
+the log and the slide report warn when even the best factor is off by more than 10 % in count or
+25 % in diameter, and the run stops when no factor finds any core.
+
+If the chosen factor is wrong, first check `tma_expected_cores` and `tma_core_diameter_mm`. To
+force another, copy its `downsample_factor` and `buffer` from `{slide}_sweep.tsv` into
+`coreograph_args`, e.g. `'--downsampleFactor 5 --channel 0 --buffer 2.4'` (the dna channel's
+index).
 
 To run Coreograph exactly as you say instead, set `coreograph_args`, for example
-`'--downsampleFactor 4 --channel 0 --buffer 2'`. The sweep is then skipped.
+`'--downsampleFactor 4 --channel 0 --buffer 2'`. The sweep is then skipped, and so is the
+automatic `--buffer`. `--tissue` is rejected: it sizes each crop separately, which core regions
+do not support.
+
+On a tight array a crop also holds parts of its neighbours, so each core is segmented only in its
+own region: its detected outline grown by half a core diameter, each pixel going to the nearest
+core. Regions never overlap, so no area is segmented twice; a cell lying on the boundary between
+touching cores can still be split. The sweep sets `--buffer` so crops hold these regions, up to
+two core diameters, enough to hold about 95 % of regions whole; a core whose region is still cut
+is reported as clipped. To keep more, set `coreograph_args` with the chosen factor and a larger
+`--buffer`. Projection percentiles and VirTues tissue statistics also come from the region
+only. Check `preprocessing/dearray/regions/{slide}_core_regions.png`.
+
+`CORE_REGIONS` stops the run when Coreograph's crops, centroids and the sweep's detection do not
+match one another, and with `coreograph_args` on a slide of more than 255 cores (Coreograph's
+mask holds 255).
 
 ### When stitching or registration looks wrong
 
-Open the "Stitching and registration" section of the QC report (the slide report on a TMA),
+Open the Preprocessing tab of the QC report (the slide report on a TMA),
 then `preprocessing/registration/{sample}_ashlar_qc/` for detail. What the section shows, and
 what to try in `ashlar_args`:
 
@@ -121,29 +153,33 @@ not work and never did: Nextflow reads the flag on its own, sets it true, and th
 before the pipeline sees it, so `--use_backsub false` would perform background subtraction. The
 pipeline stops at startup rather than letting that happen, for every boolean it declares.
 
-| Parameter                  | Default              | Change it when                                                                                              |
-| -------------------------- | -------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `use_preprocessing`        | `true`               | Your image is already stitched. Then the samplesheet is one row per sample with a `data_path` column.       |
-| `preprocessing_only`       | `false`              | You only want stitched images. No segmentation, quantification or sample QC; Ashlar's QC stays.             |
-| `ashlar_args`              | `--maximum-shift 30` | Stitching misaligns.                                                                                        |
-| `use_backsub`              | `false`              | You have background channels to subtract.                                                                   |
-| `skip_reference_dna_check` | `false`              | Ashlar or Coreograph should deliberately use a channel that is not `dna`.                                   |
-| `use_tma_dearray`          | `false`              | Your slide is a tissue microarray. Each core is then processed alone and the results merged per slide.      |
-| `tma_expected_cores`       | none                 | With `use_tma_dearray`: how many cores the slide has. See [TMA dearray](#tma-dearray).                      |
-| `tma_core_diameter_mm`     | none                 | With `use_tma_dearray`: the core diameter in mm.                                                            |
-| `pixel_size`               | none                 | You use `use_instanseg`, `use_nimbus` or `use_virtues`: µm per pixel of your image (OME PhysicalSizeX).     |
-| `use_cellpose`             | `false`              | At least one of `use_cellpose` and `use_instanseg`; both may be on.                                         |
-| `cellpose_channels`        | none                 | Always, unless `use_projection`. Marker names, nuclear last, e.g. `"CD45 DNA_1"`.                           |
-| `use_projection`           | `false`              | Cellpose should see many markers, not one. See below.                                                       |
-| `use_instanseg`            | `false`              | You want InstanSeg. Needs `pixel_size`; channels default from each sheet.                                   |
-| `segment_cells`            | `true`               | You want nuclei only. See [Methods and targets](#methods-and-targets).                                      |
-| `segment_nuclei`           | `false`              | You want nuclei, linked to their cells.                                                                     |
-| `use_nimbus`               | `false`              | You want a per-cell marker positivity score. Needs `pixel_size` and `segment_cells`. See [Nimbus](#nimbus). |
-| `use_virtues`              | `false`              | You want 512-number embeddings per cell, tissue square and core. See [VirTues](#virtues).                   |
-| `use_gpu`                  | `false`              | On the cluster: one GPU per segmentation patch. See [GPU segmentation](#gpu-segmentation).                  |
-| `patch_width_pixel`        | `2000`               | Your slide is larger than a few TMA cores. See below.                                                       |
-| `patch_overlap_pixel`      | `100`                | Set to roughly twice a cell diameter.                                                                       |
-| `use_tissue_segmentation`  | `false`              | Large empty areas you want skipped.                                                                         |
+| Parameter                  | Default              | Change it when                                                                                                                                                                   |
+| -------------------------- | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `use_preprocessing`        | `true`               | Your image is already stitched. Then the samplesheet is one row per sample with a `data_path` column; name the nuclear channel with `DAPI` in it, or set `use_qc_images: false`. |
+| `preprocessing_only`       | `false`              | You only want stitched images. No segmentation, quantification or sample QC; Ashlar's QC stays.                                                                                  |
+| `ashlar_args`              | `--maximum-shift 30` | Stitching misaligns.                                                                                                                                                             |
+| `use_backsub`              | `false`              | You have background channels to subtract.                                                                                                                                        |
+| `skip_reference_dna_check` | `false`              | Ashlar or Coreograph should deliberately use a channel that is not `dna`.                                                                                                        |
+| `use_tma_dearray`          | `false`              | Your slide is a tissue microarray. Each core is then processed alone and the results merged per slide.                                                                           |
+| `tma_expected_cores`       | none                 | With `use_tma_dearray`: how many cores the slide has. See [TMA dearray](#tma-dearray).                                                                                           |
+| `tma_core_diameter_mm`     | none                 | With `use_tma_dearray`: the core diameter in mm.                                                                                                                                 |
+| `pixel_size`               | none                 | You use `use_instanseg`, `use_nimbus`, `use_virtues` or `use_he`: µm per pixel of your image (OME PhysicalSizeX).                                                                |
+| `use_cellpose`             | `false`              | At least one of `use_cellpose` and `use_instanseg`; both may be on.                                                                                                              |
+| `cellpose_channels`        | none                 | Always, unless `use_projection`. Marker names, nuclear last, e.g. `"CD45 DNA_1"`.                                                                                                |
+| `use_projection`           | `false`              | Cellpose should see many markers, not one. See below.                                                                                                                            |
+| `use_instanseg`            | `false`              | You want InstanSeg. Needs `pixel_size`; channels default from each sheet.                                                                                                        |
+| `segment_cells`            | `true`               | You want nuclei only. See [Methods and targets](#methods-and-targets).                                                                                                           |
+| `segment_nuclei`           | `false`              | You want nuclei, linked to their cells.                                                                                                                                          |
+| `use_nimbus`               | `false`              | You want a per-cell marker positivity score. Needs `pixel_size` and `segment_cells`. See [Nimbus](#nimbus).                                                                      |
+| `use_virtues`              | `false`              | You want 512-number embeddings per cell, tissue square and core. See [VirTues](#virtues).                                                                                        |
+| `use_he`                   | `false`              | You have an H&E of the same section, to register onto the mIF. See [H&E](#hematoxylin-and-eosin).                                                                                |
+| `use_gpu`                  | `false`              | On the cluster: one GPU per segmentation task. See [GPU segmentation](#gpu-segmentation).                                                                                        |
+| `patch_width_pixel`        | `2000`               | Memory or results call for another width; not for speed. See below.                                                                                                              |
+| `patches_per_task`         | `32`                 | You want more segmentation tasks in parallel on a whole slide. See below.                                                                                                        |
+| `patch_overlap_pixel`      | `100`                | Set to roughly twice a cell diameter. Clipped patches narrower than this are skipped.                                                                                            |
+| `use_tissue_segmentation`  | `false`              | Large empty areas you want skipped.                                                                                                                                              |
+| `use_qc`                   | `true`               | Rarely: the QC report per sample and method. See [output.md](https://github.com/CosciaLab/histo/blob/dev/docs/output.md#qc-report).                                              |
+| `use_qc_images`            | `true`               | You want the report without pictures, to save minutes per sample.                                                                                                                |
 
 Every parameter and its default is in two generated files.
 [assets/params_template_compact.yml](https://github.com/CosciaLab/histo/blob/dev/assets/params_template_compact.yml) has one line each:
@@ -167,18 +203,22 @@ methods with two targets cost four segmentations.
 
 ### Choosing `patch_width_pixel`
 
-This decides whether segmentation parallelises, and it is not automatic. The default, 2000 px
-with 100 px overlap, suits TMA cores and small slides; set it for anything larger. Aim for
-**16 to 200 patches**: `patch_width_pixel = sqrt(width * height / target_patches)`.
+The patch width sets segmentation quality and memory, not parallelism. Keep the default, 2000 px
+with 100 px overlap, unless memory or results call for another: larger patches change results at
+patch edges and in per-patch normalisation, and are not benchmarked yet.
 
-| Stitched image | 2000 | 5000 | 8000 | 10000 |
-| -------------- | ---- | ---- | ---- | ----- |
-| 3k × 3k        | 4    | 1    | 1    | 1     |
-| 25k × 25k      | 169  | 25   | 16   | 9     |
-| 50k × 50k      | 625  | 100  | 49   | 25    |
-| 115k × 115k    | 3364 | 529  | 225  | 144   |
+There are ⌈patches / `patches_per_task`⌉ tasks per image, method and target. A W × H px image has
+about ⌈(W − o) / (p − o)⌉ × ⌈(H − o) / (p − o)⌉ patches, with p = `patch_width_pixel` and
+o = `patch_overlap_pixel`. A TMA core is usually one task; a whole slide gets one task per 32
+patches, so 115k × 115k px at the defaults is about 3700 patches and 117 tasks. For more tasks on
+a whole slide, lower `patches_per_task`; under `slurm`, at most 50 jobs run at once (16 per GPU
+method).
 
-One patch means no parallelism at all. Thousands means the scheduler costs more than the work.
+Each task asks for time by its batch: 1 h plus, per 2000 px patch, 15 min on CPU or 2 min on GPU,
+times patch area above 2000 px, times the attempt. A 32-patch CPU task asks 9 h; at
+`patch_width_pixel: 5000` it asks 51 h, so a params file from before batching that sets 5000
+should drop it or lower `patches_per_task`. A killed task reruns all its patches.
+
 InstanSeg's memory follows the patch: each task asks for 2 GB + megapixels × max(1.3, 0.3 ×
 channels), megapixels counted at its model's 0.5 µm/px. At the default 2000 px and 0.65 µm/px that
 is 13 GB for 5 channels and 78 GB for 37; fewer `instanseg_channels` or a smaller patch ask for less.
@@ -230,10 +270,15 @@ estimates and will change.
 | `size_medium` | ~50–200 GB             |
 | `size_huge`   | ~200 GB and up         |
 
+Always pass one. Without it, tasks fall back to generic sizes: Ashlar, for one, gets 1 CPU and
+6 GB, so it stitches on one core. Segmentation tasks are sized by their patch batch, not by
+the profile.
+
 **Executor** — `slurm`, or omit for local execution. Without it every task runs on the machine you
 launched from.
 
-**MDC** — add `mdc` after `slurm` to request nodes with Ceph storage (`--constraint=ceph`).
+**MDC** — add `mdc` after `slurm` to request nodes with Ceph storage (`--constraint=ceph`). With
+`-with-tower`, it also retries the Seqera Platform for ~1 h before a lost connection aborts the run.
 
 **Containers** — `singularity` on the cluster. Images must be pre-staged; see
 [Fetching images](#fetching-images).
@@ -248,8 +293,6 @@ use_preprocessing: true
 
 use_cellpose: true
 cellpose_channels: "DNA_1"
-patch_width_pixel: 1500
-patch_overlap_pixel: 50
 ```
 
 ## Running on the cluster
@@ -281,26 +324,9 @@ All three temp variables are needed for different consumers: `TMPDIR` for tools 
 containers, `NXF_TEMP` for Nextflow's own scratch, and `java.io.tmpdir` for the JVM,
 which is the one that fails first and least helpfully.
 
-### `-resume` and the store
-
-Tasks that write a sample's store in place (e.g. `WRITE_SEGMENTATIONS`) are cached like any
-other. After a later run has changed the store, `-resume` back to earlier parameters reuses those
-tasks and does not restore the earlier store; nor does a Cellpose patch task find the projection
-a later run deleted ("projection removed by an earlier run"). Rerun those samples without
-`-resume`.
-
-### GPU segmentation
-
-`use_gpu: true` gives each Cellpose and InstanSeg patch task, and each Nimbus and VirTues task, one GPU.
-With `-profile …,slurm,mdc` that is an A40 (`--gres=gpu:a40:1`): every A40 node has Ceph, and the
-sopa image cannot run on the V100s. At most 16 patches per method run at once. Cellpose tasks get
-1 CPU and 8 GB on `size_tiny` and `size_small`, else 2 CPUs and 16 GB; InstanSeg tasks keep their
-CPU sizing. A task fails if CUDA is not usable in it, rather than running on CPU. Not on the Mac:
-Docker there has no GPU.
-
-InstanSeg on GPU takes at most 10 channels, until its GPU memory is measured
-([ROADMAP](https://github.com/CosciaLab/histo/blob/dev/ROADMAP.md)). A run with more, named in `instanseg_channels` or taken from a marker
-sheet, stops at startup: name 10 or fewer, or leave `use_gpu` off.
+To follow a long run in Seqera Platform, add `-with-tower` (with a `TOWER_ACCESS_TOKEN` in your
+environment), and `mdc` in the profiles at MDC, so a lost connection is retried for ~1 h instead
+of aborting the run.
 
 Validate before submitting — this catches bad paths and parameter types in seconds rather than after
 a queue wait:
@@ -308,6 +334,32 @@ a queue wait:
 ```bash
 nextflow run /path/to/histo -profile laptop -stub -params-file params.yml
 ```
+
+**Retries.** A task killed for memory or time runs again, up to twice (three times under
+`size_huge`), with its memory and time multiplied by the attempt, up to the `slurm` profile's cap
+(172 GB). A failed `sbatch` is retried in a fresh work directory; the original job may still run,
+so check `squeue` for a duplicate. "Retrying" lines in the log are not a failure.
+
+### `-resume` and the store
+
+Tasks that write a sample's store in place (e.g. `WRITE_SEGMENTATIONS`) are cached like any
+other. After a later run has changed the store, `-resume` back to earlier parameters reuses those
+tasks and does not restore the earlier store; nor does a Cellpose patch task find the projection
+a later run deleted ("projection removed by an earlier run"). Likewise, a store from a `use_he`
+run keeps its `he` when resumed without `use_he`. Rerun those samples without `-resume`.
+
+### GPU segmentation
+
+`use_gpu: true` gives each Cellpose and InstanSeg segmentation task, and each Nimbus and VirTues task, one GPU.
+With `-profile …,slurm,mdc` that is an A40 (`--gres=gpu:a40:1`): every A40 node has Ceph, and the
+sopa image cannot run on the V100s. At most 16 segmentation tasks per method run at once. Cellpose tasks get
+1 CPU and 8 GB on `size_tiny` and `size_small`, else 2 CPUs and 16 GB; InstanSeg tasks keep their
+CPU sizing. A task fails if CUDA is not usable in it, rather than running on CPU. Not on the Mac:
+Docker there has no GPU.
+
+InstanSeg on GPU takes at most 10 channels, until its GPU memory is measured
+([ROADMAP](https://github.com/CosciaLab/histo/blob/dev/ROADMAP.md)). A run with more, named in `instanseg_channels` or taken from a marker
+sheet, stops at startup: name 10 or fewer, or leave `use_gpu` off.
 
 ### Nimbus
 
@@ -359,6 +411,47 @@ segmentation method. Output is in
   a slide with no tissue at all stops with a message naming it.
 - The weights (`sp32`) are CC BY-NC 4.0.
 
+### Hematoxylin and eosin
+
+`use_he: true` registers each sample's H&E, stained on the same section after the mIF cycles, to
+the mIF and adds it to the store as image `he`, on the mIF pixel grid. Output is in
+[output.md](https://github.com/CosciaLab/histo/blob/dev/docs/output.md#the-he-image).
+
+- Required, or the run stops at startup: `use_preprocessing`, `pixel_size`, and exactly one `HE`
+  row per sample (see [Inputs](#inputs)). With `preprocessing_only` the H&E is skipped, with a warning.
+- The H&E is one `.czi` per slide with a single scene: RGB 8-bit brightfield, square pixels, and a
+  pixel size in its metadata. Anything else stops the run at `HE_DESCRIBE`, saying what is wrong.
+- Registration matches the H&E's hematoxylin to the mIF's DNA: the `dna` channel of the last cycle,
+  the closest in time to the H&E stain. Every `dna` row needs its `cycle_number`.
+- `he_margin_um` (default 500): H&E kept around each core, or around the whole mIF image, when
+  cropping it for registration.
+- The H&E is first placed on the whole slide (rotation and mirror from nuclei density), then VALIS
+  refines it per image on 1000 px images (rigid, which keeps the placement) and 4000 px images
+  (non-rigid). A whole slide also gets micro registration, at the coarser of the two pixel sizes;
+  TMA cores do not, as it made every tested core worse
+  ([VALIS #253](https://github.com/MathOnco/valis/issues/253)).
+- The warped H&E uses the finest stage that finished. A registration that fails keeps the stages
+  it finished (on a whole slide, non-rigid if micro fails); a killed task is retried twice, then
+  ignored: the Nextflow log shows the error as ignored, the run completes, and that image follows
+  the placement only. The QC report's H&E tab names the stage used. Other H&E steps stop the run on
+  error, like any step.
+- A core whose box maps outside the H&E gets a one-pixel crop (`"outside_he": true` in
+  `crop.json`), a failed registration and a white `he`: the placement is wrong, or that core is not
+  on the H&E. There is no manual placement override; judge an ambiguous placement by its picture.
+- `HE_REGISTER` resources follow the `size_*` profile, for a TMA core or a whole slide. Measured: a
+  TMA core about 1.5 min and 5 GB; a 4.5 × 5 mm whole-slide subset with micro about 14 min and
+  16 GB. `size_huge` asks 256 GB for a whole slide, above the `slurm` profile's 172 GB cap, so a
+  large slide may fall back to the placement unless you raise the memory in a `-c` config for a
+  large-memory partition.
+- `HE_WARP` needs scratch disk for about twice the `he` element: level 0 of a whole slide's `he` is
+  about 100 GB uncompressed. Mind the quota of the work directory.
+- QC only reports: GrandQC artefacts and registration indicators never stop a run. Only landmarks
+  drawn by hand measure accuracy: `tools/he_landmark_error.py`, on the published mIF image and
+  `he/{sample}.ome.tif` (see
+  [output.md](https://github.com/CosciaLab/histo/blob/dev/docs/output.md#hematoxylin-and-eosin)).
+- Needs the VALIS and GrandQC images, and Bio-Formats' (`bftools`, `bioformats2raw`, `raw2ometiff`); see
+  [Staging images](#staging-images-into-the-shared-cache).
+
 ### Fetching images
 
 On a well-connected Linux machine:
@@ -398,9 +491,12 @@ ls "$NXF_SINGULARITY_CACHEDIR"
 rsync -av --ignore-existing ~/histo-download/singularity-images/ "$NXF_SINGULARITY_CACHEDIR/"
 ```
 
-Our own images (`docker.io/josenimo/sopa:2.3.0-1`, `docker.io/josenimo/nimbus:0.0.5`,
-`docker.io/josenimo/virtues:d2c25e1-2`) are staged the same way. The Nimbus image is needed for
-`use_nimbus` and the VirTues image for `use_virtues`; each has its weights inside.
+Our own images (`docker.io/josenimo/sopa:2.3.0-1`, `docker.io/josenimo/ashlar:1.22.2`,
+`docker.io/josenimo/nimbus:0.0.5`, `docker.io/josenimo/virtues:d2c25e1-2`, `ghcr.io/josenimo/valis`
+(1.2.2, by digest; see `containers.tsv`), `docker.io/josenimo/grandqc:002688d-2`) are staged the same
+way. The Ashlar image is needed by every run with `use_preprocessing`, the Nimbus image for
+`use_nimbus`, the VirTues image for `use_virtues`, and the VALIS and GrandQC images for `use_he`;
+the model images have their weights inside.
 
 To build one SIF yourself, from a registry or a `docker save` tar, submit
 `tools/build_sif.sbatch` after sourcing the histo `setup.sh`. It builds straight into

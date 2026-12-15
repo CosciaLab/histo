@@ -64,9 +64,9 @@ nextflow_pipeline {
                 { assert names("ASHLAR").size() == 1 },
                 { assert names("BASICPY").size() == 3 },
 
-                // More than one patch, so boundary resolution is exercised.
-                { assert names("SEGMENT_PATCH_CELLPOSE").size() > 1 },
-                { assert names("SEGMENT_PATCH_INSTANSEG").size() > 1 },
+                // Patches come in batches of patches_per_task, so one task may hold them all.
+                { assert names("SEGMENT_PATCHES_CELLPOSE").size() >= 1 },
+                { assert names("SEGMENT_PATCHES_INSTANSEG").size() >= 1 },
                 { assert names("LINK_COMPARTMENTS").size() == 2 },
                 { assert names("WRITE_SEGMENTATIONS").size() == 1 },
 
@@ -116,7 +116,7 @@ nextflow_pipeline {
                 { assert path("$outputDir/pipeline_info/histo_software_versions.yml").text.contains('SET_CHANNEL_NAMES') },
                 { assert path("$outputDir/pipeline_info/histo_software_versions.yml").text.contains('AGGREGATE') },
 
-                { assert path("$outputDir/pipeline_info/histo_software_versions.yml").text.contains('SEGMENT_PATCH_INSTANSEG') },
+                { assert path("$outputDir/pipeline_info/histo_software_versions.yml").text.contains('SEGMENT_PATCHES_INSTANSEG') },
 
                 { assert cells.every { _m, n -> n > 0 } },
                 { assert cells.every { m, n -> baseline[m] == null || (n > baseline[m] * 0.98 && n < baseline[m] * 1.02) } },

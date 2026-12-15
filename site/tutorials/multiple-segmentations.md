@@ -67,8 +67,8 @@ patch_width_pixel: 1500
 - [`segment_nuclei`](../inputs/parameters-full.md#segment_nuclei) adds nuclei to the cells.
   Each nucleus is then [linked](../modules/linking.md) to its cell, and the cytoplasm is the cell
   minus its nuclei.
-- With 1500-pixel patches, 3 × 2 patches, two methods and two targets: 24 segmentation tasks.
-  Each InstanSeg cell task asks for about 16 GB of memory (12 channels).
+- With 1500-pixel patches the image is 3 × 2 patches, all segmented in one task per method and
+  target: 4 segmentation tasks. Each InstanSeg cell task asks for about 16 GB of memory (12 channels).
 
 % source: docs/usage.md#two-channel-segmentation-use-projection
 % source: tests/exemplar_data/markers_exemplar001.csv
@@ -78,7 +78,7 @@ patch_width_pixel: 1500
 ## Run
 
 ```bash
-nextflow run CosciaLab/histo -r v3.2.0 \
+nextflow run CosciaLab/histo -r v4.0.0 \
     -profile singularity,size_small,slurm \
     -params-file params.yml
 ```
@@ -123,8 +123,9 @@ and, in the layers, over the nucleus and the cytoplasm. See
    column of the marker sheet. See [Many markers](../inputs/parameters.md#many-markers-with-cellpose).
 2. `qc/exemplar-001_comparison.html`: cell counts, median areas, and the share of cells both
    methods agree on, with both outlines on the same crops.
-3. "Linking" in each method's report: cells by number of nuclei, nuclei linked to no cell, and
-   cells their nucleus fills completely (no cytoplasm). See [The QC report](../outputs/reports.md#the-qc-report).
+3. "Nuclei per cell" in each method's Features tab: cells by number of nuclei, nuclei linked to
+   no cell, and cells their nucleus fills completely (no cytoplasm). See
+   [The QC report](../outputs/reports.md#the-qc-report).
 4. Both sets of outlines over the image; see [Viewers](../outputs/reports.md#viewers).
 
 % source: docs/usage.md#two-channel-segmentation-use-projection

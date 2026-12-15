@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Fake sbatch for tests/fake_slurm/run.sh: runs the job here and can lose one reply, as SLURM did on test17.
+set -euo pipefail
+
+script=$1
+name=$(sed -n 's/^#SBATCH -J //p' "$script")
+
+# Detached in every case: SLURM had accepted the job even when the reply timed out.
+nohup bash "$script" </dev/null >/dev/null 2>&1 &
+
+# noclobber makes the state file a lock: only the first matching job ever fails.
+if [[ $name =~ ${FAKE_SBATCH_FAIL:?} ]] && (set -C; echo "$name" >"${FAKE_SLURM_STATE:?}/failed") 2>/dev/null; then
+    echo "sbatch: error: Batch job submission failed: Socket timed out on send/recv operation" >&2
+    exit 1
+fi
+echo "Submitted batch job $!"

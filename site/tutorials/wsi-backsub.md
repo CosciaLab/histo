@@ -81,8 +81,6 @@ use_backsub: true
 
 use_cellpose: true
 cellpose_channels: "CD45 DNA_1"
-
-patch_width_pixel: 8000
 ```
 
 - [`use_backsub`](../inputs/parameters-full.md#use_backsub) turns subtraction on. See
@@ -90,17 +88,19 @@ patch_width_pixel: 8000
 - [`cellpose_channels`](../inputs/parameters-full.md#cellpose_channels) gives
   [Cellpose](../modules/cellpose.md) one membrane marker and the DNA stain, nuclear stain last.
   A channel that `remove` drops cannot be used here; the run stops at the start if it is.
-- `patch_width_pixel: 8000` assumes a stitched image of about 100 000 × 60 000 pixels: about 100
-  patches. See [Patch size](../inputs/parameters.md#patch-size).
+- The patch size stays at its default, 2000 px: a stitched image of about 100 000 × 60 000 pixels
+  gives about 1500 patches, segmented in about 47 parallel jobs. See
+  [Patch size](../inputs/parameters.md#patch-size).
 
 % source: docs/usage.md#parameters
 % source: docs/usage.md#choosing-patch-width-pixel
+% source: nextflow_schema.json:241-267
 % source: site/modules/cellpose.md
 
 ## Run
 
 ```bash
-nextflow run CosciaLab/histo -r v3.2.0 \
+nextflow run CosciaLab/histo -r v4.0.0 \
     -profile singularity,size_medium,slurm \
     -params-file params.yml
 ```
@@ -143,11 +143,11 @@ Every file: [Outputs](../outputs/outputs.md).
 
 1. `preprocessing/background_subtraction/wsi01_backsub.csv`: the marker sheet everything after
    subtraction reads. The background channels are gone and `channel_number` is renumbered.
-2. "Zero pixels per channel" in [the QC report](../outputs/reports.md#the-qc-report), before
-   and after subtraction. Many zero pixels after means real signal was subtracted away.
+2. The Background tab of [the QC report](../outputs/reports.md#background): each subtracted
+   channel before and after. Many cells pushed to zero means real signal was subtracted away.
 3. `wsi01.ome.tif` beside `wsi01_backsub.ome.tif` in a viewer; see
    [Viewers](../outputs/reports.md#viewers).
-4. "Segmentation overlay" and "Cells per patch"; see
+4. "Segmentation overlay" and "Cells per patch" in the Segmentation tab; see
    [Common failures](../outputs/reports.md#common-failures).
 
 % source: docs/output.md#preprocessing

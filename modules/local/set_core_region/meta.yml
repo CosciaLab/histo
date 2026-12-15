@@ -1,0 +1,50 @@
+name: "set_core_region"
+description: Write a TMA core's region as region_of_interest in its SpatialData store, intersected with any tissue segmentation, so sopa segments only that core.
+keywords:
+  - tma
+  - spatialdata
+  - region of interest
+  - imaging
+tools:
+  - "spatialdata":
+      description: "SpatialData: an open and universal framework for processing spatial omics data. Its sopa image supplies geopandas and shapely."
+      homepage: "https://spatialdata.scverse.org"
+      documentation: "https://spatialdata.scverse.org"
+      tool_dev_url: "https://github.com/scverse/spatialdata"
+      licence:
+        - "BSD-3-Clause"
+      identifier: ""
+input:
+  - - meta:
+        type: map
+        description: |
+          Groovy Map containing core information
+          e.g. [ sample:'slide1_core3' ]
+    - sdata_path:
+        type: directory
+        description: SpatialData store of one core; mutated in place
+        pattern: "*.zarr"
+    - region:
+        type: file
+        description: CORE_REGIONS output for this core, polygons in crop pixels
+        pattern: "*_region.json"
+output:
+  sdata:
+    - - meta:
+          type: map
+          description: |
+            Groovy Map containing core information
+            e.g. [ sample:'slide1_core3' ]
+      - sdata_path:
+          type: directory
+          description: The same store, with region_of_interest written
+          pattern: "*.zarr"
+  versions:
+    - versions.yml:
+        type: file
+        description: File containing software versions
+        pattern: "versions.yml"
+authors:
+  - "@josenimo"
+maintainers:
+  - "@josenimo"

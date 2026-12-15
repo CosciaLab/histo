@@ -75,7 +75,7 @@ names; those are added later, in the [SpatialData store](spatialdata.md). See
 
 ## When stitching looks wrong
 
-Open the "Stitching and registration" section of the [QC report](../outputs/reports.md#the-qc-report)
+Open the Preprocessing tab of the [QC report](../outputs/reports.md#preprocessing)
 (the slide report on a TMA), then `preprocessing/registration/{sample}_ashlar_qc/`: the PDF report
 with per-tile maps, and `overlay_cycleN.jpg`, cycle 1 in magenta over a later cycle in green.
 
@@ -99,8 +99,9 @@ To try a change quickly:
 4. When it looks right, remove `preprocessing_only` and run again with `-resume`; the stitched
    image is reused.
 
-Keep `-c` on a `dna` channel in every cycle, or the run stops at startup. Do not pass
-`--qc-output` or `--report`: the pipeline adds them.
+Keep `-c` on a `dna` channel in every cycle, or the run stops at startup. Do not pass `-o`,
+`--jobs`, `--fixed-uuid`, `--qc-output` or `--report`: the pipeline adds them (`--jobs` is the
+task's CPUs).
 
 % source: site/how-to/fix-stitching.md (removed)
 % source: workflows/histo.nf:66-67
@@ -128,8 +129,8 @@ cycle on its own last channel, and the machine-readable quality report.
 
 - The Ashlar paper: [@doi:10.1093/bioinformatics/btac544].
 - [Ashlar documentation](https://labsyspharm.github.io/ashlar/).
-- The build this pipeline runs: [josenimo/ashlar](https://github.com/josenimo/ashlar), branch
-  `histo-qc`.
+- The build this pipeline runs: [josenimo/ashlar](https://github.com/josenimo/ashlar), tag
+  `v1.22.2+histo`.
 
 Version used:
 

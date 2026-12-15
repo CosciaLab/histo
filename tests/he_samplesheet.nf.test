@@ -1,0 +1,98 @@
+// An IF_or_HE = HE row is read by the real schema and kept out of the cycle channels. -stub: wiring only.
+// -profile laptop puts tests/stub_bin on PATH for the ashlar eval() version shim.
+
+nextflow_pipeline {
+
+    name "H&E samplesheet row"
+    script "../main.nf"
+    profile "laptop"
+    options "-stub"
+    tag "stub"
+    tag "pipeline"
+
+    test("an HE row does not become a cycle") {
+
+        when {
+            // Absolute paths, since nf-test launches from its own directory.
+            def data = "$baseDir/tests/stub_data"
+            def sheet = new File("$outputDir", "samplesheet.csv")
+            sheet.parentFile.mkdirs()
+            sheet.text = "sample,IF_or_HE,cycle_number,image_tiles,marker_sheet\n" +
+                "testsample,IF,1,${data}/cycle01.ome.tiff,${data}/markers.csv\n" +
+                "testsample,,2,${data}/cycle02.ome.tiff,${data}/markers.csv\n" +
+                "testsample,HE,,${data}/cycle01.ome.tiff,\n"
+
+            params {
+                outdir = "$outputDir"
+                input = sheet.path
+                preprocessing_only = true
+                use_he = true
+                pixel_size = 0.5
+            }
+        }
+
+        then {
+            def ran = workflow.trace.succeeded().collect { it.name }
+            def names = { proc -> ran.findAll { it.contains(proc) } }
+
+            assertAll(
+                { assert workflow.success },
+                { assert names("BASICPY").size() == 2 },
+                { assert names("ASHLAR").size() == 1 },
+            )
+        }
+    }
+
+    // A misplaced if/else once also reported "Missing required field(s): IF_or_HE" for IF rows.
+    test("an IF row without cycle_number names that field (no IF_or_HE column)") {
+
+        when {
+            def data = "$baseDir/tests/stub_data"
+            def sheet = new File("$outputDir", "samplesheet.csv")
+            sheet.parentFile.mkdirs()
+            sheet.text = "sample,image_tiles,marker_sheet\n" +
+                "testsample,${data}/cycle01.ome.tiff,${data}/markers.csv\n"
+
+            params {
+                outdir = "$outputDir"
+                input = sheet.path
+                preprocessing_only = true
+            }
+        }
+
+        then {
+            assertAll(
+                { assert workflow.failed },
+                { assert workflow.stderr.any { it.contains("Missing required field(s): cycle_number") } },
+                { assert workflow.stderr.any { it.contains("required unless IF_or_HE is HE") } },
+                { assert !workflow.stderr.any { it.contains("field(s): IF_or_HE") } }
+            )
+        }
+    }
+
+    test("an IF row without cycle_number names that field (IF_or_HE = IF)") {
+
+        when {
+            def data = "$baseDir/tests/stub_data"
+            def sheet = new File("$outputDir", "samplesheet.csv")
+            sheet.parentFile.mkdirs()
+            sheet.text = "sample,IF_or_HE,cycle_number,image_tiles,marker_sheet\n" +
+                "testsample,IF,,${data}/cycle01.ome.tiff,${data}/markers.csv\n"
+
+            params {
+                outdir = "$outputDir"
+                input = sheet.path
+                preprocessing_only = true
+            }
+        }
+
+        then {
+            assertAll(
+                { assert workflow.failed },
+                { assert workflow.stderr.any { it.contains("Missing required field(s): cycle_number") } },
+                { assert workflow.stderr.any { it.contains("required unless IF_or_HE is HE") } },
+                { assert !workflow.stderr.any { it.contains("field(s): IF_or_HE") } }
+            )
+        }
+    }
+}

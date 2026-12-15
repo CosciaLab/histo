@@ -1,5 +1,5 @@
-name: "segment_patch"
-description: Segment one image patch of a SpatialData store with one segmentation spec (Cellpose or InstanSeg), through sopa's Python API.
+name: "segment_patches"
+description: Segment a batch of image patches of a SpatialData store with one segmentation spec (Cellpose or InstanSeg), through sopa's Python API, loading the model once.
 keywords:
   - segmentation
   - cellpose
@@ -48,12 +48,14 @@ input:
         description: |
           One segmentation spec from segmentationSpecs (modules/local/utils.nf)
           e.g. [ name:'cellpose_cells', method:'cellpose', target:'cells', image:'full', channels:[...] ]
-    - index:
+    - indices:
+        type: list
+        description: |
+          Consecutive indices of the patches to segment, one batch from patchBatches (modules/local/utils.nf)
+          e.g. [ 0, 1, 2 ]
+    - n_batches:
         type: integer
-        description: Index of the patch to segment
-    - n_patches:
-        type: integer
-        description: Number of patches in the store, passed through for grouping
+        description: Number of batches for this store and spec, passed through for grouping
 output:
   # main.nf declares no emit names: outputs are positional, in this order.
   parquet:
@@ -65,13 +67,15 @@ output:
       - spec:
           type: map
           description: The segmentation spec, passed through
-      - ${index}.parquet:
+      - "*.parquet":
           type: file
-          description: Polygons found in this patch, in image pixel coordinates
+          description: |
+            One {index}.parquet per patch of the batch: the polygons found in it, in image pixel
+            coordinates. Empty for a patch sopa skips. A batch of one emits a single file, not a list.
           pattern: "*.parquet"
-      - n_patches:
+      - n_batches:
           type: integer
-          description: Number of patches in the store, passed through
+          description: Number of batches for this store and spec, passed through
   versions:
     - versions.yml:
         type: file

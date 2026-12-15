@@ -29,6 +29,24 @@ could merge 78 of 80 cores and exit 0.
 **Elements are named `{core_id}__{original}`**, skipping the prefix if already present. The
 double underscore is because core IDs contain single ones.
 
+### TMA core regions
+
+**Each core is segmented only in its own region, not its whole crop.** On `P06E05_TMA1` (v9)
+every one of 68 crops held another core, so cells were counted twice. Cores there are 1.18
+diameters (D) apart centre to centre, so no square crop holds a whole core and excludes its
+neighbours on every core; crop size alone cannot fix it. Regions are the sweep's core labels
+(Coreograph's own core mask with `coreograph_args`) grown by D/2, each pixel to the nearest
+core, so they are disjoint by construction. `SET_CORE_REGION` writes one as `region_of_interest`,
+which sopa's patching already honours.
+
+**Missing cores weigh three times in the sweep score.** Unweighted, v9 chose k=7: neighbours
+merged into blobs (68 of 78 cores) and Coreograph sized crops from the 99th-percentile blob,
+3.07 D. The weighted score picks k=6 (79 cores) and crops of 2.0 D.
+
+**The buffer is chosen, not fixed:** crops hold 95 % of regions whole, capped at 2 D, and cores
+the crop still cuts are named in `{slide}_core_regions.json` and in a run-log warning pointing at
+`{slide}_core_regions.png`.
+
 ## Channel names
 
 Ashlar writes no marker names, backsub writes them, Coreograph drops them. sopa then reads the
@@ -92,12 +110,13 @@ one exemplar core, 2 channels peaked at 15 GB and 37 at 130 GB. See `instansegMe
 
 **Size profiles are one file**, `conf/sizes.config`, with its own `profiles` scope.
 
-**Tiled segmentation is not scaled by size profile on CPU.** Its cost follows `patch_width_pixel`.
-GPU tasks are, as a stopgap: larger slides usually get larger patches. A tile-size benchmark
-replaces both (ROADMAP).
+**Tiled segmentation is not scaled by size profile on CPU.** A task's cost follows
+`patch_width_pixel` and `patches_per_task`, not the slide. Cellpose's GPU tasks are: tiny and small
+slides ask for 1 CPU and 8 GB, an unmeasured guess until a tile-size benchmark replaces both
+(ROADMAP).
 
 **GPU through one switch, `use_gpu`.** It sets Nextflow's `accelerator` on Cellpose and InstanSeg
-patch tasks, and `SEGMENT_PATCH` derives the device from it, so the two cannot disagree. InstanSeg
+patch tasks, and `SEGMENT_PATCHES` derives the device from it, so the two cannot disagree. InstanSeg
 on GPU is capped at 10 channels, checked at startup, until its GPU memory is measured (ROADMAP).
 The SLURM executor ignores `accelerator`, so `slurm` and `mdc` translate it into `--gres`. MDC asks
 for A40s: the sopa image's CUDA 13 has no V100 kernels, and only A40 nodes have Ceph. A CUDA check
@@ -119,8 +138,17 @@ blur and equalise InstanSeg's input.
 writers race on its root metadata: last writer wins, silently. So patch, resolve, link and
 aggregate tasks read the store and write files; `WRITE_SEGMENTATIONS` alone writes them in.
 
+**One task per batch of patches, not per patch.** A per-patch GPU job spent ~18.5 s on fixed
+overhead against 8–20 s of compute, and one slide needed ~7,500 jobs (test17). A task now segments
+`patches_per_task` consecutive patches (default 32) with the model loaded once: a TMA core (≤ 28
+patches) is one task per spec, a whole slide ⌈patches / 32⌉. Time grows with the batch; memory
+does not, as one patch is in memory at a time. `patches_per_task: 1` gives one task per patch.
+
+**Per-patch parquets stay.** Each batch still writes `{index}.parquet` per patch, so `RESOLVE`
+gets the same files, sorted by patch index, as before batching, and cell ids do not change.
+
 **An explicit image key.** sopa's CLI segments the image named by `cell_segmentation_image`,
-which two methods on two images cannot share. `segment_patch.py` passes `image_key` to
+which two methods on two images cannot share. `segment_patches.py` passes `image_key` to
 `StainingSegmentation` instead of flipping the attribute. Ids are built on the attribute's image,
 so a method's cells and nuclei share a prefix whatever image each segmented.
 
@@ -295,7 +323,7 @@ whole, so medians and SDs are exact and `tile_size` does not change results.
 is `mean,median,std`.** No benchmark ranks statistics for phenotyping, and the mean is the
 baseline. `q99` is not offered: in a 50 px cell it is the max. Min is mostly background and max
 a hot pixel or a bright neighbour, so both are QC signals, opt-in. `mean` is required, as QC
-clusters on it.
+reads it.
 
 **Morphology is computed on the polygons**, exactly, with no raster. Circularity depends on how
 the polygon was made (sopa smooths) and is unstable below ~30 px², so compare it within one
@@ -304,6 +332,82 @@ method only.
 **Pixel units.** Areas and lengths are px and px², as `area` was. Pixel size in the Zarr is
 deferred (ROADMAP).
 
+## QC report
+
+**Observations, no verdicts.** The report and its JSON set no thresholds and return no exit code:
+thresholds need more than one dataset behind them. A ✗ row is a failed check, not a failed run.
+
+**One tab per step, one module per tab.** The report was one long page that missed steps. On a TMA
+the slide report is the entry point and links each core's report and back. Both reports render
+the same `bin/qc_html/` tab code. One slide page embedding every core was rejected: a 68-core TMA
+would be hundreds of MB.
+
+**Metrics apart from images.** `QC_METRICS` writes the JSON contract in seconds; `QC_IMAGES` draws
+the pictures in minutes and can be switched off (`use_qc_images`). The JSON gains keys, never loses
+them.
+
+**Self-contained and under 20 MB.** No network, fonts or scripts from outside, so a report can be
+emailed. Images are JPEG; above 20 MB the largest are re-encoded smaller, never failed. Charts are
+inline SVG, not Plotly: Plotly is not in the sopa image and adds ~4 MB to every page.
+
+**An optional section records its error.** A picture or per-cell comparison that fails is written
+as `{"error": ...}` and shown in place; it never fails the run, since the metrics around it still
+hold.
+
+**No clustering.** Leiden clusters, the cluster tree and representative cells were removed: the
+clusters were not reproducible between seeds.
+
+## H&E
+
+**Warped pixels in the store, not a transform.** spatialdata 0.9 has no displacement-field
+transform (NGFF 0.6 defines one, but spatialdata only reads it), and an affine alone leaves
+overlays and annotations off by the non-rigid residual, silently. So `HE_WARP` moves the pixels
+once, and the native H&E is published beside the store.
+
+**Integer N.** `Scale(1/N)` with integer N and no translation puts N × N H&E pixels exactly in
+each mIF pixel, edges aligned (spatialdata centres pixel i at i + 0.5). A non-integer scale
+works, but extents no longer match the mIF. The H&E keeps its resolution; pyramid level 1 is on
+the mIF grid.
+
+**Fall back, never stop.** Runs are unattended and every store gets `he`. A failed VALIS run
+keeps the stages it finished and the warp uses the finest; a killed or crashed one is ignored
+after its retries and the core is warped through the coarse placement. The report names the
+stage used. An ambiguous placement is reported, not stopped on.
+
+**Rigid is the placement.** VALIS is given the placement as its rigid stage and does not refine
+it; non-rigid does the correction. The rigid map is checked against the placement.
+
+**Micro on whole slides only.** VALIS micro registration made every test15 core worse (automatic
+landmark median 0.3–0.5 µm non-rigid against 2.5–14 µm micro, VALIS 1.2.2; MathOnco/valis #253), and the
+finest-stage rule would have used it, so cores get none. A whole slide's non-rigid field spans the
+slide in 4000 px (about 5 µm per pixel at 20 mm), too coarse for cells, so it gets micro at the
+coarser of the two pixel sizes, as in Levente's runs. Images are 1000 px (rigid) and 4000 px (non-rigid) everywhere,
+also as in those runs. Unvalidated on a whole slide: hand landmarks decide.
+
+**DNA against hematoxylin.** VALIS registers the DNA channel against the H&E's hematoxylin
+(`valis.histo.Hematoxylin`: one fixed stain matrix, the crop's measured glass and hematoxylin
+ceiling), as Levente's runs, not against VALIS's default optical density of all stains with glass
+taken as 255. That default puts stroma and cytoplasm, which the DNA lacks, into the image, and a
+dim scan's glass (mDVP15: about 150) reads as stain. A crop with no stain to measure (no 20 µm
+block above OD 0.15 in every channel) keeps the default, recorded in `registration.json`.
+
+**Per core, on crops.** The mIF core boxes are mapped onto the H&E through one whole-slide
+placement; the H&E is not dearrayed. VALIS on a whole slide needed 256 GB and up to 24 h.
+
+**GrandQC only, descriptive.** Foundation models give embeddings, not artefact scores, and the
+strongest forbid redistributing weights. GrandQC segments tissue and artefacts, but was not
+validated on Zeiss scans or post-mIF H&E, so it never gates a run or drops a core. One QC tool
+for now; HistoQC later (ROADMAP). CC BY-NC-SA 4.0: its weights may sit in a private academic
+image, with attribution.
+
+**Levente's `valis_pipeline` (commit 6df4c18)** is adapted and credited in each script's
+header. His share was unavailable for much of the build, so the internals of placement,
+registration, its QC and the warp were redesigned from the spec; comparing them is on the ROADMAP.
+
+**VALIS from the lab's fork.** `josenimo/valis` carries our VALIS fixes in its source and builds
+the image (pinned by digest) that this pipeline and Levente's both use, instead of each patching
+VALIS at run time. Its `README.histo.md` lists the fixes.
+
 ## Containers
 
 **Nothing is pulled at run time.** A pull failing hours in wastes the run and the queue slot.
@@ -311,15 +415,39 @@ deferred (ROADMAP).
 
 **Ashlar runs from our own public image, `josenimo/ashlar`.** It is the only way to get
 rotation correction, per-cycle last-channel alignment and machine-readable stitching QC; none
-is in a bioconda release. The fork (`josenimo/ashlar`, branch `histo-qc`) merges upstream,
+is in a bioconda release. The fork (`josenimo/ashlar`, tag `v1.22.2+histo`) merges upstream,
 jmuhlich's `rotation-correction` and `qc-report`, and adds `--qc-output`. Its `Dockerfile` and
 pinned `docker/constraints.txt` are versioned there, so the image can be rebuilt.
+
+**Ashlar parallelises inside one task (1.22.2, `--jobs`).** It used 1 of 8 CPUs for 6–9 h per
+slide. Spawned workers read, correct and transform tiles; the main process blends and writes in
+the old order, so output equals 1.22.1. Splitting into align/assemble/merge processes was set
+aside: ~160 GB intermediates per slide and queue waits. `--fixed-uuid` writes an OME UUID from the
+output name, replacing the `sed` pass over the whole file. Spec:
+`docs/superpowers/specs/2026-12-10-ashlar-parallel-design.md`.
+Measured in test21: K79 2 h 17 m at 8 CPUs (5 h 50 m before), the K10a subset 9.6 min at 4
+(23 min), pixels and tile positions identical. CPUs stay 4, 8 and 16 by size: the subset gains
+15 % from 4 to 16, as writing and the pyramid stay serial.
+Image `docker.io/josenimo/ashlar:1.22.2` (amd64), digest
+`sha256:bd235a01ed41afa70966353ab589ca9efa60c0363653af7fb97253d3efd86580`, tag `v1.22.2+histo`.
 
 **Ashlar QC comes from Ashlar's own state, not its log.** No log line records a rejected pair
 or a discarded tile, so the fork dumps the aligners before writing the mosaic.
 
 **The cache check computes Nextflow's exact filename.** Matching on tool and version once
 reported an image as cached under another URI's name, and Nextflow still went to the network.
+
+## SLURM
+
+**A failed sbatch is retried, never resubmitted.** sbatch can report an error after SLURM has
+accepted the job (test17: `Socket timed out on send/recv operation`). Nextflow's resubmission
+reruns `sbatch` in the same work dir, so two jobs share it. `executor.retry.maxAttempts = 1`
+turns resubmission off; `errorStrategy` retries the failure as a new attempt in a fresh work
+dir, with resources scaled as on any retry. The orphan job still runs in the old dir. Any task
+that writes into a store in place (e.g. `ADD_HE`, sopa's in-place steps) can race its retry on
+the same Zarr; resubmission raced the same way (ROADMAP, Known limitations).
+`maxRetries` is 2 so that a submission retry leaves one for a resource kill. Bash `-C` stays:
+it made the twin job fail loudly instead of overwriting the other job's files.
 
 ## Testing
 

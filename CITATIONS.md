@@ -43,8 +43,8 @@ Both are MIT licensed. This pipeline would not exist without them.
 
   > Muhlich JL, Chen YA, Yapp C, Russell D, Santagata S, Sorger PK. Stitching and registering highly multiplexed whole-slide images of tissues and tumors using ASHLAR. Bioinformatics. 2022 Sep 30;38(19):4613-4621. doi: 10.1093/bioinformatics/btac544.
 
-  The pipeline runs a fork, [josenimo/ashlar](https://github.com/josenimo/ashlar) (branch
-  `histo-qc`), which adds rotation correction and machine-readable QC; cite the paper above.
+  The pipeline runs a fork, [josenimo/ashlar](https://github.com/josenimo/ashlar) (tag
+  `v1.22.2+histo`), which adds rotation correction, machine-readable QC and parallel stitching; cite the paper above.
 
 - [background_subtraction](https://github.com/SchapiroLabor/Background_subtraction) — pixel-level
   background subtraction, from the Schapiro Lab
@@ -96,22 +96,32 @@ Both are MIT licensed. This pipeline would not exist without them.
 
   > Virshup I, Rybakov S, Theis FJ, Angerer P, Wolf FA. bioRxiv 2021.12.16.473007; doi: https://doi.org/10.1101/2021.12.16.473007
 
-- [Scanpy](https://github.com/theislab/scanpy). The QC report's clustering is `sc.tl.leiden`.
+## H&E, under `use_he`
 
-  > Wolf F, Angerer P, Theis F. SCANPY: large-scale single-cell gene expression data analysis. Genome Biol 19, 15 (2018). doi: https://doi.org/10.1186/s13059-017-1382-0
+- [VALIS](https://doi.org/10.1038/s41467-023-40218-9) — non-rigid and (whole-slide) micro registration of the
+  H&E to the mIF
 
-- [Leiden](https://www.nature.com/articles/s41598-019-41695-z). The community-detection algorithm
-  behind the QC report's clusters. The report presents them as a summary of staining rather than
-  as cell types, because seed-to-seed agreement on the one slide measured so far peaked at 0.596
-  adjusted Rand.
+  > Gatenbee CR, Baker AM, Prabhakaran S, et al. Virtual alignment of pathology image series for multi-gigapixel whole slide images. Nat Commun 14, 4502 (2023). https://doi.org/10.1038/s41467-023-40218-9
 
-  > Traag VA, Waltman L, van Eck NJ. From Louvain to Leiden: guaranteeing well-connected communities. Sci Rep 9, 5233 (2019). https://doi.org/10.1038/s41598-019-41695-z
+- [GrandQC](https://doi.org/10.1038/s41467-024-54769-y) — tissue and artefact segmentation of the H&E
 
-- [python-igraph](https://igraph.org/). The Leiden implementation actually called.
-  `bin/qc_images.py` passes `flavor="igraph"` to `sc.tl.leiden`, so the clustering runs through
-  igraph's own implementation rather than through leidenalg, which is not a sopa dependency.
+  > Weng Z, Seper A, Pryalukhin A, et al. GrandQC: a comprehensive solution to quality control problem in digital pathology. Nat Commun 15, 10685 (2024). https://doi.org/10.1038/s41467-024-54769-y
 
-  > Csardi G, Nepusz T. The igraph software package for complex network research. InterJournal, Complex Systems, 1695 (2006). https://igraph.org
+  Code and artefact weights are CC BY-NC-SA 4.0, the tissue weights CC BY-NC 4.0: non-commercial
+  use only. [GrandQC on GitHub](https://github.com/cpath-ukk/grandqc).
+
+- [Bio-Formats](https://doi.org/10.1083/jcb.201004104) — reading the `.czi`, through `showinf`
+  (bftools), [bioformats2raw](https://github.com/glencoesoftware/bioformats2raw) and
+  [raw2ometiff](https://github.com/glencoesoftware/raw2ometiff) from Glencoe Software
+
+  > Linkert M, Rueden CT, Allan C, et al. Metadata matters: access to image data in the real world. J Cell Biol 189(5), 777–782 (2010). https://doi.org/10.1083/jcb.201004104
+
+- [josenimo/valis](https://github.com/josenimo/valis) — the lab's VALIS 1.2.2 fork and image: fixes
+  and `valis.histo`, partly from valis_pipeline
+
+- valis_pipeline — the placement, registration, QC and warp scripts are adapted from it
+
+  > Levente Temesvári-Nagy, master's student in the Coscia Lab. valis_pipeline, commit 6df4c18. Unpublished, internal.
 
 ## Software packaging and containerisation
 

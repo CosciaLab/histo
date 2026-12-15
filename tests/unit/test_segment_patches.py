@@ -1,12 +1,15 @@
-"""Tests for bin/segment_patch.py: the image element a spec names and sopa's CLI defaults."""
+"""Tests for bin/segment_patches.py: the image element a spec names, sopa's CLI defaults, the patch loop."""
+
+from pathlib import Path
 
 import pytest
-from segment_patch import (
+from segment_patches import (
     check_weights,
     image_key_for,
     method_arguments,
     require_image,
     segmentation_arguments,
+    write_patches,
 )
 
 
@@ -142,3 +145,26 @@ def test_weights_present_or_path_pass(tmp_path):
 def test_unset_models_dir_fails_for_a_name():
     with pytest.raises(ValueError, match="CELLPOSE_LOCAL_MODELS_PATH is not set"):
         check_weights("cpsam_v2", None)
+
+
+class FakeSegmentation:
+    def __init__(self, skip=()):
+        self.calls, self.skip = [], set(skip)
+
+    def write_patch_cells(self, tmp, i):
+        self.calls.append(i)
+        if i not in self.skip:
+            (Path(tmp) / f"{i}.parquet").write_bytes(b"x")
+
+
+def test_write_patches_writes_each_index_in_order(tmp_path):
+    seg = FakeSegmentation()
+    out = write_patches(seg, [4, 5, 6], tmp_path)
+    assert seg.calls == [4, 5, 6]
+    assert [p.name for p in out] == ["4.parquet", "5.parquet", "6.parquet"]
+    assert all(p.parent == tmp_path for p in out)
+
+
+def test_write_patches_names_a_missing_patch(tmp_path):
+    with pytest.raises(ValueError, match="patch 5"):
+        write_patches(FakeSegmentation(skip={5}), [4, 5, 6], tmp_path)

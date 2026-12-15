@@ -1,0 +1,63 @@
+name: "he_qc"
+description: |
+  Segment tissue and artefacts (folds, dark spots and foreign objects, pen, air bubbles and slide
+  edge, out of focus) on an H&E with GrandQC, on CPU, and report each class as a percentage of
+  tissue area. Descriptive only: nothing is filtered and the run never stops on it.
+  GrandQC is distributed under a non-commercial licence (code and artefact weights CC BY-NC-SA 4.0,
+  tissue weights CC BY-NC 4.0); use is subject to its terms, https://github.com/cpath-ukk/grandqc/blob/main/LICENSE.
+  Cite: Weng Z. et al. "GrandQC: a comprehensive solution to quality control problem in digital
+  pathology", Nature Communications 15, 10685 (2024), https://doi.org/10.1038/s41467-024-54769-y.
+keywords:
+  - h&e
+  - quality control
+  - artefacts
+  - grandqc
+tools:
+  - "grandqc":
+      description: "Tissue and multi-class artefact segmentation for H&E whole-slide images"
+      homepage: "https://github.com/cpath-ukk/grandqc"
+      documentation: "https://github.com/cpath-ukk/grandqc"
+      tool_dev_url: "https://github.com/cpath-ukk/grandqc"
+      doi: "10.1038/s41467-024-54769-y"
+      licence:
+        - "CC-BY-NC-SA-4.0"
+        - "CC-BY-NC-4.0"
+      identifier: ""
+input:
+  - - meta:
+        type: map
+        description: |
+          Groovy Map containing sample information
+          e.g. [ id:'sample1' ]
+    - ome_tif:
+        type: file
+        description: Pyramidal RGB H&E OME-TIFF
+        pattern: "*.{ome.tif,ome.tiff}"
+    - he_frame_json:
+        type: file
+        description: he_frame.json from HE_DESCRIBE (um_per_px, series_index, levels)
+        pattern: "he_frame.json"
+output:
+  qc:
+    - - meta:
+          type: map
+          description: |
+            Groovy Map containing sample information
+            e.g. [ id:'sample1' ]
+      - he_qc:
+          type: directory
+          description: |
+            he_qc.json (level_used, level_um, model_mpp, tissue_fraction and per class index, name,
+            area_percent_of_tissue, null without tissue; tissue is classes 1-6), mask.png (class index at model_mpp µm/px:
+            1 tissue, 2 fold, 3 dark spot / foreign object, 4 pen, 5 air bubble / slide edge,
+            6 out of focus, 7 background) and overlay.jpg (at most 2000 px on the long side)
+          pattern: "he_qc"
+  versions:
+    - versions.yml:
+        type: file
+        description: File containing software versions
+        pattern: "versions.yml"
+authors:
+  - "@josenimo"
+maintainers:
+  - "@josenimo"

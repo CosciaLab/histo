@@ -117,15 +117,16 @@ pixel_size: 0.65
 
 - `input`: the samplesheet from step 3.
 - `outdir`: where the results go. The folder is created for you.
-- For a slide larger than a few mm, also set `patch_width_pixel`; see
-  [patch size](../inputs/parameters.md#patch-size).
+- `patch_width_pixel` can stay at its default for any image size, unless InstanSeg needs less
+  memory; see [patch size](../inputs/parameters.md#patch-size).
 
 Other choices, such as Cellpose instead, nuclei as well as cells, or a TMA:
 [Parameters](../inputs/parameters.md).
 
 % source: docs/usage.md#parameters
 % source: docs/usage.md#choosing-patch-width-pixel
-% source: modules/local/utils.nf:196-201
+% source: modules/local/utils.nf:196-207
+% source: modules/local/utils.nf:221-226
 
 ## 6. Start the run
 
@@ -135,7 +136,7 @@ keeps going when you log out:
 ```bash
 cd /path/to/my/working/folder
 tmux new -s histo
-nextflow run CosciaLab/histo -r v3.2.0 \
+nextflow run CosciaLab/histo -r v4.0.0 \
     -profile singularity,size_small,slurm \
     -params-file params.yml
 ```
@@ -143,7 +144,7 @@ nextflow run CosciaLab/histo -r v3.2.0 \
 What each part means:
 
 - `nextflow run CosciaLab/histo`: run this pipeline.
-- `-r v3.2.0`: this version of it, so a rerun next year gives the same result.
+- `-r v4.0.0`: this version of it, so a rerun next year gives the same result.
 - `-profile singularity,size_small,slurm`: run the software in Singularity containers, ask for
   resources sized for images up to about 50 GB, and send each step to the cluster's queue. See
   [Profiles](usage-guide.md#profiles); at the MDC add `mdc`.
@@ -197,7 +198,8 @@ A finished run is not yet a run that worked: the pipeline never fails on bad qua
 this order:
 
 1. **The QC report**, `qc/{sample}_instanseg_qc_report.html`. Open it in any browser. Start with
-   "Stitching and registration", then the segmentation overlay. What each section means:
+   the Preprocessing tab ("Stitching and registration"), then the Segmentation tab's overlay.
+   What each tab means:
    [Reports](../outputs/reports.md#the-qc-report).
 2. **The stitched image**, `preprocessing/registration/{sample}.ome.tif`, in QuPath or napari.
 3. **The cells over the image**, in the store `{sample}.zarr`. See

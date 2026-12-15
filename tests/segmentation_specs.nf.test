@@ -120,7 +120,7 @@ nextflow_function {
         }
     }
 
-    // The *_kwargs text is parsed and merged by segment_patch.py, not here.
+    // The *_kwargs text is parsed and merged by segment_patches.py, not here.
     test("Cellpose method_kwargs: diameter 30, nulls dropped, free-form kwargs kept as text") {
         when {
             function {
@@ -135,6 +135,22 @@ nextflow_function {
             assert function.result[0].method_kwargs == [ diameter: 30, flow_threshold: 1.5 ]
             assert function.result[0].method_kwargs_extra == "{'niter': 10}"
             assert function.result[0].segmentation_kwargs == [ min_area: 20 ]
+        }
+    }
+
+    // A clipped patch narrower than the overlap crashed InstanSeg (test16, TMA1_core020 patch 18).
+    test("patches narrower than the overlap are skipped by both methods") {
+        when {
+            function {
+                """
+                input[0] = [ use_cellpose: true, cellpose_channels: 'DAPI', use_instanseg: true,
+                             patch_overlap_pixel: 100 ]
+                """
+            }
+        }
+        then {
+            assert function.success
+            assert function.result*.segmentation_kwargs.min_patch_size == [100, 100]
         }
     }
 

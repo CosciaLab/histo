@@ -10,7 +10,7 @@ nextflow_pipeline {
     tag "stub"
     tag "pipeline"
 
-    test("use_gpu runs Cellpose once per patch, as without it") {
+    test("use_gpu runs Cellpose once per batch, as without it") {
 
         when {
             params {
@@ -25,16 +25,18 @@ nextflow_pipeline {
 
             assertAll(
                 { assert workflow.success },
-                { assert names("SEGMENT_PATCH_CELLPOSE").size() == 2 },
+                { assert names("SEGMENT_PATCHES_CELLPOSE").size() == 1 },
                 { assert names("RESOLVE").size() == 1 },
 
                 // A missing entry means the module lost its version capture.
-                { assert path("$outputDir/pipeline_info/histo_software_versions.yml").text.contains('SEGMENT_PATCH_CELLPOSE') }
+                { assert path("$outputDir/pipeline_info/histo_software_versions.yml").text.contains('SEGMENT_PATCHES_CELLPOSE') }
             )
         }
     }
 
-    test("use_gpu with InstanSeg runs both methods once per patch, without the CPU fallback") {
+    test("use_gpu with InstanSeg runs both methods once per batch, without the CPU fallback") {
+
+        config "./time_10h.config"
 
         when {
             params {
@@ -51,12 +53,17 @@ nextflow_pipeline {
             def names = { proc -> ran.findAll { it.contains(proc) } }
             // log.warn reaches .nextflow.log, not the stdout nf-test captures.
             def log = new File("$metaDir/nextflow.log").text
+            // GPU: 1 h plus 2 min per 2000 px patch, scaled by area (conf/base.config): 2 × 2 min × 6.25.
+            def rows = new File("$metaDir/trace.csv").readLines()*.split('\t')
+            def col = { name -> rows[0].findIndexOf { it == name } }
+            def time = rows.tail().findAll { it[col('name')].contains('SEGMENT_PATCHES_INSTANSEG') }.collect { it[col('time')] }
 
             assertAll(
                 { assert workflow.success },
-                { assert names("SEGMENT_PATCH_CELLPOSE").size() == 2 },
-                { assert names("SEGMENT_PATCH_INSTANSEG").size() == 2 },
-                { assert !log.contains("InstanSeg runs on CPU") }
+                { assert names("SEGMENT_PATCHES_CELLPOSE").size() == 1 },
+                { assert names("SEGMENT_PATCHES_INSTANSEG").size() == 1 },
+                { assert !log.contains("InstanSeg runs on CPU") },
+                { assert time == ['1h 25m'] }
             )
         }
     }

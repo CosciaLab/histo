@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# Fake squeue: an empty queue, so Nextflow follows each job through .command.begin and .exitcode.
+exit 0

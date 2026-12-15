@@ -16,6 +16,7 @@ from pathlib import Path
 import numpy as np
 import tifffile
 import zarr
+from core_regions import crop_needed_px
 from skimage.measure import regionprops
 
 # The Coreograph image keeps UNetCoreograph.py and its model in /app; overridable to run natively.
@@ -62,6 +63,7 @@ def pixel_size_um(path: Path) -> float:
 def core_metrics(
     labels: np.ndarray,
     est_core_diam_px: float,
+    blob_radius_px: float,
     k: int,
     pixel_um: float,
     expected_cores: int,
@@ -72,6 +74,7 @@ def core_metrics(
     areas = np.bincount(labels.ravel())[1:]
     areas = areas[areas > 0]
     n = int(areas.size)
+    core_px_at_k = diameter_mm / mm_per_px
     metrics = {
         "k": k,
         "n_cores": n,
@@ -80,8 +83,10 @@ def core_metrics(
         "diam_error": None,
         "size_cv": None,
         "crop_ratio": None,
-        "core_px_at_k": diameter_mm / mm_per_px,
+        "core_px_at_k": core_px_at_k,
         "um_per_px": pixel_um * 2**k,
+        "blob_radius_px": None,
+        "crop_needed_px": None,
     }
     if n:
         diam_mm = float(np.median(2 * np.sqrt(areas / np.pi))) * mm_per_px
@@ -89,6 +94,9 @@ def core_metrics(
         metrics["diam_error"] = abs(diam_mm - diameter_mm) / diameter_mm
         metrics["size_cv"] = float(areas.std() / areas.mean())
         metrics["crop_ratio"] = est_core_diam_px * mm_per_px / diameter_mm
+        metrics["blob_radius_px"] = float(blob_radius_px)
+        # Labels can be smaller than faint cores, so grow up to half the expected diameter.
+        metrics["crop_needed_px"] = crop_needed_px(labels, 0.5 * core_px_at_k)
     return metrics
 
 
@@ -99,11 +107,12 @@ def centroids_full_res(labels: np.ndarray, k: int) -> np.ndarray:
     return np.array(centroids, dtype=float).reshape(-1, 2) / ds_factor
 
 
-def detect_labels(img: np.ndarray, sensitivity: float, buffer: float) -> tuple[np.ndarray, float]:
+def detect_labels(img: np.ndarray, sensitivity: float, buffer: float) -> tuple[np.ndarray, float, float]:
     """Coreograph's TMA-mode detection on an already downsampled channel.
 
-    Returns the core labels at that scale and Coreograph's estCoreDiam (downsampled px), the
-    crop size it would use for every core.
+    Returns the core labels at that scale, Coreograph's estCoreDiam (downsampled px), the
+    crop size it would use for every core, and sqrt(maxArea / pi), the blob radius that
+    estCoreDiam scales by 1.2 × buffer.
     """
     from scipy.ndimage import distance_transform_edt
     from skimage.feature import blob_log
@@ -119,11 +128,11 @@ def detect_labels(img: np.ndarray, sensitivity: float, buffer: float) -> tuple[n
     classProbs = getProbMaps(img, 0, str(Path(COREOGRAPH_APP) / "model"))
 
     # Copied from HMS-IDAC/UNetCoreograph 2.4.6, UNetCoreograph.py L1006-1039 (MIT). Keep in sync on bumps.
-    # Changes: args.buffer became buffer, a noqa, and the empty-mask return below.
+    # Changes: args.buffer became buffer, a noqa, the empty-mask return and the blob radius returned.
     preMask = gaussian(np.uint8(classProbs * 255), 1) > 0.8
     # Coreograph crashes on np.percentile([]) here; the sweep must survive a k that finds nothing.
     if not preMask.any():
-        return np.zeros(preMask.shape, np.int32), 0.0
+        return np.zeros(preMask.shape, np.int32), 0.0, 0.0
 
     P = regionprops(label(preMask), cache=False)
     area = [ele.area for ele in P]
@@ -158,7 +167,7 @@ def detect_labels(img: np.ndarray, sensitivity: float, buffer: float) -> tuple[n
     markers = label(Imax)
     coreLabel = watershed(Idist, markers, watershed_line=True, mask=preMask)
 
-    return coreLabel.astype(np.int32), float(estCoreDiam)
+    return coreLabel.astype(np.int32), float(estCoreDiam), float(np.sqrt(maxArea / np.pi))
 
 
 def write_overlay(path: Path, img: np.ndarray, labels: np.ndarray, title: str) -> None:
@@ -207,8 +216,10 @@ def main(argv: list[str] | None = None) -> None:
     except ValueError as e:
         sys.exit(str(e))
 
-    labels, est_core_diam_px = detect_labels(img, args.sensitivity, args.buffer)
-    metrics = core_metrics(labels, est_core_diam_px, k, pixel_um, args.expected_cores, args.core_diameter_mm)
+    labels, est_core_diam_px, blob_radius_px = detect_labels(img, args.sensitivity, args.buffer)
+    metrics = core_metrics(
+        labels, est_core_diam_px, blob_radius_px, k, pixel_um, args.expected_cores, args.core_diameter_mm
+    )
     metrics["pixel_um"] = pixel_um
 
     Path(f"{out}_metrics.json").write_text(json.dumps(metrics, indent=2) + "\n")

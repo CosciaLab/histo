@@ -68,7 +68,7 @@ nextflow_pipeline {
                 { assert names("AGGREGATE").size() == 4 },
                 { assert names("QC_METRICS").size() == 4 },
                 { assert names("LINK_COMPARTMENTS").size() == 4 },
-                { assert names("SEGMENT_PATCH_CELLPOSE").isEmpty() },
+                { assert names("SEGMENT_PATCHES_CELLPOSE").isEmpty() },
                 // One method: nothing to compare.
                 { assert names("COMPARE_SEGMENTATIONS").isEmpty() },
 
@@ -137,7 +137,7 @@ nextflow_pipeline {
                 { assert path("$outputDir/pipeline_info/histo_software_versions.yml").text.contains('BACKSUB') },
                 { assert path("$outputDir/pipeline_info/histo_software_versions.yml").text.contains('MERGE_SPATIALDATA') },
                 { assert path("$outputDir/pipeline_info/histo_software_versions.yml").text.contains('MERGE_REPORT') },
-                { assert path("$outputDir/pipeline_info/histo_software_versions.yml").text.contains('SEGMENT_PATCH_INSTANSEG') },
+                { assert path("$outputDir/pipeline_info/histo_software_versions.yml").text.contains('SEGMENT_PATCHES_INSTANSEG') },
 
                 { assert counts.every { _core, n -> n > 0 } },
                 { assert counts.every { core, n -> baseline[core] == null || (n > baseline[core] * 0.98 && n < baseline[core] * 1.02) } },

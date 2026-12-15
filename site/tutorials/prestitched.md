@@ -33,6 +33,9 @@ slideB,/data/myproject/stitched/slideB.ome.tif
   `cellpose_channels` as the image does. An image without names gives `Channel:0:0`, and so on.
 - That includes this pipeline's own stitched images from [Tutorial 5](stitching-only.md):
   Ashlar writes no channel names, so add them to the image first.
+- The QC pictures find the nuclear stain by name: a channel whose name contains `DAPI`. Without
+  one, the QC pictures step stops the run. Name the nuclear channel with `DAPI` in it, or set
+  `use_qc_images: false` to keep the report without pictures.
 
 Columns: [The samplesheet](../inputs/samplesheet.md).
 
@@ -53,8 +56,6 @@ use_preprocessing: false
 
 use_cellpose: true
 cellpose_channels: "CD45 DAPI"
-
-patch_width_pixel: 5000
 ```
 
 - [`use_preprocessing: false`](../inputs/parameters-full.md#use_preprocessing) starts from the
@@ -64,18 +65,19 @@ patch_width_pixel: 5000
   [Channel projection](../modules/projection.md) is not available here: it needs the marker
   sheet. For [InstanSeg](../modules/instanseg.md), set
   [`instanseg_channels`](../inputs/parameters-full.md#instanseg_channels) for the same reason.
-- `patch_width_pixel: 5000` assumes 25 000 × 25 000 pixels: 25 patches. See
-  [Patch size](../inputs/parameters.md#patch-size).
+- The patch size stays at its default, 2000 px: 25 000 × 25 000 pixels gives about 169 patches,
+  segmented in about 6 parallel jobs. See [Patch size](../inputs/parameters.md#patch-size).
 
 % source: subworkflows/local/utils_nfcore_histo_pipeline/main.nf:652-655
 % source: subworkflows/local/utils_nfcore_histo_pipeline/main.nf:670-676
 % source: docs/usage.md#choosing-patch-width-pixel
+% source: nextflow_schema.json:241-267
 % source: docs/usage.md#two-channel-segmentation-use-projection
 
 ## Run
 
 ```bash
-nextflow run CosciaLab/histo -r v3.2.0 \
+nextflow run CosciaLab/histo -r v4.0.0 \
     -profile singularity,size_small,slurm \
     -params-file params.yml
 ```
@@ -110,9 +112,9 @@ No `preprocessing/`. Every file: [Outputs](../outputs/outputs.md).
 
 ## What to check
 
-1. "Channels" in [the QC report](../outputs/reports.md#the-qc-report): the names you expect,
-   not `Channel:0:0`.
-2. "Segmentation overlay" and "Cells per patch".
+1. "Channels" in the Features tab of [the QC report](../outputs/reports.md#the-qc-report): the
+   names you expect, not `Channel:0:0`.
+2. "Segmentation overlay" and "Cells per patch" in the Segmentation tab.
 3. The outlines over the image; see [Viewers](../outputs/reports.md#viewers).
 
 Something off? See [Common failures](../outputs/reports.md#common-failures).

@@ -3,6 +3,89 @@
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## v4.0.0 - [2026-12-15]
+
+### Added
+
+- `preprocessing/dearray/regions/`: each TMA core's region (`{core}_region.json`, with
+  `other_cores_in_crop`), a per-slide summary (`{slide}_core_regions.json`, with
+  `with_other_cores`) and an overlay (`{slide}_core_regions.png`).
+- `use_he`: registers a same-section H&E to the mIF and adds it to each store as image `he`, on
+  the mIF pixel grid at N× resolution. The H&E is one more samplesheet row, `IF_or_HE` = `HE`;
+  every sample needs one. Converted with Bio-Formats (single-scene `.czi`), QC'd with GrandQC,
+  placed on the whole slide, then registered per core (or once for a whole slide) with VALIS (the
+  lab's fork, 1.2.2): the DNA against the H&E's hematoxylin, on 1000 px (rigid) and 4000 px
+  (non-rigid) images, plus micro registration on a whole slide only. A failed registration keeps
+  the stages it finished; a killed one falls back to the placement; neither stops the run.
+  `he_margin_um` sets the crop margin. Needs `use_preprocessing` and `pixel_size`. Stage the VALIS,
+  GrandQC and Bio-Formats images first.
+- H&E tabs in the QC report and a per-core table in the slide report. Native H&E, GrandQC and
+  registration maps and QC are published to `he/` and `registration/`.
+- `tools/he_landmark_error.py`: registration error at QuPath landmarks, run by hand.
+- `skills/histo-params/SKILL.md`: a guide any AI assistant reads to help write or check `params.yml` and the sheets.
+- `patches_per_task` (default 32): patches one segmentation task segments, with the model loaded once.
+- QC reports in tabs, one per step: Overview, Preprocessing, Dearray, Background, Segmentation,
+  H&E, Features. On a TMA the slide report links each core's report and back. New in them:
+  BaSiC profiles, the Coreograph sweep and choice, each core's crop (clipped, or holding another
+  core's centre), background subtraction before and after (pictures and per cell), the whole
+  image with the segmented region, the projection in the crops, the H&E placement, and a
+  warning when registration found no automatic landmark.
+- `_qc.json` gains `backsub_cells` (each subtracted channel's mean before and after in up to
+  10,000 cells), `before.removed` and, on a TMA core, `region`. `qc_images.json` gains
+  `overview`, `backsub` and `projection`.
+
+### Changed
+
+- The TMA sweep score weighs core count three times: `3 × count_error + diam_error + size_cv`.
+  The chosen factor can change.
+- Coreograph's `--buffer` is chosen per slide so crops hold each core's region, up to two core
+  diameters. The sweep TSV gains `buffer` and `crop_needed_px`; `selection.json` gains `buffer`.
+- On a TMA, projection percentiles and VirTues tissue statistics come from the core's region only.
+- `mdc` profile: with `-with-tower`, a lost Seqera Platform connection aborts the run after ~1 h
+  of retries, not ~5 s.
+- `coreograph_args` with `--tissue` is rejected.
+- SLURM `submitRateLimit` is 50 per minute (was 10), so many short tasks, such as a TMA's per-core
+  segmentation, are not throttled.
+- `maxRetries` is 2 (3 under `size_huge`), so a task killed for resources may run a third time.
+- Segmentation runs 32 patches per task, not one: a TMA core is one task per method and target.
+  `patches_per_task: 1` restores one task per patch.
+- Segmentation task time grows with the batch and, above 2000 px, with patch area. A params file
+  with a large `patch_width_pixel` should drop it or lower `patches_per_task`: at 5000 px a
+  32-patch CPU task asks for 51 h.
+- `-resume` from an earlier TMA run stops at `COREOGRAPH_SELECT` ("sweep metrics predate this
+  pipeline version"): run without `-resume`.
+- `SEGMENT_PATCH_*` processes are `SEGMENT_PATCHES_*`; custom configs selecting the old names no longer
+  apply, and `-resume` from an earlier run segments again.
+- Ashlar 1.22.2 (`josenimo/ashlar`) uses all the task's CPUs (`--jobs ${task.cpus}`); output is
+  identical to 1.22.1. It writes a fixed OME UUID itself, so the module no longer runs `sed` over
+  the whole mosaic. `-resume` from an earlier run stitches again.
+- QC pairs channels before and after background subtraction by `marker_name`, so channels
+  removed by backsub no longer break the comparison; `before.matched_by` is `"name"` when the
+  original marker sheet is staged, else `"position"` as before.
+- An optional QC section that fails (per-cell background, overview, before and after images,
+  projection) is recorded as `{"error": ...}` and shown as a warning (per-cell background: a note
+  in the Background tab, and the slide report names the core); a report tab that fails
+  shows its error in place. Neither fails the run.
+- The projection appears only in Cellpose QC reports.
+- QC report images are JPEG, and a report over 20 MB has its images shrunk to aim below it, with a
+  note. Files in
+  `qc_images/` are JPEG, not PNG.
+
+### Removed
+
+- Leiden clustering, the cluster tree and representative cells from the QC report: the clusters
+  were not reproducible between seeds. Scanpy and igraph are no longer called.
+
+### Fixed
+
+- One sbatch timeout no longer stops the run: the task is retried in a fresh work dir.
+- TMA cells were counted twice when a crop held parts of neighbouring cores (every crop on
+  `P06E05_TMA1`). Each core is now segmented only within its own region (`region_of_interest`).
+- A patch clipped to a sliver narrower than `patch_overlap_pixel` is skipped (sopa's
+  `min_patch_size`). A 20 px sliver crashed InstanSeg on the GPU.
+- `CORE_REGIONS` failed on a small TMA where the slide edge cuts every crop. It now works out
+  Coreograph's crop size from all crops, not from the largest file.
+
 ## v3.2.0 - [2026-11-27]
 
 ### Added

@@ -10,6 +10,28 @@ nextflow_pipeline {
     tag "stub"
     tag "pipeline"
 
+    // The trace has no timestamps; a task's .command.begin and .exitcode files mark its start and end.
+    def taskTimes = { metaDir, workDir, proc ->
+        def rows = new File("$metaDir/trace.csv").readLines()*.split('\t')
+        def col = { name -> rows[0].findIndexOf { it == name } }
+        rows.tail().findAll { it[col('name')].contains(proc) }.collect { r ->
+            def dir = new File("$workDir/${r[col('hash')].split('/')[0]}").listFiles().find { it.name.startsWith(r[col('hash')].split('/')[1]) }
+            def tag = (r[col('name')] =~ /\((.+)\)$/)[0][1]
+            [tag: tag, start: new File(dir, '.command.begin').lastModified(), end: new File(dir, '.exitcode').lastModified()]
+        }
+    }
+
+    // Each task's work directory, from the trace hash. Stubs do not run the scripts, so staged
+    // inputs are what shows that a file reached its task.
+    def taskDirs = { metaDir, workDir, proc ->
+        def rows = new File("$metaDir/trace.csv").readLines()*.split('\t')
+        def col = { name -> rows[0].findIndexOf { it == name } }
+        rows.tail().findAll { it[col('name')].contains(proc) }.collect { r ->
+            def hash = r[col('hash')].split('/')
+            new File("$workDir/${hash[0]}").listFiles().find { it.name.startsWith(hash[1]) }
+        }
+    }
+
     test("with QC, every core gets a report and the slide gets one more") {
 
         when {
@@ -36,12 +58,18 @@ nextflow_pipeline {
         then {
             def ran = workflow.trace.succeeded().collect { it.name }
             def names = { proc -> ran.findAll { it.contains(proc) } }
+            def merge = taskDirs(metaDir, workDir, 'MERGE_REPORT')[0]
+            def metrics = taskDirs(metaDir, workDir, 'QC_METRICS')
+            def reports = taskDirs(metaDir, workDir, 'QC_REPORT')
 
             assertAll(
                 { assert workflow.success },
                 // One detect task per downsample factor, one choice for the slide.
                 { assert names("COREOGRAPH_DETECT").size() == 5 },
                 { assert names("COREOGRAPH_SELECT").size() == 1 },
+                // One region map per slide, applied to each core's store.
+                { assert names("CORE_REGIONS").size() == 1 },
+                { assert names("SET_CORE_REGION").size() == 2 },
                 // The Coreograph stub emits two cores.
                 { assert names("AGGREGATE").size() == 2 },
                 { assert names("WRITE_SEGMENTATIONS").size() == 2 },
@@ -50,8 +78,61 @@ nextflow_pipeline {
                 { assert names("MERGE_REPORT").size() == 1 },
                 { assert names("PUBLISH_SPATIALDATA").size() == 1 },
 
+                // The slide report gets the slide's dearray files and BaSiC profiles (dfp1 ffp1 dfp2 ffp2).
+                { assert new File(merge, 'slide').list().sort() == [
+                    'testslide_core_regions.json', 'testslide_core_regions.png', 'testslide_selection.json',
+                    'testslide_sweep.tsv', 'testslide_sweep_overlays.png'] },
+                { assert ['01', '02', '03', '04'].collect { new File(merge, "basic/$it").list() as List } == [
+                    ['testslide_cycle1-dfp.ome.tif'], ['testslide_cycle1-ffp.ome.tif'],
+                    ['testslide_cycle2-dfp.ome.tif'], ['testslide_cycle2-ffp.ome.tif']] },
+                // Each core gets its own region and the sheet as written; the profiles go to the slide only.
+                { assert metrics.collect { d -> d.list().find { it.endsWith('_region.json') } }.sort() == [
+                    'testslide_core001_region.json', 'testslide_core002_region.json'] },
+                { assert metrics.every { new File(it, 'sheet/markers.csv').exists() } },
+                { assert reports.every { !new File(it, 'basic').exists() } },
+
                 // A missing entry means a module lost its version capture.
                 { assert path("$outputDir/pipeline_info/histo_software_versions.yml").text.contains('MERGE_REPORT') }
+            )
+        }
+    }
+
+    test("with tissue segmentation, each core's region is set after it") {
+
+        when {
+            def data = "$baseDir/tests/stub_data"
+            def sheet = new File("$outputDir", "samplesheet.csv")
+            sheet.parentFile.mkdirs()
+            sheet.text = "sample,cycle_number,image_tiles,marker_sheet\n" +
+                "testslide,1,${data}/cycle01.ome.tiff,${data}/markers.csv\n" +
+                "testslide,2,${data}/cycle02.ome.tiff,${data}/markers.csv\n"
+
+            params {
+                outdir = "$outputDir"
+                input = sheet.path
+                use_preprocessing = true
+                use_tma_dearray = true
+                tma_expected_cores = 4
+                tma_core_diameter_mm = 1.5
+                cellpose_channels = "DNA_6"
+                use_tissue_segmentation = true
+                use_qc = false
+            }
+        }
+
+        then {
+            def ran = workflow.trace.succeeded().collect { it.name }
+            def names = { proc -> ran.findAll { it.contains(proc) } }
+            def tissue = taskTimes(metaDir, workDir, 'TISSUE_SEGMENTATION').collectEntries { [it.tag, it.end] }
+            def region = taskTimes(metaDir, workDir, 'SET_CORE_REGION').collectEntries { [it.tag, it.start] }
+
+            assertAll(
+                { assert workflow.success },
+                { assert names("TISSUE_SEGMENTATION").size() == 2 },
+                { assert names("SET_CORE_REGION").size() == 2 },
+                // sopa's tissue() overwrites region_of_interest, so each core's region must come after it.
+                { assert region.keySet() == tissue.keySet() },
+                { assert region.every { core, start -> start >= tissue[core] } }
             )
         }
     }

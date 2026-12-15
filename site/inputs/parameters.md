@@ -23,6 +23,13 @@ switch it off, so the run refuses it; use the params file for anything that is o
 The run checks combinations when it starts and stops with a message when they do not fit. The
 rules are given under each topic below.
 
+```{tip} Ask your AI assistant
+Paste this into your AI assistant and it will help you write `params.yml` for your data. It can
+also write or check your samplesheet and marker sheet on request.
+
+> Read https://raw.githubusercontent.com/CosciaLab/histo/v4.0.0/skills/histo-params/SKILL.md and use it to help me write params.yml for my data.
+```
+
 ## Which steps run
 
 By default the pipeline corrects illumination, stitches, segments, quantifies and writes a QC
@@ -102,51 +109,48 @@ use_projection: true
 
 ### Patch size
 
-The image is cut into square patches that are segmented in parallel; see
-[Tiled segmentation](../modules/tiling.md). [`patch_width_pixel`](parameters-full.md#patch_width_pixel)
-sets their width. The default, 2000 px, suits TMA cores and small slides. **Set it for anything
-larger**: aim for 16 to 200 patches.
+The image is cut into square patches; see [Tiled segmentation](../modules/tiling.md).
+[`patch_width_pixel`](parameters-full.md#patch_width_pixel) sets their width. **Keep the default,
+2000 px**, unless memory or results call for another: larger patches change results at patch
+edges and in how each patch's brightness is scaled, and have not been tested yet.
 
-| Stitched image (px) | 2000 | 5000 | 8000 | 10000 |
-| ------------------- | ---- | ---- | ---- | ----- |
-| 3 000 × 3 000       | 4    | 1    | 1    | 1     |
-| 25 000 × 25 000     | 169  | 25   | 16   | 9     |
-| 50 000 × 50 000     | 625  | 100  | 49   | 25    |
-| 115 000 × 115 000   | 3364 | 529  | 225  | 144   |
+The width does not decide how many jobs there are;
+[`patches_per_task`](parameters-full.md#patches_per_task) does. Each job segments up to 32
+patches for one method and target, so a TMA core is usually one job. A 30 000 × 20 000 px slide
+has about 16 × 11 = 176 patches, since neighbours overlap: about 6 jobs. For more jobs on a whole
+slide, lower `patches_per_task`. With the `slurm` profile, at most 50 jobs run at once (16 per
+GPU method).
 
-The rule: `patch_width_pixel = √(width × height / patches)`. A 30 000 × 20 000 px image at 70
-patches gives 2928; round to 3000. The image size is in the stitched OME-TIFF's metadata, which
-QuPath or Fiji show when you open it.
-
-- One patch means no parallelism; thousands cost more in scheduling than in work.
-- InstanSeg's memory grows with patch area × channels: at 3000 px, 0.65 µm/px and 8 channels, a
-  patch asks for 39 GB. Above 64 GB the run warns and suggests a width that fits.
+- InstanSeg's memory grows with patch area × channels: at 2000 px, 0.65 µm/px and 8 channels, a
+  patch asks for 19 GB. Above 64 GB the run warns and suggests a smaller width that fits.
 - [`patch_overlap_pixel`](parameters-full.md#patch_overlap_pixel) (default 100): about twice a
   cell diameter.
 - Keep the width the same when you compare runs; it changes results at patch edges.
 
 % source: docs/usage.md#choosing-patch-width-pixel
-% source: modules/local/utils.nf:171-189
-% source: subworkflows/local/segmentation/main.nf:56-69
+% source: modules/local/utils.nf:184-214
+% source: subworkflows/local/segmentation/main.nf:56-77
+% source: nextflow_schema.json:241-275
 % source: docs/decisions.md#parameters
+% source: docs/decisions.md#segmentation
 
 ### GPU
 
 On the cluster, [`use_gpu`](parameters-full.md#use_gpu)`: true` gives each Cellpose and InstanSeg
-patch one GPU. Run with the `slurm` profile; with `mdc` as well, it asks for an A40. See
+job one GPU. Run with the `slurm` profile; with `mdc` as well, it asks for an A40. See
 [GPU](../getting-started/usage-guide.md#gpu) for other clusters.
 
 - InstanSeg on a GPU takes at most 10 channels for now. With more in the marker sheet, name 10
   or fewer in [`instanseg_channels`](parameters-full.md#instanseg_channels), e.g.
   `"DNA_1 CD45 PanCK CD3 CD8"`; the run checks at startup.
-- A patch without a usable GPU fails; it does not quietly fall back to the CPU.
+- A job without a usable GPU fails; it does not quietly fall back to the CPU.
 - Not on a Mac.
 
 % source: docs/usage.md#gpu-segmentation
 % source: conf/gpu.config
 % source: subworkflows/local/utils_nfcore_histo_pipeline/main.nf:378-389
 % source: subworkflows/local/utils_nfcore_histo_pipeline/main.nf:678-683
-% source: modules/local/segment_patch/main.nf:19-21
+% source: modules/local/segment_patches/main.nf:20-23
 
 ### Skip empty glass
 
@@ -165,7 +169,9 @@ mode: staining
   smaller pieces. [`level`](parameters-full.md#level) picks the resolution it reads.
 - **Without `mode`, an image with exactly three channels** is treated as H&E (`saturation`
   mode), which expects an 8-bit colour image.
-- If no tissue is found, nothing is segmented and the run stops, naming the sample.
+- If no tissue is found, nothing is segmented and the run stops, naming the sample. On a TMA, a
+  core where none is found is segmented in its whole region; tissue found only in a neighbour's
+  part of the crop stops the run.
 - Check the outline, `region_of_interest`, over the image in a [viewer](../outputs/reports.md#viewers).
 
 % source: nextflow_schema.json:269-286
@@ -219,11 +225,33 @@ separately. To set Coreograph yourself instead, use
 % source: docs/usage.md#tma-dearray
 % source: subworkflows/local/utils_nfcore_histo_pipeline/main.nf:695-704
 
+## H&E
+
+[`use_he`](parameters-full.md#use_he)`: true` lines up an H&E of the same section with the mIF and
+adds it to each store; see [H&E registration](../modules/he-registration.md). It needs:
+
+- the H&E in the [samplesheet](samplesheet.md#adding-the-h-e), one row per sample;
+- [`pixel_size`](parameters-full.md#pixel_size): your mIF image's µm per pixel;
+- the raw-cycle route ([`use_preprocessing`](parameters-full.md#use_preprocessing), on by
+  default).
+
+One setting, rarely changed: [`he_margin_um`](parameters-full.md#he_margin_um) (default 500), the
+µm of H&E kept around each core, or the slide, before fine alignment.
+
+```yaml
+use_he: true
+pixel_size: 0.325
+```
+
+% source: nextflow_schema.json (he_integration)
+% source: docs/usage.md#hematoxylin-and-eosin
+% source: subworkflows/local/utils_nfcore_histo_pipeline/main.nf:798-805
+
 ## Quality control
 
 On by default. [`use_qc`](parameters-full.md#use_qc) writes the QC report and Ashlar's stitching
-QC; [`use_qc_images`](parameters-full.md#use_qc_images) adds outline crops and a clustering of
-cells to the report, which takes minutes rather than seconds. To switch either off, write
+QC; [`use_qc_images`](parameters-full.md#use_qc_images) adds pictures to the report (outline
+crops, the whole image, background before and after, and the projection), which takes minutes rather than seconds. To switch either off, write
 `false` in the params file. What the report shows: [Reports](../outputs/reports.md#the-qc-report).
 
 % source: nextflow_schema.json:474-494

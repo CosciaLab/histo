@@ -98,20 +98,21 @@ patch_width_pixel: 1500
 - [`pixel_size`](../inputs/parameters-full.md#pixel_size) is the size of
   one pixel in µm. For exemplar-001 it is 0.65, as recorded in the image's metadata.
 - [`patch_width_pixel`](../inputs/parameters-full.md#patch_width_pixel) cuts the image into
-  1500-pixel squares, here 3 × 2 patches, segmented side by side. See
+  1500-pixel squares, here 3 × 2 patches, all segmented in one job. See
   [Patch size](../inputs/parameters.md#patch-size).
 
 Cells are segmented by default; nuclei are not. Everything else stays at its default: no
 background subtraction, no TMA dearray.
 
 % source: conf/test_exemplar001.config
-% source: modules/local/utils.nf:196-201
+% source: modules/local/utils.nf:221-226
+% source: nextflow_schema.json:260-267
 % source: nextflow_schema.json (segment_cells default true)
 
 ## Run
 
 ```bash
-nextflow run CosciaLab/histo -r v3.2.0 \
+nextflow run CosciaLab/histo -r v4.0.0 \
     -profile singularity,size_small,slurm \
     -params-file params.yml
 ```
@@ -158,13 +159,14 @@ Every file is described in [Outputs](../outputs/outputs.md).
 
 ## What to check
 
-1. Open `qc/exemplar-001_instanseg_qc_report.html` in a browser. Start with "Stitching and
-   registration": did all three cycles align? See [The QC report](../outputs/reports.md#the-qc-report).
-2. In "Channels", the twelve names match the marker sheet.
-3. "Nuclear stain across cycles" compares `DNA_6` with `DNA_8` per cell: a drop means cells were
-   lost or bleached in later cycles.
-4. "Segmentation overlay" and "Cells per patch": outlines sit on cells, and no patch inside the
-   tissue is empty.
+1. Open `qc/exemplar-001_instanseg_qc_report.html` in a browser. Start with the Preprocessing
+   tab, "Stitching and registration": did all three cycles align? See
+   [The QC report](../outputs/reports.md#the-qc-report).
+2. In the Features tab, "Channels": the twelve names match the marker sheet.
+3. "Nuclear stain across cycles", also in Features, compares `DNA_6` with `DNA_8` per cell: a
+   drop means cells were lost or bleached in later cycles.
+4. In the Segmentation tab, "Segmentation overlay" and "Cells per patch": outlines sit on cells,
+   and no patch inside the tissue is empty.
 5. Open the store with the outlines over the image; see [Viewers](../outputs/reports.md#viewers).
 
 If something looks wrong, see [Common failures](../outputs/reports.md#common-failures).

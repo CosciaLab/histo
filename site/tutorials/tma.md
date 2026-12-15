@@ -105,7 +105,7 @@ patch_width_pixel: 2000
 - [InstanSeg](../modules/instanseg.md) segments cells and, with
   [`segment_nuclei`](../inputs/parameters-full.md#segment_nuclei), nuclei too; the two are then
   [linked](../modules/linking.md). See [Methods and targets](../inputs/parameters.md#methods-and-targets).
-- Cores are about 2900 pixels across, so `patch_width_pixel: 2000` gives 2 × 2 patches per core.
+- Core images are about 3400 pixels across, so `patch_width_pixel: 2000` gives 2 × 2 patches per core.
 
 % source: conf/test_exemplar002.config
 % source: docs/usage.md#tma-dearray
@@ -115,7 +115,7 @@ patch_width_pixel: 2000
 ## Run
 
 ```bash
-nextflow run CosciaLab/histo -r v3.2.0 \
+nextflow run CosciaLab/histo -r v4.0.0 \
     -profile singularity,size_small,slurm \
     -params-file params.yml
 ```
@@ -145,6 +145,7 @@ Finally the four cores are merged into one store, with one report for the slide.
 │   ├── dearray/                 exemplar-002_core001.ome.tif … core004
 │   │   │                        exemplar-002_tma_map.tif, _coremask.tif, _centroids.txt
 │   │   ├── masks/               exemplar-002_core001_mask.tif, … one per core
+│   │   ├── regions/             exemplar-002_core_regions.png, .json; exemplar-002_core001_region.json, …
 │   │   └── sweep/               exemplar-002_sweep.tsv, _sweep_overlays.png, _selection.json, …
 │   └── background_subtraction/  exemplar-002_core001_backsub.ome.tif and .csv, … one per core
 ├── exemplar-002_merged.zarr/    all four cores in one store
@@ -163,17 +164,22 @@ In the merged store every element is prefixed by its core, for example
 
 % source: docs/output.md#preprocessing
 % source: docs/output.md#spatialdata-directory
-% source: conf/modules.config:37-77
+% source: conf/modules.config:37-88
 % source: tests/exemplar002.nf.test:31,121-134
 
 ## What to check
 
 1. `preprocessing/dearray/sweep/exemplar-002_sweep_overlays.png`: the cores found at each shrink
    factor. Four round cores, none split or merged. The log warns when even the best factor is off.
-2. `qc/exemplar-002_instanseg_slide_report.html`: it names any core that failed a check, and
-   holds the stitching QC for the slide. See [The QC report](../outputs/reports.md#the-qc-report).
+   Then `preprocessing/dearray/regions/exemplar-002_core_regions.png`: each cyan region holds one
+   whole core.
+2. `qc/exemplar-002_instanseg_slide_report.html`: its Overview names any core that failed a
+   check and links to every core's report; its Dearray tab shows each core's crop, and its
+   Preprocessing tab the stitching QC for the slide. See
+   [Slide report](../outputs/reports.md#slide-report).
 3. A failing core's own report next.
-4. In a core's report, "Channels" lists nine names: no `AF488`, `AF555` or `AF647`.
+4. In a core's report, the Features tab's "Channels" lists nine names: no `AF488`, `AF555` or
+   `AF647`.
 5. `exemplar-002_merged.zarr` with the outlines over the image; see
    [Viewers](../outputs/reports.md#viewers).
 

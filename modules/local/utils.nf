@@ -78,6 +78,8 @@ def segmentationSpecs(Map args) {
         clip_limit: toNumber('clip_limit', args.clip_limit),
         clahe_kernel_size: toNumber('clahe_kernel_size', args.clahe_kernel_size),
         gaussian_sigma: toNumber('gaussian_sigma', args.gaussian_sigma),
+        // sopa skips patches narrower than this; a sliver within the overlap is segmented by its neighbours.
+        min_patch_size: toNumber('patch_overlap_pixel', args.patch_overlap_pixel),
     ].findAll { _k, v -> v != null }
 
     if (args.use_cellpose) {
@@ -102,7 +104,7 @@ def segmentationSpecs(Map args) {
                     cellprob_threshold: toNumber('cellprob_threshold', args.cellprob_threshold),
                     pretrained_model: args.pretrained_model,
                 ].findAll { _k, v -> v != null },
-                // Python dict text as given; segment_patch.py parses it and merges it into method_kwargs.
+                // Python dict text as given; segment_patches.py parses it and merges it into method_kwargs.
                 method_kwargs_extra: args.cellpose_kwargs,
                 segmentation_kwargs: segmentation_kwargs,
                 gpu: args.use_gpu ? true : false,
@@ -177,6 +179,18 @@ def toNumber(String name, value) {
         }
     }
     error("${name} must be a number, got '${value}'")
+}
+
+// Patch indices 0..n_patches-1 in consecutive batches of at most per_task, one task each.
+def patchBatches(int n_patches, int per_task) {
+    if (n_patches < 1) {
+        error("n_patches must be at least 1, got ${n_patches}")
+    }
+    if (per_task < 1) {
+        error("patches_per_task must be at least 1, got ${per_task}")
+    }
+    // collate(3) turns [0, 1, 2, 3] into [[0, 1, 2], [3]]: the last batch keeps the remainder.
+    return (0..<n_patches).collate(per_task)
 }
 
 // GB one InstanSeg patch task asks for. Per megapixel at the model's 0.5 µm/px, peak_rss is flat

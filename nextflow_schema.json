@@ -15,7 +15,7 @@
                 "pixel_size": {
                     "type": "number",
                     "exclusiveMinimum": 0,
-                    "description": "µm per pixel of the image (OME PhysicalSizeX). Required by InstanSeg and Nimbus."
+                    "description": "µm per pixel of the image (OME PhysicalSizeX). Required by InstanSeg, Nimbus, VirTues and H&E registration."
                 },
                 "input": {
                     "type": "string",
@@ -71,13 +71,13 @@
                     "type": "string",
                     "default": "--maximum-shift 30",
                     "description": "Extra command-line arguments passed through to Ashlar.",
-                    "help_text": "Ashlar runs from the josenimo/ashlar image, which adds rotation correction between cycles; `-c -1` aligns each cycle on its own last channel. Do not pass `--qc-output` or `--report`: the pipeline adds them when use_qc is true.\n\n**Requires:** `-c` (a within-cycle channel index, default 0, -1 for the last) to be a `dna` channel in every cycle of the marker sheet, unless `skip_reference_dna_check` is true.",
+                    "help_text": "Ashlar runs from the josenimo/ashlar image, which adds rotation correction between cycles; `-c -1` aligns each cycle on its own last channel. Do not pass `-o`, `--jobs` or `--fixed-uuid` (the pipeline sets them; `--jobs` is the task's CPUs), nor `--qc-output` or `--report` (added when use_qc is true).\n\n**Requires:** `-c` (a within-cycle channel index, default 0, -1 for the last) to be a `dna` channel in every cycle of the marker sheet, unless `skip_reference_dna_check` is true.",
                     "fa_icon": "fas fa-terminal"
                 },
                 "use_backsub": {
                     "type": "boolean",
                     "description": "Subtract background channels after stitching. Requires exposure and background columns in the marker sheet.",
-                    "help_text": "**Conflicts:** `cellpose_channels` or `instanseg_channels` naming a channel marked `remove` in the marker sheet.",
+                    "help_text": "**Conflicts:** `cellpose_channels`, `instanseg_channels` or `nimbus_channels` naming a channel marked `remove` in the marker sheet.",
                     "fa_icon": "fas fa-toggle-on"
                 },
                 "backsub_args": {
@@ -109,7 +109,7 @@
                 "coreograph_args": {
                     "type": "string",
                     "description": "Command-line arguments for UNetCoreograph. Setting this skips the downsample sweep.",
-                    "help_text": "Leave unset to let the pipeline choose --downsampleFactor from tma_expected_cores and tma_core_diameter_mm (it then runs on the marker sheet's first dna channel with --buffer 2 --sensitivity 0.3). Set it, for example to '--downsampleFactor 4 --channel 0 --buffer 2', to run Coreograph exactly as given.\n\n**Requires:** a `--channel` index (default 0) that is a `dna` channel in the marker sheet, unless `skip_reference_dna_check` is true. **Ignored unless:** `use_tma_dearray` is true.",
+                    "help_text": "Leave unset to let the pipeline choose --downsampleFactor from tma_expected_cores and tma_core_diameter_mm (it then runs on the marker sheet's first dna channel, with a --buffer chosen per slide so crops hold each core's region). Set it, for example to '--downsampleFactor 4 --channel 0 --buffer 2', to run Coreograph exactly as given; without --buffer, Coreograph's default (2) applies.\n\n**Requires:** a `--channel` index (default 0) that is a `dna` channel in the marker sheet, unless `skip_reference_dna_check` is true. **Conflicts:** `--tissue`. **Ignored unless:** `use_tma_dearray` is true.",
                     "fa_icon": "fas fa-terminal"
                 }
             }
@@ -247,19 +247,27 @@
                 "patch_width_pixel": {
                     "type": "number",
                     "default": 2000.0,
-                    "description": "Width and height of each segmentation patch, in pixels. Choose it so the image yields roughly 16 to 200 patches: patch_width = sqrt(width * height / target_patches).",
-                    "help_text": "This parameter sets how segmentation parallelises, and it is not automatic. Tiled segmentation is the reason this pipeline scales, but only if the tiling suits the image.\n\nToo large and you get one patch and no parallelism at all: a 3138 x 2511 image at patch_width_pixel = 5000 produces a single task. Too small and you get thousands of tasks, each paying container startup and scheduler overhead; a 115000 x 115000 image at 2000 produces 3364 of them.\n\nTask count is usually the constraint, so aim for a few times your cluster's concurrency and no more. Memory can be too: InstanSeg on a 5000 pixel patch of 6 channels needed more than 12 GB.\n\nRough guide, patches = ceil(width/p) * ceil(height/p):\n  3k x 3k      -> 1000 gives 9,    2000 gives 4,    5000 gives 1\n  25k x 25k    -> 2000 gives 169,  5000 gives 25,   8000 gives 16\n  50k x 50k    -> 5000 gives 100,  8000 gives 49,   10000 gives 25\n  115k x 115k  -> 8000 gives 225,  10000 gives 144, 15000 gives 64\n\nGet the dimensions of a stitched image with: python -c \"import tifffile; print(tifffile.TiffFile('stitched.ome.tif').series[0].shape)\"",
+                    "description": "Width and height of each segmentation patch, in pixels; keep the default unless memory or results call for another.",
+                    "help_text": "Sets segmentation quality and memory, not parallelism. Larger patches change results at patch edges and in per-patch normalisation, and are not benchmarked yet. A task's time limit grows with patch area: at 5000 px a 32-patch CPU task asks 51 h.\n\nTasks per image, method and target are ceil(patches / patches_per_task): a TMA core is usually one task, a whole slide one per 32 patches by default. For more tasks, lower patches_per_task.\n\nInstanSeg's memory grows with patch area times channels; above 64 GB the run warns and names a width that fits.\n\nA W x H px image has about ceil((W - o) / (p - o)) * ceil((H - o) / (p - o)) patches, with p = patch_width_pixel and o = patch_overlap_pixel.",
                     "fa_icon": "fas fa-th-large"
                 },
                 "patch_overlap_pixel": {
                     "type": "number",
                     "default": 100.0,
-                    "description": "Overlap between neighbouring patches, in pixels. About twice a cell diameter.",
+                    "description": "Overlap between neighbouring patches, in pixels. About twice a cell diameter. A patch clipped narrower than this is not segmented.",
                     "fa_icon": "fas fa-clone"
+                },
+                "patches_per_task": {
+                    "type": "integer",
+                    "default": 32,
+                    "minimum": 1,
+                    "description": "Patches segmented by one task. A TMA core's patches usually fit in one task; 1 gives one task per patch.",
+                    "help_text": "Tasks per image, method and target are ceil(patches / patches_per_task). On a whole slide, lower it for more tasks in parallel; patch_width_pixel does not set parallelism.",
+                    "fa_icon": "fas fa-layer-group"
                 },
                 "use_gpu": {
                     "type": "boolean",
-                    "description": "One GPU per Cellpose and InstanSeg patch task. Cluster only; InstanSeg then takes at most 10 channels.",
+                    "description": "One GPU per Cellpose and InstanSeg segmentation task, and per Nimbus and VirTues task. Cluster only; InstanSeg then takes at most 10 channels.",
                     "help_text": "**Conflicts:** `use_instanseg` on more than 10 channels."
                 }
             },
@@ -492,7 +500,7 @@
                 "nimbus_channels": {
                     "type": ["string", "integer"],
                     "description": "Channel(s) to score with Nimbus. Unset takes the `marker` channels from each sample's marker sheet. Required without a marker sheet (`use_preprocessing = false`). Use marker names, separated by space, comma or pipe characters.",
-                    "help_text": "**Ignored unless:** `use_nimbus`."
+                    "help_text": "**Conflicts:** channels marked `remove` in the marker sheet with `use_backsub`. **Ignored unless:** `use_nimbus`."
                 },
                 "use_virtues": {
                     "type": "boolean",
@@ -511,6 +519,26 @@
             },
             "fa_icon": "fas fa-brain"
         },
+        "he_integration": {
+            "title": "H&E integration",
+            "type": "object",
+            "description": "Add a same-section H&E image to each sample's SpatialData store.",
+            "default": "",
+            "properties": {
+                "use_he": {
+                    "type": "boolean",
+                    "description": "Register each sample's H&E image (a samplesheet row with IF_or_HE = HE) to the mIF and add it to the SpatialData store.",
+                    "help_text": "**Requires:** `use_preprocessing`, `pixel_size`, and one `IF_or_HE = HE` row for every sample. HE rows without `use_he` are rejected. With `preprocessing_only` the H&E is skipped, with a warning."
+                },
+                "he_margin_um": {
+                    "type": "number",
+                    "minimum": 0,
+                    "default": 500,
+                    "description": "Margin in µm kept around each mIF core, or the whole mIF image, when cropping the H&E for registration.",
+                    "help_text": "**Ignored unless:** `use_he`."
+                }
+            }
+        },
         "qc_report": {
             "title": "QC report",
             "type": "object",
@@ -520,13 +548,13 @@
                 "use_qc": {
                     "type": "boolean",
                     "description": "Whether to compute QC metrics, write Ashlar's stitching and registration QC, and render the QC report",
-                    "help_text": "Writes a machine-readable JSON of metrics next to a self-contained HTML report, per sample and method, into `<outdir>/qc`, plus `{sample}_comparison.json` and `.html` when both methods segment cells. The JSON is the contract an unattended run should read; the HTML is for a person. With use_preprocessing, Ashlar also writes its stitching and registration QC to `<outdir>/preprocessing/registration/{sample}_ashlar_qc/`, which the report reads.",
+                    "help_text": "Writes a machine-readable JSON of metrics next to a self-contained HTML report, per sample and method, into `<outdir>/qc`, with the pictures in `{sample}_{method}_qc_images/` (use_qc_images), one `{slide}_{method}_slide_report.html` per TMA slide, and `{sample}_comparison.json` and `.html` when both methods segment cells. The JSON is the contract an unattended run should read; the HTML is for a person. With use_preprocessing, Ashlar also writes its stitching and registration QC to `<outdir>/preprocessing/registration/{sample}_ashlar_qc/`, which the report reads.",
                     "default": true
                 },
                 "use_qc_images": {
                     "type": "boolean",
-                    "description": "Whether to include the segmentation crops and the cell clustering in the QC report",
-                    "help_text": "These cost minutes where the metrics cost seconds: the crops rasterise segmentation polygons and the clustering builds a nearest-neighbour graph over every cell. Set false for a metrics-only report. Tuning for this step goes through `ext.args` for QC_IMAGES in conf/modules.config.",
+                    "description": "Whether to include images in the QC report: segmentation crops, the whole image, background before and after, and the projection",
+                    "help_text": "These cost minutes: they read full-resolution windows of the image and draw every cell outline in them. The metrics are faster, though with background subtraction they also read windows of both images. Set false for a report of numbers and charts only. Tuning for this step goes through `ext.args` for QC_IMAGES in conf/modules.config.",
                     "default": true
                 }
             },
@@ -575,6 +603,9 @@
         },
         {
             "$ref": "#/$defs/learned_features"
+        },
+        {
+            "$ref": "#/$defs/he_integration"
         },
         {
             "$ref": "#/$defs/qc_report"

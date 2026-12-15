@@ -1,0 +1,108 @@
+// How a sample's patch indices are split into segmentation tasks.
+
+nextflow_function {
+
+    name "patchBatches"
+    script "../modules/local/utils.nf"
+    tag "unit"
+    tag "validation"
+
+    test("fewer patches than a batch make one task") {
+        function "patchBatches"
+        when {
+            function {
+                """
+                input[0] = 2
+                input[1] = 32
+                """
+            }
+        }
+        then {
+            assert function.success
+            assert function.result == [[0, 1]]
+        }
+    }
+
+    test("a multiple of the batch size splits evenly") {
+        function "patchBatches"
+        when {
+            function {
+                """
+                input[0] = 64
+                input[1] = 32
+                """
+            }
+        }
+        then {
+            assert function.success
+            assert function.result*.size() == [32, 32]
+        }
+    }
+
+    // No index lost or repeated when the last batch is short.
+    test("one patch over a batch makes a short last batch") {
+        function "patchBatches"
+        when {
+            function {
+                """
+                input[0] = 33
+                input[1] = 32
+                """
+            }
+        }
+        then {
+            assert function.success
+            assert function.result == [(0..31).toList(), [32]]
+        }
+    }
+
+    test("a batch of 1 gives one task per patch") {
+        function "patchBatches"
+        when {
+            function {
+                """
+                input[0] = 2
+                input[1] = 1
+                """
+            }
+        }
+        then {
+            assert function.success
+            assert function.result == [[0], [1]]
+        }
+    }
+
+    test("0 patches fail naming the count") {
+        function "patchBatches"
+        when {
+            function {
+                """
+                input[0] = 0
+                input[1] = 32
+                """
+            }
+        }
+        then {
+            assert function.failed
+            def out = function.stdout.toString() + function.stderr.toString()
+            assert out.contains("n_patches must be at least 1, got 0")
+        }
+    }
+
+    test("a batch size of 0 fails naming patches_per_task") {
+        function "patchBatches"
+        when {
+            function {
+                """
+                input[0] = 5
+                input[1] = 0
+                """
+            }
+        }
+        then {
+            assert function.failed
+            def out = function.stdout.toString() + function.stderr.toString()
+            assert out.contains("patches_per_task must be at least 1, got 0")
+        }
+    }
+}

@@ -29,20 +29,22 @@ nextflow_pipeline {
 
             assertAll(
                 { assert workflow.success },
-                { assert names("SEGMENT_PATCH_CELLPOSE").isEmpty() },
+                { assert names("SEGMENT_PATCHES_CELLPOSE").isEmpty() },
 
-                // Two patches at 5000 px; one would mean tiling silently collapsed.
-                { assert names("SEGMENT_PATCH_INSTANSEG").size() == 2 },
+                // Two patches at 5000 px, in one batch of patches_per_task.
+                { assert names("SEGMENT_PATCHES_INSTANSEG").size() == 1 },
                 { assert names("RESOLVE").size() == 1 },
                 { assert names("AGGREGATE").size() == 1 },
                 { assert names("WRITE_SEGMENTATIONS").size() == 1 },
 
-                { assert path("$outputDir/pipeline_info/histo_software_versions.yml").text.contains('SEGMENT_PATCH_INSTANSEG') }
+                { assert path("$outputDir/pipeline_info/histo_software_versions.yml").text.contains('SEGMENT_PATCHES_INSTANSEG') }
             )
         }
     }
 
     test("without instanseg_channels, the channels come from the marker sheet") {
+
+        config "./time_10h.config"
 
         when {
             // Absolute paths, since nf-test launches from its own directory.
@@ -73,13 +75,17 @@ nextflow_pipeline {
             // nf-test's own trace: its task objects carry no memory field.
             def rows = new File("$metaDir/trace.csv").readLines()*.split('\t')
             def col = { name -> rows[0].findIndexOf { it == name } }
-            def memory = rows.tail().findAll { it[col('name')].contains('SEGMENT_PATCH_INSTANSEG') }.collect { it[col('memory')] }
+            def segment = rows.tail().findAll { it[col('name')].contains('SEGMENT_PATCHES_INSTANSEG') }
+            def memory = segment.collect { it[col('memory')] }
+            // CPU: 1 h plus 15 min per 2000 px patch, scaled by area (conf/base.config): 2 × 15 min × 6.25.
+            def time = segment.collect { it[col('time')] }
 
             assertAll(
                 { assert workflow.success },
-                { assert names("SEGMENT_PATCH_INSTANSEG").size() == 2 },
+                { assert names("SEGMENT_PATCHES_INSTANSEG").size() == 1 },
                 { assert names("RESOLVE").size() == 1 },
-                { assert memory == ['4 GB', '4 GB'] }
+                { assert memory == ['4 GB'] },
+                { assert time == ['4h 7m 30s'] }
             )
         }
     }

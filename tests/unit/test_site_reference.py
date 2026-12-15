@@ -80,12 +80,12 @@ def test_sheet_marks_required():
 def test_module_facts_ashlar():
     md = render_module_facts([REPO / "modules/nf-core/ashlar"], REPO / "containers.tsv")
     assert "ashlar" in md and "10.1093/bioinformatics/btac544" in md
-    assert "1.22.1" in md
+    assert "1.22.2" in md
 
 
 def test_module_facts_conda_pin_beats_image_tag():
-    md = render_module_facts([REPO / "modules/local/segment_patch"], REPO / "containers.tsv")
-    assert "2.3.0" in md and "SEGMENT_PATCH" in md
+    md = render_module_facts([REPO / "modules/local/segment_patches"], REPO / "containers.tsv")
+    assert "2.3.0" in md and "SEGMENT_PATCHES" in md
 
 
 def test_module_without_meta_or_container_row():
@@ -138,6 +138,26 @@ def test_no_meta_no_conda_uses_dir_name_and_image_tag():
         .split("|")[1:-1]
     ]
     assert cells[:3] == ["COREOGRAPH_DETECT", "coreograph_detect", "2.4.6"]
+
+
+def test_nested_nf_core_module_gets_its_process_name_and_container():
+    md = render_module_facts([REPO / "modules/nf-core/bftools/showinf"], REPO / "containers.tsv")
+    cells = [c.strip() for c in md.splitlines()[2].split("|")[1:-1]]
+    assert cells[0] == "BFTOOLS_SHOWINF"
+    assert cells[2] == "8.0.0"  # bioconda::bftools=8.0.0
+    assert "bftools" in cells[3]
+
+
+def test_pin_stops_at_the_next_spec_of_a_shared_image():
+    from site_reference import _pin
+
+    assert _pin("tifffile", "numpy=1.26.4,tifffile=2026.3.3;python=3.11") == "2026.3.3"
+
+
+def test_pin_from_a_pip_git_tag():
+    from site_reference import _pin
+
+    assert _pin("valis", "pip:,git+https://github.com/josenimo/valis@v1.2.1,numpy==1.26.4") == "1.2.1"
 
 
 def test_hash_image_tag_is_not_a_version():

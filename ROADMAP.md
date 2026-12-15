@@ -8,7 +8,7 @@ troubleshootability. Sizes are focused working time, estimated before the releas
 
 Released work is in the [CHANGELOG](CHANGELOG.md); 3.2 shipped Nimbus, VirTues and Cellpose
 defaults from the segmentation benchmark. Next: tiling and resources, more learned features, then
-a QC report overhaul. Each release adds a QC report chapter for what it measures (MultiQC suits
+the rest of the QC report overhaul. Each release adds a QC report chapter for what it measures (MultiQC suits
 tool logs, not our figures).
 
 ### 3.3: tiling and resources
@@ -17,10 +17,10 @@ tool logs, not our figures).
    patches, CPU and GPU, and fit CPUs, memory, GPU memory and time to tile area. Replaces the
    size-profile stopgap for GPU tasks, InstanSeg's 10-channel GPU cap and the fixed 4 CPUs for
    segmentation. Crops and configs are ready outside the repo.
-2. **Automatic `patch_width_pixel`.** A first step reads the image size from its metadata and picks
-   the width that gives 300–400 patches, capped for resources, logged and overridable. Reverses a
-   decision (decisions.md, Parameters): a value derived from the image alone is the same on any
-   hardware. Needs item 1 for the cap.
+2. **Segmentation batch size.** Measure per-patch time on the cluster (`conf/base.config`: the CPU
+   rate is a guess, the GPU rate 3× test17's 39 s) and memory over a 32-patch batch, then revisit
+   the default `patches_per_task` of 32. Below ~512 patches per spec it leaves GPUs idle (16 run
+   at once); `ceil(patches / 16)` would not.
 
 ### 3.4 onward: learned features
 
@@ -38,6 +38,30 @@ bioconda, so expect a private image. Check weight licences first.
    size, so no `VIRTUES` starts until every store is histogrammed. `groupKey(slide, n_cores)`
    would pipeline multi-slide runs.
 
+### H&E follow-ups
+
+1. **Validate on the TMA dataset.** Run with `use_he`, check tile seams in `he/{sample}.ome.tif`
+   and that each core gets its own H&E, then score QuPath landmarks (dearrayed core and
+   `he/{sample}.ome.tif`) with `tools/he_landmark_error.py`. Does the non-rigid warp change H&E
+   model results enough to matter?
+2. **VALIS micro registration** runs on whole slides only: it made every test15 core worse on
+   1.2.2 ([#253](https://github.com/MathOnco/valis/issues/253)). Score micro against non-rigid with
+   hand landmarks on a whole slide, measure its memory and time for `conf/sizes.config`, and warp
+   through the best stage, not the finest, if micro loses.
+3. **Compare with Levente's `valis_pipeline` (commit 6df4c18)** once the share is back: the
+   internals of `he_place`, `he_register`, `he_registration_qc` and `he_warp` were redesigned
+   without it.
+4. **H&E resources.** Levente's whole-slide runs needed about 256 GB; the `slurm` cap is
+   172 GB, so a whole slide falls back to the placement today. Measure `ADD_HE` and per-core
+   `HE_REGISTER` on real data too.
+5. **Report.** Embed `placement.jpg`, and add a row of H&E source facts (pixel type,
+   compression, N, `output_um`), as the spec asked.
+6. **`HE_WARP` guards.** Cap per-tile read windows from a degenerate map; cancel queued tiles
+   when one fails.
+7. **Test gaps.** VALIS's `(None, None, None)` path, an anisotropic truth map, and `he_crop`
+   with `outside_he`, SYX strips and JPEG tiles. No stub runs `use_he` with `use_backsub`: the
+   nf-core `BACKSUB` stub writes an empty marker CSV, which `HE_REGISTRATION` cannot parse.
+
 ### Carried over, not yet scheduled
 
 Left from 3.0 and 3.1.
@@ -54,12 +78,35 @@ Left from 3.0 and 3.1.
 
 ### Then: QC report overhaul
 
-Keep every metric; improve the experience. Today a sample gets one report per method plus a
-comparison page, and a TMA slide gets one per core per method plus a slide report per method,
-so channel, nuclear stain and stitching sections repeat (`QC_METRICS` also recomputes the image
-histograms per method). First list each section, what it answers and where it appears; agree a
-layout by hand (e.g. one report per sample, methods side by side, a summary first, sections in
-pipeline order); then rebuild. Comes after learned features so their chapters are included.
+The reports have one tab per step, and the slide report links its cores (CHANGELOG, Unreleased).
+Left:
+
+1. **Check the 20 MB cap on a real 68-core slide.** Images are shrunk to fit; tested only on
+   fixtures.
+2. **A run-settings and versions panel** in each report: the parameters and tool versions behind
+   it.
+3. **Merge the segmentation comparison into the report.** The Segmentation tab only links to
+   `{sample}_comparison.html`.
+4. **One report per sample, methods side by side.** Channel, nuclear stain and stitching still
+   repeat per method, and `QC_METRICS` recomputes the image histograms per method.
+5. **Read only the polygons QC needs.** `QC_METRICS` and `QC_IMAGES` load every cell polygon to
+   measure ≤10,000 cells or draw the region; on a ~2M-cell whole slide that is the memory peak.
+   Read only the sampled rows and the elements drawn.
+6. **Cap whole-slide figures.** `ImageBudget` shrinks every image by one factor; a `max_side` on
+   whole-slide figures would leave the zooms their detail.
+
+Severity and wording, from test22 (job 4174751). Settle them with more runs and by looking at the
+reports:
+
+7. **Ashlar's "unit undefined, assuming µm"** makes "Ashlar raised no data warnings" critical on
+   both exemplars. It is harmless; a note, not a critical row.
+8. **One tiny or degenerate cell** (0.002–0.006 % of cells) makes "No cells below 10 px²" and "No
+   degenerate cells" critical. Flag a fraction, not a single cell.
+9. **Empty patches on TMA cores** are expected (crop corners outside the core) yet critical, and
+   read "all 21 patches; 5 empty". Count only patches inside the core region, and fix the wording.
+10. **Slide rollup rows hide the reason.** `rollup()` lists the failing cores after a passing label
+    ("…ran on every core: 4 of 4: core001…"), without why; test22 04's cross-cycle check could not
+    run because DNA was left in one cycle. Say "failed on 4 of 4" and give the core's reason.
 
 **Cross-run dashboard with [Depictio](https://github.com/depictio/depictio)** (MIT,
 self-hosted, pre-production per its docs), for comparing runs, slides and users:
@@ -124,8 +171,10 @@ Not scheduled. The marker sheet already has the columns these need (`channel_rol
 4. **Dearray across every nuclear channel** to detect cores lost between cycles. One Coreograph
    call per `dna` channel; each writes every core again, so disk grows with cycles. Decide first
    what a missing core means (drop it, fewer channels, or fail): QC or control flow. 1–1.5 weeks.
-5. **H&E input.** Separate path: no preprocessing, an H&E nuclear model, morphology features,
-   no QC at first. May need a new image for a WSI reader. 3–5 weeks.
+5. **HistoQC** beside or instead of GrandQC for H&E QC: stain and brightness drift, which
+   matter after mIF cycling. BSD, classical, no weights. Decide once GrandQC is seen on real data.
+   First real data (test15, Zeiss, 2026-12-08): grey-cyan glass (~181,193,192 RGB) gave a 95 %
+   tissue map and patch-sized blocks of artefact classes. Try white balance first; advisory until then.
 6. **Segmentation preview**, so users pick settings by eye instead of worrying about optimising
    them. A mode that stops after segmenting ~5 crops chosen to span the slide (dense, sparse,
    tissue edge, brightest cell marker) over a small grid: `cellprob_threshold`, `flow_threshold`,
@@ -149,12 +198,6 @@ dearray-first happens, item 4 becomes "dearray the naive mosaic once per `dna` c
 
 ### Findings
 
-- **Leiden clusters are not reproducible on our one slide.** Best seed-to-seed ARI across
-  resolutions 0.1 to 2.0 was 0.596, against a 0.9 floor; the report says so. Recheck on a
-  second slide. Also test whether `n_iterations=2` (`bin/qc_images.py:370,387`) causes part of
-  it. If it holds, show clusters as a staining summary or switch to gating.
-- **Silhouette does not work for choosing Leiden resolution.** It falls monotonically with
-  resolution, so it always picks the coarsest. Still reported; selection uses seed stability.
 - **Every `-stub` run warns about a positional argument `true`.** Nextflow 26.04.6 leaves it in
   the args for both `-stub` and `-stub-run`. Harmless.
 - **An unchanged `-resume` reruns everything from `MAKE_IMAGE_PATCHES`.** Only `TO_SPATIALDATA`
@@ -165,8 +208,14 @@ dearray-first happens, item 4 becomes "dearray the naive mosaic once per `dna` c
 - **`bin/project_channels.py` reads tissue polygons as full-resolution pixels.** sopa stores
   `region_of_interest` at the coarsest pyramid level (`Scale(16)`), so its tissue mask covers
   about 1/16 of the tissue, top left. Use `to_image_pixels` from `bin/virtues_stats.py`.
+  TMA cores are unaffected: `SET_CORE_REGION` rewrites it in image pixels.
 - **`QC_IMAGES` on prestitched input needs a channel named `DAPI`.** `--nuclear-pattern` is not
   exposed as a parameter.
+- **On `-resume`, a tissue rerun that finds no tissue writes no ROI**, so `SET_CORE_REGION`
+  may still cut the core to an earlier `region_of_interest_tissue` copy.
+- **InstanSeg nuclei look sparse on test15 (K10a).** In a 180 µm window of core001, 92 outlines
+  where DAPI_4 shows far more nuclei. It segments on all five DNA channels, and tissue changes
+  between cycles; check that before tuning.
 
 ### Known limitations
 
@@ -180,6 +229,15 @@ dearray-first happens, item 4 becomes "dearray the naive mosaic once per `dna` c
 - **Segmentation-time area filtering is off by decision.** `min_area_pixels2 = null` means
   sopa's CLI uses 0. Filtering belongs after aggregation (Cell filtering, above). Note:
   `sopa/cli/resolve.py` takes `min_area` in µm², the segmentation CLI in px².
+- **TMA cores can be split into several labels.** On `P06E05_TMA1` at k=6 some cores are 2–3
+  labels (top right: 1/2/3, 4/7, 5/6), so one core becomes several samples.
+- **An sbatch error can leave an orphan job.** The retry runs in a fresh work dir, but any task
+  that writes into a store in place (e.g. `ADD_HE`, sopa's in-place steps) can race the orphan
+  on the same Zarr, and the run may still succeed. Not seen yet; `scancel` the orphan or make
+  such writes atomic if it is.
+- **Submission retries share `maxRetries` with resource retries** and run without backoff, so a
+  long slurmctld outage can still stop a run. Option: `maxRetries` 4, with resource kills
+  retried only up to attempt 3.
 - **Resource profiles are estimates** except `size_tiny`; rewrite from large-slide runs (`-with-tower`).
 
 ### Tooling
@@ -190,10 +248,12 @@ dearray-first happens, item 4 becomes "dearray the naive mosaic once per `dna` c
   Use a one-patch crop of exemplar-001: stubs cover the wiring, and Cellpose-SAM takes 40 to
   55 min per 1600 px patch under Rosetta. See [CONTRIBUTING](docs/CONTRIBUTING.md#on-the-mac).
 - **`bin/set_channel_names.py` element selection is untested.** Make it a pure function; test it.
+- **`tests/unit/test_set_core_region_sopa.py` calls sopa's private `StainingSegmentation._run_patch`.**
+  Recheck it on every sopa bump.
 - **nf-metro.** The map needs 2.1.0, pinned only in CONTRIBUTING. Decide whether the
   pre-subtraction edge into QC belongs on the map.
 - **Offer upstream to sopa** (decisions.md, Segmentation): `--image-key` for staining
-  segmentation, then drop `bin/segment_patch.py`; hole-aware rasterize.
+  segmentation, then drop `bin/segment_patches.py`; hole-aware rasterize.
 
 ### From 2.0
 

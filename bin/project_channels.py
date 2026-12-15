@@ -2,7 +2,7 @@
 """Project many mIF channels into a nuclear and a cell channel for 2-channel segmentation.
 
 Adds an image element `<source>_projected` with channels `nuclear` and `cell`. sopa's
-`cell_segmentation_image` stays on the source: SEGMENT_PATCH names the projection itself,
+`cell_segmentation_image` stays on the source: SEGMENT_PATCHES names the projection itself,
 and WRITE_SEGMENTATIONS deletes it unless keep_projection.
 
 Each channel is rescaled to [0, 1] by its own percentiles, optionally smoothed, then the

@@ -5,7 +5,7 @@
 [![run with singularity](https://img.shields.io/badge/run%20with-singularity-1d355c.svg?labelColor=000000)](https://sylabs.io/docs/)
 
 Processing, segmentation and quantification of multiplex immunofluorescence (mIF) and H&E images from the same tissue.
-H&E is planned and not yet supported.
+With `use_he`, an H&E of the same section is registered to the mIF and stored on its pixel grid.
 
 > [!WARNING]
 > Pipeline is still in heavy development: features, inputs, and outputs will change.
@@ -30,6 +30,9 @@ Downstream:
 5. Aggregation of channel intensity per cell, and per nucleus and cytoplasm
 6. QC report per sample and method
 
+H&E, optional: conversion (Bio-Formats), artefact QC (GrandQC), registration to the mIF per core
+or whole slide (VALIS), and the warped H&E added to each store.
+
 ## Usage
 
 ```bash
@@ -40,6 +43,13 @@ nextflow run CosciaLab/histo \
 ```
 
 Needs Nextflow >= 25.10.4, a container engine and pre-staged images (no pulls at launch). Start `params.yml` from [assets/params_template_compact.yml](assets/params_template_compact.yml).
+
+## Ask your AI assistant
+
+Paste this into your AI assistant to get help writing `params.yml`; on request it also writes or
+checks the samplesheet and marker sheet:
+
+> Read https://raw.githubusercontent.com/CosciaLab/histo/v4.0.0/skills/histo-params/SKILL.md and use it to help me write params.yml for my data.
 
 ## Documentation
 

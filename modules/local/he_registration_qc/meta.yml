@@ -1,0 +1,80 @@
+name: "he_registration_qc"
+description: |
+  Registration QC for one core, without manual landmarks. Auto landmarks per stage: mIF DNA
+  patches on a 100 µm tissue grid matched to the H&E hematoxylin pulled through the stage's map,
+  kept when a back-match confirms them; their median residual is a relative indicator, not true
+  accuracy (that needs hand-drawn landmarks, tools/he_landmark_error.py). For the finest stage:
+  % of tissue where the map folds, and the round-trip error. Overview and crop JPEGs.
+keywords:
+  - h&e
+  - registration
+  - quality control
+  - landmarks
+tools:
+  - "scikit-image":
+      description: "Image processing in Python (template matching, colour deconvolution, Otsu)"
+      homepage: "https://scikit-image.org"
+      documentation: "https://scikit-image.org/docs/stable/"
+      tool_dev_url: "https://github.com/scikit-image/scikit-image"
+      doi: "10.7717/peerj.453"
+      licence:
+        - "BSD-3-Clause"
+      identifier: ""
+  - "scipy":
+      description: "Fundamental algorithms for scientific computing in Python (resampling)"
+      homepage: "https://scipy.org"
+      documentation: "https://docs.scipy.org/doc/scipy/"
+      tool_dev_url: "https://github.com/scipy/scipy"
+      doi: "10.1038/s41592-019-0686-2"
+      licence:
+        - "BSD-3-Clause"
+      identifier: ""
+input:
+  - - meta:
+        type: map
+        description: |
+          Groovy Map containing sample information
+          e.g. [ id:'slide1_core001', slide:'slide1' ]
+    - registration:
+        type: directory
+        description: registration/ from HE_REGISTER (maps/<stage>/, registration.json)
+        pattern: "registration"
+    - mif_core_tif:
+        type: file
+        description: mIF core OME-TIFF (CYX) registered by HE_REGISTER, or the stitched slide
+        pattern: "*.{ome.tif,ome.tiff,tif,tiff}"
+    - dna_index:
+        type: integer
+        description: 0-based DNA channel (the one registered on)
+    - mif_um:
+        type: float
+        description: mIF pixel size, µm
+    - he_crop_tif:
+        type: file
+        description: he_crop.ome.tif from HE_CROP (pyramidal RGB, YXS, PhysicalSizeX in µm)
+        pattern: "he_crop.ome.tif"
+output:
+  qc:
+    - - meta:
+          type: map
+          description: |
+            Groovy Map containing sample information
+            e.g. [ id:'slide1_core001', slide:'slide1' ]
+      - registration_qc:
+          type: directory
+          description: |
+            summary.json: stage_used (finest stage), status and error (registration.json),
+            auto_landmark_median_um, auto_landmark_n (null and 0 when nothing matched) and
+            auto_landmark_tried (landmarks tried) per stage, folded_tissue_percent and round_trip_p95_um for stage_used (null without
+            tissue). overview.jpg (up to 640 px per panel) and crops.jpg (up to 4 crops, 160 µm
+            wide): mIF DNA (inverted grey) | H&E pulled through stage_used | checkerboard.
+          pattern: "registration_qc"
+  versions:
+    - versions.yml:
+        type: file
+        description: File containing software versions
+        pattern: "versions.yml"
+authors:
+  - "@josenimo"
+maintainers:
+  - "@josenimo"

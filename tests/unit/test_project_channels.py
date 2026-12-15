@@ -225,7 +225,7 @@ def markers(tmp_path, cell="CD45,ECAD,FLAT"):
 
 class TestStoreRoundTrip:
     def test_project_adds_the_element_and_leaves_the_attribute(self, store, tmp_path, monkeypatch):
-        """SEGMENT_PATCH names the projection itself; the attribute stays on the full image."""
+        """SEGMENT_PATCHES names the projection itself; the attribute stays on the full image."""
         import spatialdata as sd
         from project_channels import project
 

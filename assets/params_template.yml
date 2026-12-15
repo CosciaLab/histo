@@ -1,5 +1,5 @@
 ## ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-##     CosciaLab/histo 3.2.0
+##     CosciaLab/histo 4.0.0
 ## ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 ##     This is an example parameter file to pass to the `-params-file` option
 ##     of nextflow run with the CosciaLab/histo pipeline.
@@ -20,8 +20,8 @@
 ## -----------------------------------------------------------------------------
 ## pixel_size
 ## -----------------------------------------------------------------------------
-##     µm per pixel of the image (OME PhysicalSizeX). Required by InstanSeg
-##     and Nimbus.
+##     µm per pixel of the image (OME PhysicalSizeX). Required by InstanSeg,
+##     Nimbus, VirTues and H&E registration.
 ##     Type: number
 ## -----------------------------------------------------------------------------
 # pixel_size: null
@@ -325,9 +325,8 @@
 ## -----------------------------------------------------------------------------
 ## patch_width_pixel
 ## -----------------------------------------------------------------------------
-##     Width and height of each segmentation patch, in pixels. Choose it so
-##     the image yields roughly 16 to 200 patches: patch_width = sqrt(width *
-##     height / target_patches).
+##     Width and height of each segmentation patch, in pixels; keep the
+##     default unless memory or results call for another.
 ##     Type: number
 ## -----------------------------------------------------------------------------
 # patch_width_pixel: 2000.0
@@ -336,16 +335,26 @@
 ## patch_overlap_pixel
 ## -----------------------------------------------------------------------------
 ##     Overlap between neighbouring patches, in pixels. About twice a cell
-##     diameter.
+##     diameter. A patch clipped narrower than this is not segmented.
 ##     Type: number
 ## -----------------------------------------------------------------------------
 # patch_overlap_pixel: 100.0
 
 ## -----------------------------------------------------------------------------
+## patches_per_task
+## -----------------------------------------------------------------------------
+##     Patches segmented by one task. A TMA core's patches usually fit in one
+##     task; 1 gives one task per patch.
+##     Type: integer
+## -----------------------------------------------------------------------------
+# patches_per_task: 32
+
+## -----------------------------------------------------------------------------
 ## use_gpu
 ## -----------------------------------------------------------------------------
-##     One GPU per Cellpose and InstanSeg patch task. Cluster only; InstanSeg
-##     then takes at most 10 channels.
+##     One GPU per Cellpose and InstanSeg segmentation task, and per Nimbus
+##     and VirTues task. Cluster only; InstanSeg then takes at most 10
+##     channels.
 ##     Type: boolean
 ## -----------------------------------------------------------------------------
 # use_gpu: null
@@ -716,6 +725,30 @@
 
 
 ## =============================================================================
+## H&E integration
+## =============================================================================
+## Add a same-section H&E image to each sample's SpatialData store.
+
+## -----------------------------------------------------------------------------
+## use_he
+## -----------------------------------------------------------------------------
+##     Register each sample's H&E image (a samplesheet row with IF_or_HE =
+##     HE) to the mIF and add it to the SpatialData store.
+##     Type: boolean
+## -----------------------------------------------------------------------------
+# use_he: null
+
+## -----------------------------------------------------------------------------
+## he_margin_um
+## -----------------------------------------------------------------------------
+##     Margin in µm kept around each mIF core, or the whole mIF image, when
+##     cropping the H&E for registration.
+##     Type: number
+## -----------------------------------------------------------------------------
+# he_margin_um: 500.0
+
+
+## =============================================================================
 ## QC report
 ## =============================================================================
 ## Parameters related to the quality-control metrics and report
@@ -732,8 +765,8 @@
 ## -----------------------------------------------------------------------------
 ## use_qc_images
 ## -----------------------------------------------------------------------------
-##     Whether to include the segmentation crops and the cell clustering in
-##     the QC report
+##     Whether to include images in the QC report: segmentation crops, the
+##     whole image, background before and after, and the projection
 ##     Type: boolean
 ## -----------------------------------------------------------------------------
 # use_qc_images: true

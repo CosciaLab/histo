@@ -13,15 +13,19 @@ include { TISSUE_SEGMENTATION     } from '../modules/local/tissue_segmentation'
 include { MERGE_SPATIALDATA       } from '../modules/local/merge_spatialdata'
 include { MERGE_REPORT       } from '../modules/local/merge_report'
 include { SET_CHANNEL_NAMES       } from '../modules/local/set_channel_names'
+include { SET_CORE_REGION         } from '../modules/local/set_core_region'
 include { PROJECT_CHANNELS        } from '../modules/local/project_channels'
 include { PUBLISH_SPATIALDATA     } from '../modules/local/publish_spatialdata'
 include { SEGMENTATION            } from '../subworkflows/local/segmentation'
 include { LEARNED_FEATURES        } from '../subworkflows/local/learned_features'
 include { QC                      } from '../subworkflows/local/qc'
 include { COMPARE_SEGMENTATIONS   } from '../modules/local/compare_segmentations'
+include { HE_REGISTRATION         } from '../subworkflows/local/he_registration'
+include { ADD_HE                  } from '../modules/local/add_he'
 
 
-include { argsCLI; featureSpecs; segmentationSpecs } from '../modules/local/utils'
+include { argsCLI; featureSpecs; pixelSize; segmentationSpecs } from '../modules/local/utils'
+include { optionalById } from '../subworkflows/local/utils_nfcore_histo_pipeline'
 /*
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
     RUN MAIN WORKFLOW
@@ -41,6 +45,7 @@ workflow HISTO {
     take:
     ch_samplesheet // channel: samplesheet read in from --input
     ch_markersheet // channel: [ val(meta), path(csv) ] one marker sheet per sample
+    ch_he          // channel: [ val(meta), path(he) ] one H&E per sample with use_he, else empty
     outdir
 
     main:
@@ -88,15 +93,32 @@ workflow HISTO {
             ch_tissue_seg = ch_named
         }
 
+        // After tissue segmentation, whose sopa tissue() overwrites region_of_interest; before
+        // projection and patching, which only cover the region.
+        if (params.use_tma_dearray) {
+            // Joined on core id (meta.id): a full-meta join silently drops a core whose meta gained a key.
+            ch_regions = PREPROCESS_IMAGES.out.regions.map { meta, region -> [meta.id, region] }
+            ch_with_region = ch_tissue_seg
+                .map { meta, sdata -> [meta.id, meta, sdata] }
+                .join(ch_regions, failOnMismatch: true)
+                .map { _id, meta, sdata, region -> [meta, sdata, region] }
+            SET_CORE_REGION(ch_with_region)
+            ch_cored = SET_CORE_REGION.out.sdata
+            ch_versions = ch_versions.mix(SET_CORE_REGION.out.versions)
+        }
+        else {
+            ch_cored = ch_tissue_seg
+        }
+
         // Projection runs after tissue segmentation, which must see a single image element.
         // It adds <image>_projected beside the full image; only Cellpose specs read it.
         if (params.use_projection) {
-            PROJECT_CHANNELS(ch_tissue_seg.join(ch_markers))
+            PROJECT_CHANNELS(ch_cored.join(ch_markers))
             ch_to_patch = PROJECT_CHANNELS.out.sdata
             ch_versions = ch_versions.mix(PROJECT_CHANNELS.out.versions)
         }
         else {
-            ch_to_patch = ch_tissue_seg
+            ch_to_patch = ch_cored
         }
 
         // One patch grid per sample, shared by every segmentation.
@@ -120,9 +142,54 @@ workflow HISTO {
             ch_featured = ch_segmented
         }
 
+        // The H&E track needs only preprocessing's outputs, so it runs beside segmentation; the
+        // two meet here, before QC. use_he requires use_preprocessing (validateParams).
+        if (params.use_he) {
+            HE_REGISTRATION(
+                ch_he,
+                PREPROCESS_IMAGES.out.stitched,
+                ch_markersheet,
+                PREPROCESS_IMAGES.out.centroids,
+                PREPROCESS_IMAGES.out.images,
+                PREPROCESS_IMAGES.out.markers,
+                pixelSize(params),
+                params.he_margin_um,
+            )
+            ch_versions = ch_versions.mix(HE_REGISTRATION.out.versions)
+
+            // Each store with its warped H&E, matched on meta.id (sample, or TMA core).
+            // [id, meta, sdata] join [id, zarr] -> [meta, sdata, zarr]. remainder: true, so a store
+            // without an H&E stops the run instead of silently dropping out of QC and publishing.
+            def ch_store_he = ch_featured
+                .map { meta, sdata -> [meta.id, meta, sdata] }
+                .join(HE_REGISTRATION.out.warped.map { meta, zarr -> [meta.id, zarr] }, remainder: true)
+                // Indexed, not destructured: a remainder row with no store is only [id, null, zarr].
+                .filter { row -> row[1] != null }
+                .map { row ->
+                    if (row[3] == null) {
+                        error("${row[0]}: no warped H&E for this store; every store gets one with use_he.")
+                    }
+                    [row[1], row[2], row[3]]
+                }
+            ADD_HE(ch_store_he)
+            ch_versions = ch_versions.mix(ADD_HE.out.versions)
+            // From here on, readers take the store after ADD_HE wrote into it.
+            ch_final = ADD_HE.out.sdata
+        }
+        else {
+            ch_final = ch_featured
+        }
+
         // Ashlar's QC directory, keyed by its own meta.id (sample, or slide on a TMA).
         def ch_registration_qc = params.use_preprocessing
             ? PREPROCESS_IMAGES.out.registration_qc
+            : channel.empty()
+
+        // Each store's H&E QC as one file list, which QC stages into he/; no registration_qc when HE_REGISTER did not finish.
+        def ch_he_qc = params.use_he
+            ? HE_REGISTRATION.out.qc.map { meta, he_qc, reg_qc, warp, placement, placement_jpg ->
+                [meta, reg_qc ? [he_qc, reg_qc, warp, placement, placement_jpg] : [he_qc, warp, placement, placement_jpg]]
+            }
             : channel.empty()
 
         // QC needs the aggregated tables. Nothing writes to the store after the last write,
@@ -133,14 +200,43 @@ workflow HISTO {
                 ? PREPROCESS_IMAGES.out.unsubtracted.map { meta, tif -> [addSampleKeys(meta), tif] }
                 : channel.empty()
 
-            QC(ch_featured, ch_markers, ch_unsubtracted, ch_registration_qc, specs*.method.unique())
-            ch_versions = ch_versions.mix(QC.out.versions)
-
             // A second opinion when both methods segmented cells; reads the written store beside QC.
             // From the specs, so it follows segmentationTargets' truthiness (a bare flag is "true").
             def cell_methods = specs.findAll { spec -> spec.target == 'cells' }*.method as Set
-            if (cell_methods == ['cellpose', 'instanseg'] as Set) {
-                COMPARE_SEGMENTATIONS(ch_featured)
+            def compare = cell_methods == ['cellpose', 'instanseg'] as Set
+
+            // The sheet as written (pairs the unsubtracted image's channels by name) and each core's region.
+            def ch_qc_sheets = params.use_preprocessing
+                ? PREPROCESS_IMAGES.out.sheets.map { meta, sheet -> [addSampleKeys(meta), sheet] }
+                : channel.empty()
+            def ch_qc_regions = params.use_preprocessing
+                ? PREPROCESS_IMAGES.out.regions.map { meta, region -> [addSampleKeys(meta), region] }
+                : channel.empty()
+            def ch_projection = params.use_projection
+                ? PROJECT_CHANNELS.out.preview
+                : channel.empty()
+            // Per Ashlar task, so only a whole-slide sample matches; a TMA's go to MERGE_REPORT.
+            def ch_basic = params.use_preprocessing
+                ? PREPROCESS_IMAGES.out.illumination
+                : channel.empty()
+
+            QC(
+                ch_final,
+                ch_markers,
+                ch_unsubtracted,
+                ch_registration_qc,
+                ch_he_qc,
+                ch_qc_sheets,
+                ch_qc_regions,
+                ch_projection,
+                ch_basic,
+                specs*.method.unique(),
+                compare,
+            )
+            ch_versions = ch_versions.mix(QC.out.versions)
+
+            if (compare) {
+                COMPARE_SEGMENTATIONS(ch_final)
                 ch_versions = ch_versions.mix(COMPARE_SEGMENTATIONS.out.versions)
             }
         }
@@ -148,7 +244,7 @@ workflow HISTO {
         // TMA cores are merged last so each core is segmented and QCed on its own.
         // `sample` is set because downstream processes tag on meta.sample.
         if (params.use_tma_dearray) {
-            ch_cores_by_slide = ch_featured
+            ch_cores_by_slide = ch_final
                 .map { meta, sdata -> [[id: meta.slide, sample: meta.slide], sdata] }
                 .groupTuple()
 
@@ -160,21 +256,31 @@ workflow HISTO {
 
             // One slide-level QC page per method from the per-core metrics, grouped by slide as the merge is.
             if (params.use_qc) {
-                // Grouped per slide first, so the slide's Ashlar QC joins once ([] when absent); join
-                // pairs only the first item per key. Then one row per slide and method.
-                ch_slide_metrics = QC.out.metrics
-                    .map { meta, metrics -> [meta.slide, meta.method, metrics] }
+                // Grouped per slide first, so each slide-level input joins once; join pairs only the
+                // first item per key. Then one row per slide and method.
+                def ch_slide_grouped = QC.out.metrics
+                    .map { meta, metrics -> [[id: meta.slide], meta.method, metrics] }
                     .groupTuple()
-                    .join(ch_registration_qc.map { meta, dir -> [meta.id, dir] }, remainder: true)
-                    // Indexed, not destructured: remainder rows with no metrics side are only [slide, null, dir].
-                    .filter { row -> row[1] != null }
-                    .flatMap { row ->
-                        def (slide, methods, metrics) = [row[0], row[1], row[2]]
-                        def dir = row.size() > 3 && row[3] ? row[3] : []
+                def ch_slide_meta = ch_slide_grouped.map { row -> row[0] }
+
+                // The slide's dearray and H&E files as one list. groupTuple without size waits for
+                // both sources to finish; acceptable, as MERGE_REPORT waits for every core anyway.
+                def ch_slide_files = PREPROCESS_IMAGES.out.dearray_qc
+                    .mix(params.use_he ? HE_REGISTRATION.out.slide_qc : channel.empty())
+                    .groupTuple()
+                    // Sorted by name: mix() order varies between runs and would break -resume.
+                    .map { meta, lists -> [meta, lists.flatten().sort(false) { f -> f.name }] }
+
+                // Ashlar QC, BaSiC profiles and slide files, each [] when the slide has none.
+                ch_slide_metrics = ch_slide_grouped
+                    .join(optionalById(ch_slide_meta, ch_registration_qc))
+                    .join(optionalById(ch_slide_meta, PREPROCESS_IMAGES.out.illumination))
+                    .join(optionalById(ch_slide_meta, ch_slide_files))
+                    .flatMap { meta, methods, metrics, dir, basic, files ->
                         [methods, metrics].transpose()
                             .groupBy { pair -> pair[0] }
                             // Sorted by name, so -resume does not depend on the order cores finished.
-                            .collect { method, pairs -> [[id: slide, sample: slide, method: method], pairs*.get(1).sort(false) { m -> m.name }, dir] }
+                            .collect { method, pairs -> [[id: meta.id, sample: meta.id, method: method], pairs*.get(1).sort(false) { m -> m.name }, dir, basic, files] }
                     }
 
                 MERGE_REPORT(ch_slide_metrics)
@@ -182,7 +288,7 @@ workflow HISTO {
             }
         }
         else {
-            ch_publish = ch_featured
+            ch_publish = ch_final
         }
 
         PUBLISH_SPATIALDATA(ch_publish)

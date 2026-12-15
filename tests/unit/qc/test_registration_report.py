@@ -7,7 +7,10 @@ import csv
 import json
 
 import pytest
-from qc_report import ASHLAR_QC_SCHEMA, build, load_registration, registration_section
+from PIL import Image
+from qc_html.images import ImageBudget
+from qc_html.preprocessing import ASHLAR_QC_SCHEMA, load_registration, registration_section
+from qc_report import build
 from test_qc_report import minimal_metrics
 
 TILES = [
@@ -138,8 +141,8 @@ def write_qc(path, qc=None, reject=None):
             w.writerow(
                 [a, b, 0.5, -0.5, 0.46, 0.6, "" if reason != "none" else 0.6, reason, int(i < 3), 1, 1]
             )
-    # A JPEG header is enough: the report only base64-inlines it.
-    (path / "overlay_cycle1.jpg").write_bytes(b"\xff\xd8\xff\xe0fakejpeg")
+    # A real image: the report re-encodes it.
+    Image.new("RGB", (8, 8)).save(path / "overlay_cycle1.jpg")
     (path / "s1_ashlar_report.pdf").write_bytes(b"%PDF-1.4")
     return path
 
@@ -171,9 +174,15 @@ class TestLoad:
         assert "schema 99" in reg["reason"]
 
 
+def section(reg):
+    """The section with its images resolved, as the page would embed them."""
+    budget = ImageBudget()
+    return budget.resolve(registration_section(reg, budget))
+
+
 class TestSection:
     def test_clean_run(self, tmp_path):
-        html = registration_section(load_registration(write_qc(tmp_path / "s1_ashlar_qc")))
+        html = section(load_registration(write_qc(tmp_path / "s1_ashlar_qc")))
         assert "Stitching and registration" in html
         assert "all 4 pairs accepted" in html
         assert "Cycle 2: every foreground tile registered" in html
@@ -184,7 +193,7 @@ class TestSection:
     def test_rejected_pair_is_drawn_and_counted(self, tmp_path):
         qc = summary()
         qc["stitching"].update(n_edges_accepted=3, n_edges_rejected_error=1)
-        html = registration_section(load_registration(write_qc(tmp_path / "q", qc, {3: "error"})))
+        html = section(load_registration(write_qc(tmp_path / "q", qc, {3: "error"})))
         assert "1 of 4 rejected: 1 on error, 0 on shift" in html
         assert "stroke-dasharray" in html
         assert "rejected (error)" in html
@@ -192,22 +201,22 @@ class TestSection:
     def test_failed_cycle_and_warnings_are_named(self, tmp_path):
         qc = summary(warnings=["Some neighboring tiles have zero overlap."])
         qc["registration"][0].update(n_discard_shift=2, n_kept_like_null=1)
-        html = registration_section(load_registration(write_qc(tmp_path / "q", qc)))
+        html = section(load_registration(write_qc(tmp_path / "q", qc)))
         assert "2 too far from the model, 1 kept but no better than chance" in html
         assert "Some neighboring tiles have zero overlap." in html
 
     def test_fragmented_mosaic_is_named(self, tmp_path):
         qc = summary()
         qc["stitching"].update(n_components=2, n_tiles_outside_largest_component=1)
-        html = registration_section(load_registration(write_qc(tmp_path / "q", qc)))
+        html = section(load_registration(write_qc(tmp_path / "q", qc)))
         assert "2 components; 1 tile placed by the stage model alone" in html
 
     def test_absence_is_stated_not_hidden(self):
-        html = registration_section({"available": False, "reason": "stub run"})
+        html = section({"available": False, "reason": "stub run"})
         assert "Not computed: stub run." in html
 
     def test_none_renders_nothing(self):
-        assert registration_section(None) == ""
+        assert section(None) == ""
 
 
 @pytest.mark.parametrize("with_registration", [False, True])

@@ -199,3 +199,39 @@ def test_tissue_table_renamed_per_core(tmp_path):
     merge(out, cores)
     merged = sd.read_zarr(out)
     assert sorted(merged.tables) == [f"slide_c1{SEP}virtues_tissue", f"slide_c2{SEP}virtues_tissue"]
+
+
+def test_merge_keeps_he_scale(tmp_path):
+    # ADD_HE puts the H&E on an N× finer grid; the merge must carry Scale(1/N), not reset it.
+    sd = pytest.importorskip("spatialdata", reason="merge() needs spatialdata")
+    import numpy as np
+    from merge_spatialdata import merge
+    from spatialdata.models import Image2DModel
+    from spatialdata.transformations import Scale, get_transformation
+
+    scale = Scale([0.5, 0.5], axes=("y", "x"))
+    cores = []
+    for core in ("core001", "core002"):
+        sdata = sd.SpatialData()
+        sdata[core] = Image2DModel.parse(np.zeros((1, 8, 8), dtype="uint16"), dims=("c", "y", "x"))
+        sdata["he"] = Image2DModel.parse(
+            np.zeros((3, 16, 16), dtype="uint8"),
+            dims=("c", "y", "x"),
+            c_coords=["r", "g", "b"],
+            scale_factors=[2],
+            transformations={"global": scale},
+        )
+        cores.append(tmp_path / f"{core}.zarr")
+        sdata.write(cores[-1])
+
+    out = tmp_path / "merged.zarr"
+    merge(out, cores)
+    merged = sd.read_zarr(out)
+    assert sorted(merged.images) == ["core001", f"core001{SEP}he", "core002", f"core002{SEP}he"]
+
+    # Read back with a c axis, so compared as yx matrices.
+    def yx(element):
+        return get_transformation(element, "global").to_affine_matrix(("y", "x"), ("y", "x"))
+
+    np.testing.assert_allclose(yx(merged.images[f"core001{SEP}he"]), np.diag([0.5, 0.5, 1]))
+    np.testing.assert_allclose(yx(merged.images["core001"]), np.eye(3))
