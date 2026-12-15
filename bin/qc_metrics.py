@@ -70,7 +70,8 @@ def effective_bit_depth(max_value: int) -> int:
 def rebin(hist: Any, n_bins: int, upper: int) -> tuple[list[int], float]:
     """Reduce a full-range histogram to `n_bins` counts over `[0, upper]`, for drawing only.
 
-    Returns the counts and the bin width in intensity units.
+    A range of fewer than `n_bins` values gets one bin per value instead. Returns the counts
+    and the bin width in intensity units.
     """
     import numpy as np
 
@@ -80,12 +81,14 @@ def rebin(hist: Any, n_bins: int, upper: int) -> tuple[list[int], float]:
     if upper < 0:
         raise ValueError(f"upper must be non-negative, got {upper}")
 
+    # Bins narrower than one value would leave every other bin empty: a comb, not a histogram.
+    n_bins = min(n_bins, int(upper) + 1)
     width = (upper + 1) / n_bins
     counts = np.zeros(n_bins, dtype=np.int64)
-    # Value v goes to the last bin whose left edge floor(i * width) <= v; integer maths, so each
-    # value is counted once even when width < 1 (reduceat over repeated edges counted some twice).
+    # Integer bin of each value, left edges floor(i * width): exact, each value counted once.
     values = np.arange(min(len(hist), int(upper) + 1), dtype=np.int64)
-    np.add.at(counts, ((values + 1) * n_bins - 1) // (int(upper) + 1), hist[: len(values)].astype(np.int64))
+    bins = ((values + 1) * n_bins - 1) // (int(upper) + 1)
+    np.add.at(counts, bins, hist[: len(values)].astype(np.int64))
     return [int(c) for c in counts], float(width)
 
 

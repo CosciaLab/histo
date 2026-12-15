@@ -172,14 +172,19 @@ class TestRebin:
         """Below 512 values there are more bins than values; no pixel may be counted twice."""
         hist = np.arange(1, upper + 2, dtype=np.int64)
         counts, _ = rebin(hist, 512, upper)
-        assert len(counts) == 512
+        assert len(counts) == min(512, upper + 1)
         assert sum(counts) == hist.sum()
 
-    def test_uint8_full_range(self):
-        hist = np.full(256, 10, dtype=np.int64)
-        counts, width = rebin(hist, 512, 255)
-        assert sum(counts) == 2560
-        assert width == 0.5
+    def test_narrow_range_is_one_bin_per_value(self):
+        """Fewer values than bins: one bin each, so the drawing is not a comb of empty bins."""
+        counts, width = rebin(np.arange(101, dtype=np.int64), 512, 100)
+        assert counts == list(range(101))
+        assert width == 1.0
+
+    @pytest.mark.parametrize("upper", [3, 100, 255])
+    def test_flat_input_stays_flat(self, upper):
+        counts, _ = rebin(np.full(upper + 1, 10, dtype=np.int64), 512, upper)
+        assert counts == [10] * (upper + 1)
 
     def test_each_value_lands_in_its_bin(self):
         """Value v goes to the last bin whose left edge floor(i * width) is at or below v."""
