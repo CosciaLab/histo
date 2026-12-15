@@ -185,6 +185,8 @@ memory = { def r = [tiny: 4.GB, small: 21.GB, medium: 96.GB, huge: 128.GB, core:
 
 ### Task 6: Cluster check (user submits)
 
+Runs on `dev` after #146, #149 and this branch merge (the release's feature set), with the release's other HPC tests; it gates the tag, not the merge.
+
 **Files:** outside the repo: `/fast/AG_Coscia/Jose/HISTO/test23_size_tiers/` (`run_test23.sh`, `params/`, `retry.config`, `check_test23.py`, `README.md`), patterned on test19 (test20-22 are taken).
 
 - [ ] **Step 1: Write the sets:**

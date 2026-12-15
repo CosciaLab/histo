@@ -219,7 +219,7 @@ Benchmarks still needed, most useful first:
 ### Retries must actually fire
 
 No task in any HISTO trace has ever reached attempt 2 for resources, so the safety net is
-unproven on MDC. Before any number shrinks, the user submits one small forced run (exemplar-002,
+unproven on MDC. Before the release is tagged, the user submits one small forced run (exemplar-002,
 `-c` config giving BACKSUB too little memory and TO_SPATIALDATA too little time) and the trace must
 show attempt 2 succeeding for both. A node-failure kill already came back as exit 143 and retried
 (test19 01_K6a), so time-limit kills likely work; out-of-memory kills are the open case. If they
