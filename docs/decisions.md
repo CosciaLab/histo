@@ -344,18 +344,19 @@ each mIF pixel, edges aligned (spatialdata centres pixel i at i + 0.5). A non-in
 works, but extents no longer match the mIF. The H&E keeps its resolution; pyramid level 1 is on
 the mIF grid.
 
-**Fall back to the placement.** Runs are unattended and every store gets `he`. A crashed, killed
-or failed VALIS run never stops the run: the core is warped through the coarse placement and the
-report names the stage used. An ambiguous placement is reported, not stopped on.
+**Fall back, never stop.** Runs are unattended and every store gets `he`. A failed VALIS run
+keeps the stages it finished and the warp uses the finest; a killed or crashed one is ignored
+after its retries and the core is warped through the coarse placement. The report names the
+stage used. An ambiguous placement is reported, not stopped on.
 
 **Rigid is the placement.** VALIS is given the placement as its rigid stage and does not refine
 it; non-rigid does the correction. The rigid map is checked against the placement.
 
-**Micro on whole slides only.** VALIS micro registration made every test15 core worse (landmark
-median 0.3–0.5 µm non-rigid against 2.5–14 µm micro, VALIS 1.2.2; MathOnco/valis #253), and the
+**Micro on whole slides only.** VALIS micro registration made every test15 core worse (automatic
+landmark median 0.3–0.5 µm non-rigid against 2.5–14 µm micro, VALIS 1.2.2; MathOnco/valis #253), and the
 finest-stage rule would have used it, so cores get none. A whole slide's non-rigid field spans the
 slide in 4000 px (about 5 µm per pixel at 20 mm), too coarse for cells, so it gets micro at the
-native pixel, as in Levente's runs. Images are 1000 px (rigid) and 4000 px (non-rigid) everywhere,
+coarser of the two pixel sizes, as in Levente's runs. Images are 1000 px (rigid) and 4000 px (non-rigid) everywhere,
 also as in those runs. Unvalidated on a whole slide: hand landmarks decide.
 
 **DNA against hematoxylin.** VALIS registers the DNA channel against the H&E's hematoxylin

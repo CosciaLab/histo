@@ -31,7 +31,7 @@ Downstream:
 6. QC report per sample and method
 
 H&E, optional: conversion (Bio-Formats), artefact QC (GrandQC), registration to the mIF per core
-(VALIS), and the warped H&E added to each store.
+or whole slide (VALIS), and the warped H&E added to each store.
 
 ## Usage
 

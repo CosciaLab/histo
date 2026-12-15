@@ -534,7 +534,7 @@
                     "type": "number",
                     "minimum": 0,
                     "default": 500,
-                    "description": "Margin in µm kept around the mIF tissue when cropping the H&E image.",
+                    "description": "Margin in µm kept around each mIF core, or the whole mIF image, when cropping the H&E for registration.",
                     "help_text": "**Ignored unless:** `use_he`."
                 }
             }

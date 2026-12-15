@@ -194,9 +194,9 @@ image, and what the H&E itself looks like.
   the mIF placed on it in green. The gap, in the status rows, says how clearly this position won
   over the next best.
 - **Map used**: how far the alignment got, from rough to fine: `placement only` (the rough
-  whole-slide position), `rigid`, `nonrigid` (bent to fit). `placement only` means the
-  fine alignment failed or ran out of memory or time, and the H&E in the store is only roughly
-  aligned.
+  whole-slide position), `rigid`, `nonrigid` (bent to fit), `micro` (a finer pass, whole slides
+  only). `placement only` means the fine alignment failed or ran out of memory or time, and the
+  H&E in the store is only roughly aligned.
 - **Automatic checks**: matching nuclei found in both images, and how far apart they are
   (median, in µm); how much of the map folds over itself; how far a point drifts when mapped to
   the H&E and back. They hint at problems but cannot prove the alignment right. When no
@@ -208,7 +208,8 @@ image, and what the H&E itself looks like.
   bubbles and blurred areas: each as a share of the tissue, over the whole slide (on a TMA, in
   the slide report).
 
-- **Good:** map `nonrigid`; little folded tissue; checkerboard edges continuous.
+- **Good:** map `nonrigid` on a TMA core, `micro` on a whole slide; little folded tissue;
+  checkerboard edges continuous.
 - **Bad:** `placement only`, an ambiguous placement, or edges that jump at the squares. Draw a few
   matching points by hand in QuPath, on the core and `he/{sample}.ome.tif`, to measure the error;
   see [H&E registration](../modules/he-registration.md#checking-the-alignment).

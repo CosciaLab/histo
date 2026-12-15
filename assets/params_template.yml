@@ -740,7 +740,8 @@
 ## -----------------------------------------------------------------------------
 ## he_margin_um
 ## -----------------------------------------------------------------------------
-##     Margin in µm kept around the mIF tissue when cropping the H&E image.
+##     Margin in µm kept around each mIF core, or the whole mIF image, when
+##     cropping the H&E for registration.
 ##     Type: number
 ## -----------------------------------------------------------------------------
 # he_margin_um: 500.0

@@ -100,8 +100,10 @@ decided (a `parameters.md` section, or the schema).
    "TMA dearray".
 7. **Background subtraction?** Did they acquire autofluorescence channels to subtract? Check
    the marker sheet for `autofluorescence` roles. "Background subtraction".
-8. **H&E?** Raw cycles only: was the same section stained with H&E after the mIF, and should it
-   be added to the results? Check the listing for a `.czi` next to the cycles. "H&E".
+8. **H&E?** Raw cycles only, and not for stitching only (`preprocessing_only` skips it): was the
+   same section stained with H&E after the mIF, and should it be added to the results? Look in
+   the listing for one extra file per slide beside the cycles, often with "HE" in its name (the
+   cycles may be `.czi` too). "H&E".
 9. **Segmentation.** Skip if stitching only. Three questions, one at a time:
    - What to find: whole cells, nuclei, or both linked? "Methods and targets".
    - Which method, or both? "Methods and targets"; comparing both is in the same section.

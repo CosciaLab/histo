@@ -147,8 +147,9 @@ table is what you analyse. See [Outputs](../outputs/outputs.md).
 - **Same section only.** The H&E must be stained on the section the mIF was imaged on, after the
   last round. Neighbouring (serial) sections are not supported.
 - **One `.czi` file with one scene per slide.** A file with several scenes stops the run.
-- **A poor alignment does not stop the run.** A core that could not be aligned closely gets the
-  rough whole-slide position instead; the QC report says which. See
+- **A failed alignment does not stop the run.** A core whose alignment failed keeps the finest
+  step that finished, or the rough whole-slide position if it did not finish; the QC report says
+  which. A poor alignment is reported, never corrected or dropped. See
   [H&E registration](../modules/he-registration.md).
 
 % source: docs/usage.md#hematoxylin-and-eosin

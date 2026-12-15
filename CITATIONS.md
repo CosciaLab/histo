@@ -98,7 +98,7 @@ Both are MIT licensed. This pipeline would not exist without them.
 
 ## H&E, under `use_he`
 
-- [VALIS](https://doi.org/10.1038/s41467-023-40218-9) — rigid and non-rigid registration of the
+- [VALIS](https://doi.org/10.1038/s41467-023-40218-9) — non-rigid and (whole-slide) micro registration of the
   H&E to the mIF
 
   > Gatenbee CR, Baker AM, Prabhakaran S, et al. Virtual alignment of pathology image series for multi-gigapixel whole slide images. Nat Commun 14, 4502 (2023). https://doi.org/10.1038/s41467-023-40218-9

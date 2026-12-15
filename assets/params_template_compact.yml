@@ -105,7 +105,7 @@
 
 ## H&E integration
 # use_he: null       # Register each sample's H&E image (a samplesheet row with IF_or_HE = HE) to the mIF and add it to the SpatialData store.
-# he_margin_um: 500  # Margin in µm kept around the mIF tissue when cropping the H&E image.
+# he_margin_um: 500  # Margin in µm kept around each mIF core, or the whole mIF image, when cropping the H&E for registration.
 
 ## QC report
 # use_qc: true         # Whether to compute QC metrics, write Ashlar's stitching and registration QC, and render the QC report.

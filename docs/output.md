@@ -146,27 +146,34 @@ HTML report then, so `{sample}_ashlar_qc/{sample}_ashlar_report.pdf` is where to
     artefact class, its share of the tissue area; `mask.png` is the class per pixel at 1.5 µm/px;
     `overlay.jpg` draws the classes over the H&E.
 - `registration/{slide}/placement.json` and `placement.jpg`: the coarse placement of the whole
-  mIF slide on the whole H&E. `ambiguous: true` when a distinct pose scored nearly as well
-  (`gap`); the run goes on.
+  mIF slide on the whole H&E: `angle_deg`, `mirror`, the matrix (`reference_um_to_moving_um`),
+  `score`, and the best distinct other pose's `rival_score`. `ambiguous: true` when that pose
+  scored nearly as well (`gap`); the run goes on, and only the picture can settle it.
 - `registration/{id}/`, per core (`{id}` the core), or once for a whole slide (the sample):
   - `crop.json`: the H&E window registered, the mIF area plus `he_margin_um`; `he_origin_px` is
-    its top-left corner in the native H&E.
+    its top-left corner in the native H&E. `outside_he: true` when the mIF area maps outside the
+    H&E: registration then fails and `he` is white.
   - `registration/registration.json`: `status` (`ok` or `failed`), `error`, the `stages`
-    written, VALIS version, image sizes (`processed_px`, `nonrigid_px`), `micro` (what was asked,
-    the field's pixel size, or why it was skipped), `hematoxylin` (the H&E's measured glass
-    brightness and hematoxylin ceiling), minutes and peak memory.
+    written, VALIS version, `rigid: "given"` (the placement, not refined), image sizes
+    (`processed_px`, `nonrigid_px`), `micro` (`null` on a core; on a whole slide `requested`,
+    `target_um`, `micro_px`, the field's pixel size, or `skipped` and why), `hematoxylin` (the H&E's
+    measured `glass` brightness and `h_max` ceiling, or `skipped` when the crop had no stain to
+    measure and VALIS's default optical density was used), minutes and peak memory.
   - `registration/maps/{stage}/mif_to_he` and `he_to_mif`: one map per stage in both
     directions, `.json` (3 × 3 matrix) for `placement` and `rigid`, `.npz` (point map on a 5 µm
     grid) for `nonrigid` and `micro`.
-  - `registration_qc/`: `summary.json`, `overview.jpg` and `crops.jpg`.
-  - `he_warp.json`: the stage the store's `he` went through, N, its pixel size and shape.
+  - `registration_qc/`: `summary.json` (`stage_used`, and per stage the landmark median
+    `auto_landmark_median_um`, found `auto_landmark_n` of `auto_landmark_tried`), `overview.jpg` and
+    `crops.jpg`.
+  - `he_warp.json`: the stage the store's `he` went through (`stage_used`), the registration's
+    outcome (`registration`: `ok`, `failed` or `did_not_finish`), N, its pixel size and shape.
 
 </details>
 
 Stages, coarse to fine: `placement`; `rigid`, the same placement as VALIS applies it, not
 refined; `nonrigid`, on images of at most 4000 px across the tissue; and `micro`, on a whole slide
-only, at the coarser of the two pixel sizes. Micro is skipped, and recorded, when non-rigid already
-ran at full resolution. The warp uses the finest that exists.
+only, at the coarser of the two pixel sizes. Micro is skipped, and recorded, when non-rigid was
+already as fine as that. The warp uses the finest that exists.
 A failed registration keeps the stages it finished; one that did not finish (killed or crashed;
 see the `HE_REGISTER` task log) publishes no `registration/` or `registration_qc/`, and its core
 falls back to the placement.

@@ -12,10 +12,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `use_he`: registers a same-section H&E to the mIF and adds it to each store as image `he`, on
   the mIF pixel grid at N× resolution. The H&E is one more samplesheet row, `IF_or_HE` = `HE`;
   every sample needs one. Converted with Bio-Formats (single-scene `.czi`), QC'd with GrandQC,
-  placed on the whole slide, then registered per core with VALIS (the lab's fork, 1.2.2). A failed or killed registration
-  falls back to the placement and never stops the run. `he_margin_um` sets the crop margin.
-  Needs `use_preprocessing` and `pixel_size`.
-- H&E sections in the QC report and a per-core table in the slide report. Native H&E, GrandQC and
+  placed on the whole slide, then registered per core (or once for a whole slide) with VALIS (the
+  lab's fork, 1.2.2): the DNA against the H&E's hematoxylin, on 1000 px (rigid) and 4000 px
+  (non-rigid) images, plus micro registration on a whole slide only. A failed registration keeps
+  the stages it finished; a killed one falls back to the placement; neither stops the run.
+  `he_margin_um` sets the crop margin. Needs `use_preprocessing` and `pixel_size`. Stage the VALIS,
+  GrandQC and Bio-Formats images first.
+- H&E tabs in the QC report and a per-core table in the slide report. Native H&E, GrandQC and
   registration maps and QC are published to `he/` and `registration/`.
 - `tools/he_landmark_error.py`: registration error at QuPath landmarks, run by hand.
 - `skills/histo-params/SKILL.md`: a guide any AI assistant reads to help write or check `params.yml` and the sheets.
@@ -34,12 +37,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- H&E: VALIS registers on 1000 px (rigid) and 4000 px (non-rigid) images, and a whole slide also
-  gets micro registration at the coarser image's pixel; TMA cores still get none.
-  `registration.json` records the sizes and what micro did.
-- H&E: VALIS registers the DNA against the H&E's hematoxylin, with the glass and hematoxylin
-  ceiling measured on each crop (recorded in `registration.json`), instead of the optical density
-  of all stains.
 - The TMA sweep score weighs core count three times: `3 × count_error + diam_error + size_cv`.
   The chosen factor can change.
 - Coreograph's `--buffer` is chosen per slide so crops hold each core's region, up to two core

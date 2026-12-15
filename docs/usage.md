@@ -387,25 +387,38 @@ the mIF and adds it to the store as image `he`, on the mIF pixel grid. Output is
 [output.md](https://github.com/CosciaLab/histo/blob/dev/docs/output.md#the-he-image).
 
 - Required, or the run stops at startup: `use_preprocessing`, `pixel_size`, and exactly one `HE`
-  row per sample (see [Inputs](#inputs)).
-- The H&E is one single-scene `.czi` per slide. A file with more scenes stops the run at
-  `HE_DESCRIBE`, naming them.
-- `he_margin_um` (default 500): H&E kept around each core, or the slide, before registering.
-- A failed or killed registration never stops the run: that core's H&E follows the coarse
-  placement, and the QC report says so.
-- VALIS registers on 1000 px images (rigid, which keeps the placement) and 4000 px images
-  (non-rigid). A whole slide also gets micro registration at the native pixel; TMA cores do not,
-  as it made test15's cores worse ([VALIS #253](https://github.com/MathOnco/valis/issues/253)).
-- `HE_REGISTER` resources follow the `size_*` profile, for a TMA core or a whole slide. On
-  test15 (a 4.5 × 5 mm subset) either took about 1 minute and 10 GB, with 2048 px non-rigid
-  and no micro; the current sizes are not yet measured. `size_huge` asks 256 GB for a
-  whole slide, above the `slurm` profile's 172 GB cap, so a large slide may fall back to the
-  placement unless you raise the memory in a `-c` config for a large-memory partition.
+  row per sample (see [Inputs](#inputs)). With `preprocessing_only` the H&E is skipped, with a warning.
+- The H&E is one `.czi` per slide with a single scene: RGB 8-bit brightfield, square pixels, and a
+  pixel size in its metadata. Anything else stops the run at `HE_DESCRIBE`, saying what is wrong.
+- Registration matches the H&E's hematoxylin to the mIF's DNA: the `dna` channel of the last cycle,
+  the closest in time to the H&E stain. Every `dna` row needs its `cycle_number`.
+- `he_margin_um` (default 500): H&E kept around each core, or around the whole mIF image, when
+  cropping it for registration.
+- The H&E is first placed on the whole slide (rotation and mirror from nuclei density), then VALIS
+  refines it per image on 1000 px images (rigid, which keeps the placement) and 4000 px images
+  (non-rigid). A whole slide also gets micro registration, at the coarser of the two pixel sizes;
+  TMA cores do not, as it made every tested core worse
+  ([VALIS #253](https://github.com/MathOnco/valis/issues/253)).
+- The warped H&E uses the finest stage that finished. A registration that fails keeps the stages
+  it finished (on a whole slide, non-rigid if micro fails); a killed task is retried twice, then
+  ignored: the Nextflow log shows the error as ignored, the run completes, and that image follows
+  the placement only. The QC report's H&E tab names the stage used. Other H&E steps stop the run on
+  error, like any step.
+- A core whose box maps outside the H&E gets a one-pixel crop (`"outside_he": true` in
+  `crop.json`), a failed registration and a white `he`: the placement is wrong, or that core is not
+  on the H&E. There is no manual placement override; judge an ambiguous placement by its picture.
+- `HE_REGISTER` resources follow the `size_*` profile, for a TMA core or a whole slide. Measured: a
+  TMA core about 1.5 min and 5 GB; a 4.5 × 5 mm whole-slide subset with micro about 14 min and
+  16 GB. `size_huge` asks 256 GB for a whole slide, above the `slurm` profile's 172 GB cap, so a
+  large slide may fall back to the placement unless you raise the memory in a `-c` config for a
+  large-memory partition.
+- `HE_WARP` needs scratch disk for about twice the `he` element: level 0 of a whole slide's `he` is
+  about 100 GB uncompressed. Mind the quota of the work directory.
 - QC only reports: GrandQC artefacts and registration indicators never stop a run. Only landmarks
   drawn by hand measure accuracy: `tools/he_landmark_error.py`, on the published mIF image and
   `he/{sample}.ome.tif` (see
   [output.md](https://github.com/CosciaLab/histo/blob/dev/docs/output.md#hematoxylin-and-eosin)).
-- Needs the VALIS and GrandQC images; see
+- Needs the VALIS and GrandQC images, and Bio-Formats' (`bftools`, `bioformats2raw`, `raw2ometiff`); see
   [Staging images](#staging-images-into-the-shared-cache).
 
 ### Fetching images
@@ -447,9 +460,10 @@ ls "$NXF_SINGULARITY_CACHEDIR"
 rsync -av --ignore-existing ~/histo-download/singularity-images/ "$NXF_SINGULARITY_CACHEDIR/"
 ```
 
-Our own images (`docker.io/josenimo/sopa:2.3.0-1`, `docker.io/josenimo/nimbus:0.0.5`,
-`docker.io/josenimo/virtues:d2c25e1-2`, `ghcr.io/josenimo/valis` (1.2.2, by digest; see `containers.tsv`),
-`docker.io/josenimo/grandqc:002688d-2`) are staged the same way. The Nimbus image is needed for
+Our own images (`docker.io/josenimo/sopa:2.3.0-1`, `docker.io/josenimo/ashlar:1.22.2`,
+`docker.io/josenimo/nimbus:0.0.5`, `docker.io/josenimo/virtues:d2c25e1-2`, `ghcr.io/josenimo/valis`
+(1.2.2, by digest; see `containers.tsv`), `docker.io/josenimo/grandqc:002688d-2`) are staged the same
+way. The Ashlar image is needed by every run with `use_preprocessing`, the Nimbus image for
 `use_nimbus`, the VirTues image for `use_virtues`, and the VALIS and GrandQC images for `use_he`;
 the model images have their weights inside.
 
