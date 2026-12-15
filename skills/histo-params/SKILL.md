@@ -105,7 +105,7 @@ decided (a `parameters.md` section, or the schema).
    the marker sheet for `autofluorescence` roles. "Background subtraction".
 8. **H&E?** Raw cycles only, and not for stitching only (`preprocessing_only` skips it): was the
    same section stained with H&E after the mIF, and should it be added to the results? Look in
-   the listing for one extra file per slide beside the cycles, often with "HE" in its name (the
+   the listing for one extra file per slide beside the cycles, often named with HE (the
    cycles may be `.czi` too). "H&E".
 9. **Segmentation.** Skip if stitching only. Three questions, one at a time:
    - What to find: whole cells, nuclei, or both linked? "Methods and targets".
