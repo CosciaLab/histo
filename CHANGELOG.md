@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Docs: shapes do not open in napari-spatialdata ≤ 0.7.4 (string cell ids); workaround given (#122).
 
+### Fixed
+
+- On a whole slide with tissue segmentation, the projection took its percentiles from a
+  top-left corner of the image: `region_of_interest` is now read at its own scale. TMA cores
+  were unaffected (#156).
+
 ## v4.0.0 - [2026-12-15]
 
 ### Added

@@ -205,10 +205,6 @@ dearray-first happens, item 4 becomes "dearray the naive mosaic once per `dna` c
   Also on the cluster (test13 07/08, 2026-11-27): the cache breaks at `SET_CHANNEL_NAMES`, same script.
 - **A spaced boolean (`--use_qc false`) is reported as a samplesheet error.** The startup check
   above catches it, but the message points at the wrong thing.
-- **`bin/project_channels.py` reads tissue polygons as full-resolution pixels.** sopa stores
-  `region_of_interest` at the coarsest pyramid level (`Scale(16)`), so its tissue mask covers
-  about 1/16 of the tissue, top left. Use `to_image_pixels` from `bin/virtues_stats.py`.
-  TMA cores are unaffected: `SET_CORE_REGION` rewrites it in image pixels.
 - **`QC_IMAGES` on prestitched input needs a channel named `DAPI`.** `--nuclear-pattern` is not
   exposed as a parameter.
 - **On `-resume`, a tissue rerun that finds no tissue writes no ROI**, so `SET_CORE_REGION`
