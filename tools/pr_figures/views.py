@@ -64,11 +64,20 @@ def _clip(box: tuple[int, int, int, int] | None, h: int, w: int) -> tuple[int, i
 
 
 def _render(
-    read: Any, shapes: list[tuple[int, int]], idx: list[int], colors: Any, box: Any, max_side: int, label: str
+    read: Any,
+    shapes: list[tuple[int, int]],
+    idx: list[int],
+    colors: Any,
+    box: Any,
+    max_side: int,
+    label: str,
+    bounds: Any = None,
 ) -> View:
     """Crop `box` from the chosen level via read(level, ch, y0, y1, x0, x1), shrink to max_side, composite."""
     from PIL import Image
 
+    if bounds is not None and len(bounds) != len(idx):
+        raise ValueError(f"bounds needs one (lo, hi) per channel: {len(idx)} channels, {len(bounds)} given")
     qc = _sibling("qc_images")
     full_h, full_w = shapes[0]
     x0, y0, x1, y1 = _clip(box, full_h, full_w)
@@ -80,9 +89,9 @@ def _render(
     lx1, ly1 = min(lw, int(np.ceil(x1 / fx))), min(lh, int(np.ceil(y1 / fy)))
     colors = colors or [DEFAULT_COLORS[i % len(DEFAULT_COLORS)] for i in range(len(idx))]
     planes = []
-    for ch, color in zip(idx, colors, strict=True):
+    for i, (ch, color) in enumerate(zip(idx, colors, strict=True)):
         crop = np.asarray(read(k, ch, ly0, ly1, lx0, lx1))
-        lo, hi = qc.display_bounds(crop)
+        lo, hi = bounds[i] if bounds is not None else qc.display_bounds(crop)
         plane = qc.stretch(crop, lo, hi)
         side = max(plane.shape)
         if side > max_side:
@@ -106,8 +115,12 @@ def from_store(
     colors: list[tuple[float, float, float]] | None = None,
     box: tuple[int, int, int, int] | None = None,
     max_side: int = 1600,
+    bounds: list[tuple[float, float]] | None = None,
 ) -> View:
-    """A view of `element` in a SpatialData store; `box` is (x0, y0, x1, y1) in full-resolution pixels."""
+    """A view of `element` in a SpatialData store; `box` is (x0, y0, x1, y1) in full-resolution pixels.
+
+    `bounds` gives one display (lo, hi) per channel instead of each view's own p1-p99.5, so panels share contrast.
+    """
     store = Path(store)
     names = _sibling("qc_metrics").image_channel_labels(store, element)
     idx = _resolve(channels, names)
@@ -118,7 +131,7 @@ def from_store(
         return levels[k][ch, y0:y1, x0:x1]
 
     label = f"{element} · {'+'.join(names[i] for i in idx)}"
-    return _render(read, shapes, idx, colors, box, max_side, label)
+    return _render(read, shapes, idx, colors, box, max_side, label, bounds)
 
 
 def from_tiff(
@@ -128,8 +141,9 @@ def from_tiff(
     colors: list[tuple[float, float, float]] | None = None,
     box: tuple[int, int, int, int] | None = None,
     max_side: int = 1600,
+    bounds: list[tuple[float, float]] | None = None,
 ) -> View:
-    """A view of a (pyramidal) OME-TIFF by channel index; `box` is in full-resolution pixels."""
+    """A view of a (pyramidal) OME-TIFF by channel index; `box` and `bounds` as in from_store."""
     import tifffile
     import zarr
 
@@ -151,4 +165,4 @@ def from_tiff(
             return arr[ch, y0:y1, x0:x1] if axes == "CYX" else arr[y0:y1, x0:x1]
 
         label = f"{path.name} · {'+'.join(f'ch{i}' for i in idx)}"
-        return _render(read, shapes, idx, colors, box, max_side, label)
+        return _render(read, shapes, idx, colors, box, max_side, label, bounds)

@@ -122,3 +122,25 @@ def test_from_tiff_box_does_not_decode_a_full_level(tmp_path, monkeypatch):
     view = from_tiff(path, [1], box=(0, 0, 400, 300), max_side=150)
     assert max(view.rgb.shape[:2]) <= 150
     assert levels == [1]  # only the coarse level was opened, never s0
+
+
+def test_bounds_replace_the_per_view_stretch(store):
+    # Fixed bounds: two views of different contrast map the same value to the same grey.
+    fixed = from_store(store, "img", ["DNA_1"], bounds=[(0, 8000)])
+    assert fixed.rgb[..., 0].max() <= 128  # data tops out near 4000, half the range
+    auto = from_store(store, "img", ["DNA_1"])
+    assert auto.rgb[..., 0].max() == 255
+
+
+def test_bounds_need_one_pair_per_channel(store):
+    with pytest.raises(ValueError, match="one .lo, hi. per channel"):
+        from_store(store, "img", ["DNA_1", "CD45"], bounds=[(0, 1)])
+
+
+def test_from_tiff_takes_bounds(tmp_path):
+    import tifffile
+
+    path = tmp_path / "x.ome.tif"
+    tifffile.imwrite(path, np.full((1, 64, 64), 1000, dtype=np.uint16), ome=True, metadata={"axes": "CYX"})
+    view = from_tiff(path, [0], bounds=[(0, 2000)])
+    assert abs(int(view.rgb[0, 0, 0]) - 127) <= 1

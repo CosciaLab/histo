@@ -42,6 +42,8 @@ As few as tell the story.
 - `from_store(store, element, channels, *, colors, box, max_side=1600)`: View of a SpatialData image.
   Channels by name or index; `box` is (x0, y0, x1, y1) in full-resolution pixels, clipped to the image.
 - `from_tiff(path, channels, *, colors, box, max_side=1600)`: the same for an OME-TIFF (channel indexes).
+- `bounds=[(lo, hi), ...]` on `from_store`/`from_tiff`: one display range per channel, shared across
+  panels, so dev and PR are drawn on the same contrast (default: each view's own p1 to p99.5).
 - `add_shapes(view, store, shapes, image, *, color, width)`: outline a shapes element in place.
 - `add_labels(view, store, labels, *, color)`: draw label boundaries in place.
 - `figure(process, goal, caption, *, nrows=1, ncols=2)`: framed figure and axes. `process` is a
