@@ -12,7 +12,8 @@ a GitHub issue; contact the maintainer if you want to use it.
 - [`CLAUDE.md`](../CLAUDE.md): project context, priorities, module and container rules, testing,
   cluster rules for agents. Wins over generic nf-core defaults.
 - [`AGENTS.md`](../AGENTS.md): nf-core agent guidelines, vendored verbatim.
-- [`ROADMAP.md`](../ROADMAP.md): status and the tracker for open work. GitHub Issues is for bug reports.
+- [`ROADMAP.md`](../ROADMAP.md): status and open work without an issue. Bugs and scheduled work are
+  GitHub issues.
 
 ## Testing
 
@@ -153,6 +154,13 @@ Assertions are properties, not checksums: channel names, TMA core count, which p
 and how often, nuclear stain chosen by `channel_role`, subtraction blocks on every core,
 background channels unchanged by subtraction, `versions.yml` complete. Cell counts must stay within ±2% of the
 baselines in the test files.
+
+### Figures for image-related PRs
+
+A PR that changes what an image, mask, outline or overlay looks like carries captioned,
+downsampled figures: where in the pipeline, the step's goal, and image plus
+overlay. The criteria and publishing steps are in `.claude/skills/pr-figures/SKILL.md`; the helpers
+are in `tools/pr_figures/`. Figures and the script are published as a PR artifact, not committed.
 
 ## Containers
 

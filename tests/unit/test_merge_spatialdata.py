@@ -235,3 +235,73 @@ def test_merge_keeps_he_scale(tmp_path):
 
     np.testing.assert_allclose(yx(merged.images[f"core001{SEP}he"]), np.diag([0.5, 0.5, 1]))
     np.testing.assert_allclose(yx(merged.images["core001"]), np.eye(3))
+
+
+def _write_shapes_core(path, core, n=3):
+    import anndata as ad
+    import geopandas as gpd
+    import numpy as np
+    import spatialdata as sd
+    from shapely.geometry import Point
+    from spatialdata.models import Image2DModel, ShapesModel, TableModel
+
+    sdata = sd.SpatialData()
+    sdata[core] = Image2DModel.parse(np.zeros((1, 8, 8), dtype="uint16"), dims=("c", "y", "x"))
+    gdf = gpd.GeoDataFrame(geometry=[Point(i, i) for i in range(n)])
+    gdf["radius"] = 1.0
+    sdata["cells"] = ShapesModel.parse(gdf)
+    adata = ad.AnnData(np.ones((n, 2), dtype="float32"))
+    adata.obs["region"] = "cells"
+    adata.obs["cell_id"] = np.arange(n)
+    sdata["table"] = TableModel.parse(adata, region="cells", region_key="region", instance_key="cell_id")
+    sdata.write(path)
+
+
+def test_merge_holds_one_element_and_one_core_in_memory(tmp_path, monkeypatch):
+    # Peak RAM must not grow with the number of cores (#157).
+    sd = pytest.importorskip("spatialdata", reason="merge() needs spatialdata")
+    import weakref
+
+    from merge_spatialdata import merge
+
+    cores = [f"slide_c{i}" for i in range(3)]
+    paths = []
+    for core in cores:
+        paths.append(tmp_path / f"{core}.zarr")
+        _write_shapes_core(paths[-1], core)
+
+    in_memory_at_write = []
+
+    class SpyData(sd.SpatialData):
+        def write_element(self, element_name, **kwargs):
+            in_memory_at_write.append(sum(1 for _ in self.gen_elements()))
+            return super().write_element(element_name, **kwargs)
+
+    reads = []
+    alive_at_read = []
+    real_read = sd.read_zarr
+
+    def spy_read(path, *args, **kwargs):
+        alive_at_read.append(sum(r() is not None for r in reads))
+        sdata = real_read(path, *args, **kwargs)
+        reads.append(weakref.ref(sdata))
+        return sdata
+
+    monkeypatch.setattr(sd, "SpatialData", SpyData)
+    monkeypatch.setattr(sd, "read_zarr", spy_read)
+
+    out = tmp_path / "merged.zarr"
+    merge(out, paths)
+
+    # Image, shapes and table per core, each alone in memory when written.
+    assert in_memory_at_write == [1] * 3 * len(cores)
+    # No earlier core still alive when the next is read.
+    assert alive_at_read == [0] * len(cores)
+
+    monkeypatch.undo()
+    merged = sd.read_zarr(out)
+    assert sorted(merged.images) == cores
+    assert sorted(merged.shapes) == [f"{c}{SEP}cells" for c in cores]
+    assert sorted(merged.tables) == [f"{c}{SEP}table" for c in cores]
+    for c in cores:
+        assert merged.tables[f"{c}{SEP}table"].uns["spatialdata_attrs"]["region"] == f"{c}{SEP}cells"

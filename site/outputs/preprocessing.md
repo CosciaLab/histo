@@ -18,8 +18,8 @@ channel. Ashlar applies them while stitching.
 - The dark-field is not fitted, so the `-dfp` file holds no fitted dark-field.
 
 % source: docs/output.md#preprocessing
-% source: bin/basicpy_main.py:108-115
-% source: bin/basicpy_main.py:322-335
+% source: bin/basicpy_main.py:109-116
+% source: bin/basicpy_main.py:282-295
 
 ## Stitched image
 

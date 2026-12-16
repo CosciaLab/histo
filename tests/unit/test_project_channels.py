@@ -268,6 +268,57 @@ class TestStoreRoundTrip:
         level0 = next(iter(s["sample_projected"]["scale0"].values()))
         assert int(level0.data.max().compute()) == 65535
 
+    def test_project_replaces_a_half_written_projection(self, store, tmp_path, monkeypatch):
+        """An attempt killed mid-write leaves a projection sd.read_zarr cannot read; the retry must not read it."""
+        import shutil
+
+        import spatialdata as sd
+        from project_channels import project
+
+        monkeypatch.chdir(tmp_path)
+        m = markers(tmp_path)
+        project(store, m, method="max", low=1, high=99.9, sigma=0, prefix="sample")
+        half = store / "images" / "sample_projected"
+        for level in (d for d in half.iterdir() if d.is_dir()):
+            shutil.rmtree(level)
+        with pytest.raises(Exception):  # noqa: B017, PT011  the failure this guards against
+            sd.read_zarr(store)
+
+        project(store, m, method="max", low=1, high=99.9, sigma=0, prefix="sample")
+
+        s = sd.read_zarr(store)
+        assert sorted(s.images) == ["sample", "sample_projected"]
+        assert len(s["sample_projected"]) == 2
+
+    def test_project_replaces_an_unlisted_half_written_projection(self, store, tmp_path, monkeypatch):
+        """As a real kill leaves it: consolidation comes after the write, so the read skips the element
+        and only the write fails ("already exists")."""
+        import shutil
+
+        import spatialdata as sd
+        from project_channels import project
+        from spatialdata.models import Image2DModel
+
+        monkeypatch.chdir(tmp_path)
+        m = markers(tmp_path)
+        consolidated = (store / "zarr.json").read_bytes()
+        project(store, m, method="max", low=1, high=99.9, sigma=0, prefix="sample")
+        (store / "zarr.json").write_bytes(consolidated)
+        shutil.rmtree(store / "images" / "sample_projected" / "s1")
+
+        # Without removal by path: the read passes, the write meets the leftover folder.
+        stale = sd.read_zarr(store)
+        assert "sample_projected" not in stale.images
+        stale["sample_projected"] = Image2DModel.parse(np.zeros((1, 8, 8), np.uint16), dims=("c", "y", "x"))
+        with pytest.raises(ValueError, match="already exists"):
+            stale.write_element("sample_projected")
+
+        project(store, m, method="max", low=1, high=99.9, sigma=0, prefix="sample")
+
+        s = sd.read_zarr(store)
+        assert sorted(s.images) == ["sample", "sample_projected"]
+        assert len(s["sample_projected"]) == 2
+
     def test_unknown_marker_refused(self, store, tmp_path, monkeypatch):
         from project_channels import project
 
@@ -303,18 +354,27 @@ class TestStoreRoundTrip:
         assert summary["source_element"] == "sample"
         assert sorted(sd.read_zarr(path).images) == ["sample", "sample_projected"]
 
-    def test_percentiles_come_from_tissue_only(self, tmp_path, monkeypatch):
+    @pytest.mark.parametrize(
+        ("bounds", "scale"),
+        [
+            ((32, 0, 64, 64), None),  # image pixels, as SET_CORE_REGION writes it on TMA cores
+            ((2, 0, 4, 4), 16),  # coarse-level pixels with Scale(16) to global, as sopa's tissue() writes it
+        ],
+    )
+    def test_percentiles_come_from_tissue_only(self, tmp_path, monkeypatch, bounds, scale):
         """With tissue segmentation, glass outside the ROI must not set the bounds."""
         import geopandas as gpd
         import spatialdata as sd
         from project_channels import project
         from shapely.geometry import box
         from spatialdata.models import Image2DModel, ShapesModel
+        from spatialdata.transformations import Scale
 
         data = np.full((2, 64, 64), 50, dtype=np.uint16)  # glass
         data[:, :, 32:] = np.arange(1, 32 * 64 + 1, dtype=np.uint16).reshape(64, 32)  # tissue, right half
         image = Image2DModel.parse(data, dims=("c", "y", "x"), c_coords=["DNA_1", "CD45"], chunks=(1, 32, 32))
-        roi = ShapesModel.parse(gpd.GeoDataFrame(geometry=[box(32, 0, 64, 64)]))
+        transformations = {"global": Scale([scale, scale], axes=("x", "y"))} if scale else None
+        roi = ShapesModel.parse(gpd.GeoDataFrame(geometry=[box(*bounds)]), transformations=transformations)
         path = tmp_path / "roi.zarr"
         sd.SpatialData(images={"sample": image}, shapes={"region_of_interest": roi}).write(path)
         sheet = tmp_path / "m.csv"
