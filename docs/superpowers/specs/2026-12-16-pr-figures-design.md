@@ -1,9 +1,10 @@
-# PR figures: captioned image panels for image-related PRs
+# PR figures: captioned image panels for image and wiring PRs
 
 ## Intent
 
-Jose reviews image changes by eye far better than by code. Any PR that changes what an image,
-mask, outline or overlay looks like carries captioned figures. Each figure answers three
+Jose reviews image changes by eye far better than by code. Whenever it is possible to show the
+change, a PR carries captioned figures: any PR that changes what an image, mask, outline or
+overlay looks like, or that changes the workflow wiring. Each figure answers three
 questions: where in the pipeline this is, what the step is for, and how the image and overlay
 show that.
 
@@ -48,7 +49,9 @@ show that.
 
 - **Skill** `.claude/skills/pr-figures/SKILL.md`, versioned with the repo so every agent on histo
   picks it up. It holds:
-  - **When:** any PR that changes what an image, mask, outline or overlay looks like.
+  - **When:** image-related PRs (images, masks, outlines, overlays), and workflow or wiring PRs.
+    For wiring, the metro map dev vs PR with the changed stations and edges marked, plus image
+    figures for any step whose output changes.
   - **Criteria per figure:** where in the pipeline (step strip), the goal of the step, image plus
     overlay showing it, downsampled, and a caption that names the difference and what "wrong"
     would look like. Dev vs PR on the same data and region when behaviour changes.
@@ -61,23 +64,21 @@ show that.
   `apptainer exec`, so there are no new dependencies:
   - load a downsampled image or region from a Zarr store or OME-TIFF (pick the pyramid level,
     never read full resolution);
-  - draw shapes (outlines) and labels (masks) over it, in the image's coordinate frame;
+  - one shared contrast (`bounds=`) so dev and PR panels compare like for like;
+  - draw shapes (outlines) and labels (masks) over it, in the image's coordinate frame, or
+    shapes as stored (`as_stored=True`) to show what code that ignores the transform sees;
   - draw the step strip from the station order in `docs/pipeline_paths.mmd`, with the current
     step highlighted;
   - lay out title, goal and caption around any matplotlib panels;
-  - save a PNG (about 1600 px wide, under about 2 MB) with no metadata.
+  - save a PNG (about 1600 px wide, under 2 MB) with no metadata; over 2 MB it falls back to a
+    256-colour palette and warns.
 - **Hosting:** a GitHub PR artifact (`gh pr-artifact publish`): `report.md` with the captions, run commands
   and `make_figures.py`, and the PNGs attached.
 - **Rule:** one line in `docs/CONTRIBUTING.md` (PR section) and in the subagent rules, pointing
   at the skill.
-- **First use: PR #167 (projection tissue ROI).**
-  - dev vs PR on exemplar-001, showing the DNA image with the tissue outline.
-  - Then, per Jose's #167 comment, sopa tissue segmentation on exemplar-001, exemplar-002 (after
-    AVX2), one TMA and one WSI. Cluster runs are submitted by Jose.
-
-## Left to the builder
-
-- Helper function names and signatures, and panel styling defaults.
-- How the helpers are tested: pytest on a tiny fixture store, or a smoke test inside the sopa
-  image.
-- Contrast stretch for display (percentile clip is the expected default).
+- **Tests:** pytest on tiny fixture stores, `tests/unit/figures/test_pr_figures_*.py`; contrast is
+  a percentile clip unless `bounds=` is given.
+- **First use: PR #167 (projection tissue ROI).** dev vs PR on exemplar-001: the DNA image with
+  the tissue outline, and the projection. Published as #167's "Figures" artifact.
+- **Still to do** (Jose's #167 comment): sopa tissue segmentation on exemplar-002 (after AVX2),
+  one TMA and one WSI. Cluster runs are submitted by Jose.
