@@ -24,8 +24,13 @@ def add_shapes(
     *,
     color: tuple[int, int, int] = (255, 214, 0),
     width: int = 2,
+    as_stored: bool = False,
 ) -> int:
-    """Outline the `shapes` element on the view; returns the number of polygons drawn."""
+    """Outline the `shapes` element on the view; returns the number of polygons drawn.
+
+    `as_stored=True` draws the raw coordinates as if they were image pixels, ignoring the element's
+    transformation: it shows what code that skips the conversion sees (#167's dev panel).
+    """
     import shapely
     import spatialdata as sd
     from PIL import Image
@@ -33,7 +38,11 @@ def add_shapes(
 
     sdata = sd.read_zarr(Path(store), selection=("images", "shapes"))
     # Shapes may be stored at a coarse scale (sopa's ROI); convert to the image's full-resolution pixels.
-    geoms = _sibling("virtues_stats").to_image_pixels(sdata.shapes[shapes], sdata.images[image])
+    element = sdata.shapes[shapes]
+    if as_stored:
+        geoms = np.asarray(element.geometry, dtype=object)
+    else:
+        geoms = _sibling("virtues_stats").to_image_pixels(element, sdata.images[image])
     x0, y0, x1, y1 = _box(view)
     hits = shapely.STRtree(np.asarray(geoms, dtype=object)).query(shapely.box(x0, y0, x1, y1))
     s = 1 / view.scale

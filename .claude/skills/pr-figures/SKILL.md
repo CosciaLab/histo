@@ -44,7 +44,8 @@ As few as tell the story.
 - `from_tiff(path, channels, *, colors, box, max_side=1600)`: the same for an OME-TIFF (channel indexes).
 - `bounds=[(lo, hi), ...]` on `from_store`/`from_tiff`: one display range per channel, shared across
   panels, so dev and PR are drawn on the same contrast (default: each view's own p1 to p99.5).
-- `add_shapes(view, store, shapes, image, *, color, width)`: outline a shapes element in place.
+- `add_shapes(view, store, shapes, image, *, color, width, as_stored=False)`: outline a shapes element in
+  place. `as_stored=True` draws raw coordinates as image pixels, to show code that skips the transformation.
 - `add_labels(view, store, labels, *, color)`: draw label boundaries in place.
 - `figure(process, goal, caption, *, nrows=1, ncols=2)`: framed figure and axes. `process` is a
   Nextflow process name (qualified is fine); an unknown one lists the known stations.

@@ -48,6 +48,16 @@ def test_coarse_roi_lands_on_tissue(tmp_path):
     assert not (view.rgb[:16, :16] == YELLOW).all(axis=-1).any()
 
 
+def test_as_stored_draws_raw_coordinates(tmp_path):
+    # The misreading #167 fixed: Scale(16) ignored, so the ROI shrinks into the top-left corner.
+    store = make_store(tmp_path / "s.zarr", shapes={"region_of_interest": ([box(16, 16, 24, 24)], 16)})
+    view = from_store(store, "img", ["DNA"], max_side=128)
+    assert add_shapes(view, store, "region_of_interest", "img", as_stored=True) == 1
+    xs, ys = where(view, YELLOW)
+    assert len(xs) > 0
+    assert xs.max() <= 8 and ys.max() <= 8
+
+
 def test_only_shapes_in_view_are_drawn(tmp_path):
     rng = np.random.default_rng(0)
     xy = rng.integers(0, 500, size=(1000, 2))
