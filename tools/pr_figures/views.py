@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import importlib
-import json
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -28,19 +27,6 @@ class View:
     scale: float  # full-resolution pixels per view pixel
     origin: tuple[int, int]  # (x0, y0) of the view in full-resolution pixels
     label: str
-
-
-def store_channel_names(store: Path, element: str) -> list[str]:
-    """Channel names from the element's omero metadata (zarr v3 `zarr.json` or v2 `.zattrs`)."""
-    base = Path(store) / "images" / element
-    for name in ("zarr.json", ".zattrs"):
-        if (base / name).is_file():
-            meta = json.loads((base / name).read_text())
-            meta = meta.get("attributes", meta)
-            omero = meta.get("ome", meta).get("omero") or meta.get("omero")
-            if omero:
-                return [str(c["label"]) for c in omero["channels"]]
-    raise ValueError(f"{base} has no omero channel metadata")
 
 
 def _resolve(channels: list[str | int], names: list[str]) -> list[int]:
@@ -123,7 +109,7 @@ def from_store(
 ) -> View:
     """A view of `element` in a SpatialData store; `box` is (x0, y0, x1, y1) in full-resolution pixels."""
     store = Path(store)
-    names = store_channel_names(store, element)
+    names = _sibling("qc_metrics").image_channel_labels(store, element)
     idx = _resolve(channels, names)
     levels = _sibling("qc_images").store_levels(store, element)
     shapes = [tuple(lv.shape[-2:]) for lv in levels]
@@ -145,6 +131,7 @@ def from_tiff(
 ) -> View:
     """A view of a (pyramidal) OME-TIFF by channel index; `box` is in full-resolution pixels."""
     import tifffile
+    import zarr
 
     path = Path(path)
     with tifffile.TiffFile(path) as tf:
@@ -155,13 +142,13 @@ def from_tiff(
         n_ch = levels[0].shape[0] if axes == "CYX" else 1
         idx = _resolve(list(channels), [str(i) for i in range(n_ch)])
         shapes = [tuple(lv.shape[-2:]) for lv in levels]
-        cache: dict[int, Any] = {}
+        stores: dict[int, Any] = {}
 
         def read(k, ch, y0, y1, x0, x1):
-            if k not in cache:  # a level is decoded once, however many channels are read
-                cache[k] = levels[k].asarray()
-            arr = cache[k]
-            return (arr[ch] if axes == "CYX" else arr)[y0:y1, x0:x1]
+            if k not in stores:  # lazy zarr view of the level: only the sliced chunks are decoded
+                stores[k] = zarr.open(tf.series[0].aszarr(level=k), mode="r")
+            arr = stores[k]
+            return arr[ch, y0:y1, x0:x1] if axes == "CYX" else arr[y0:y1, x0:x1]
 
         label = f"{path.name} · {'+'.join(f'ch{i}' for i in idx)}"
         return _render(read, shapes, idx, colors, box, max_side, label)

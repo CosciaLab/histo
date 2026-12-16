@@ -86,3 +86,21 @@ def test_from_tiff_reads_a_level(tmp_path):
     view = from_tiff(path, [0], max_side=200)
     assert max(view.rgb.shape[:2]) <= 200
     assert view.scale >= 768 / 200
+
+
+def test_from_tiff_box_does_not_decode_a_full_level(tmp_path, monkeypatch):
+    import tifffile
+
+    data = np.random.default_rng(2).integers(0, 4000, size=(2, H, W), dtype=np.uint16)
+    path = tmp_path / "x.ome.tif"
+    with tifffile.TiffWriter(path, ome=True) as tw:
+        tw.write(data, subifds=1, metadata={"axes": "CYX"})
+        tw.write(data[:, ::2, ::2], subfiletype=1)
+
+    def boom(*_args, **_kwargs):
+        raise AssertionError("full level decoded")
+
+    monkeypatch.setattr(tifffile.TiffPageSeries, "asarray", boom)
+    view = from_tiff(path, [1], box=(0, 0, 400, 300), max_side=150)
+    assert max(view.rgb.shape[:2]) <= 150
+    assert view.scale >= 400 / 150  # a coarse level was used, not s0
