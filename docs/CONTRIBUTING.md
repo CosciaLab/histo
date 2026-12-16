@@ -154,6 +154,13 @@ and how often, nuclear stain chosen by `channel_role`, subtraction blocks on eve
 background channels unchanged by subtraction, `versions.yml` complete. Cell counts must stay within ±2% of the
 baselines in the test files.
 
+### Figures for image-related PRs
+
+A PR that changes what an image, mask, outline or overlay looks like carries captioned,
+downsampled figures: where in the pipeline, the step's goal, and image plus
+overlay. The criteria and publishing steps are in `.claude/skills/pr-figures/SKILL.md`; the helpers
+are in `tools/pr_figures/`. Figures and the script are published as a PR artifact, not committed.
+
 ## Containers
 
 This pipeline never pulls an image at run time. Every image is fetched in advance, on a machine with
