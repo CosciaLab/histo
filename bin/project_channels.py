@@ -15,11 +15,13 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import shutil
 import sys
 from pathlib import Path
 from typing import Any
 
 from qc_metrics import read_marker_cycles
+from write_segmentations import reconsolidate
 
 OUTPUT_CHANNELS = ("nuclear", "cell")
 METHODS = ("max", "mean")
@@ -199,6 +201,14 @@ def project(
         raise ValueError(f"unknown method '{method}'; expected one of {METHODS}")
     groups, how = resolve_groups(read_marker_cycles(markers))
 
+    # By path, before sd.read_zarr: a projection half-written by a killed attempt would make the read fail.
+    old = sorted((Path(sdata_path) / "images").glob("*_projected"))
+    for element in old:
+        shutil.rmtree(element)
+        print(f"[project_channels] removed images {element.name}: replaced by this write")
+    if old:
+        reconsolidate(Path(sdata_path))
+
     sdata = sd.read_zarr(sdata_path)
     # A retried task meets the store it already mutated, so an earlier projection is not a source.
     source = sdata.attrs.get(SEGMENTATION_ATTR)
@@ -275,9 +285,6 @@ def project(
         chunks=full.data.chunksize,
     )
 
-    if target in sdata.images:
-        del sdata[target]
-        sdata.delete_element_from_disk(target)
     sdata[target] = element
     sdata.write_element(target)
 

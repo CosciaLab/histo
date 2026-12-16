@@ -268,6 +268,28 @@ class TestStoreRoundTrip:
         level0 = next(iter(s["sample_projected"]["scale0"].values()))
         assert int(level0.data.max().compute()) == 65535
 
+    def test_project_replaces_a_half_written_projection(self, store, tmp_path, monkeypatch):
+        """An attempt killed mid-write leaves a projection sd.read_zarr cannot read; the retry must not read it."""
+        import shutil
+
+        import spatialdata as sd
+        from project_channels import project
+
+        monkeypatch.chdir(tmp_path)
+        m = markers(tmp_path)
+        project(store, m, method="max", low=1, high=99.9, sigma=0, prefix="sample")
+        half = store / "images" / "sample_projected"
+        for level in (d for d in half.iterdir() if d.is_dir()):
+            shutil.rmtree(level)
+        with pytest.raises(Exception):  # noqa: B017, PT011  the failure this guards against
+            sd.read_zarr(store)
+
+        project(store, m, method="max", low=1, high=99.9, sigma=0, prefix="sample")
+
+        s = sd.read_zarr(store)
+        assert sorted(s.images) == ["sample", "sample_projected"]
+        assert len(s["sample_projected"]) == 2
+
     def test_unknown_marker_refused(self, store, tmp_path, monkeypatch):
         from project_channels import project
 

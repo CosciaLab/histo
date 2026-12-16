@@ -15,6 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `he_register.py` no longer records running out of memory as a failed registration (exit 0): it
   exits 137, so `HE_REGISTER` is retried with more memory (#158).
+- `PROJECT_CHANNELS` removes the old projection by path before reading the store, so a retry after a
+  kill mid-write no longer fails on the half-written element (#158).
 
 ## v4.0.0 - [2026-12-15]
 
