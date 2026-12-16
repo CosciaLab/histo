@@ -201,7 +201,7 @@ def project(
         raise ValueError(f"unknown method '{method}'; expected one of {METHODS}")
     groups, how = resolve_groups(read_marker_cycles(markers))
 
-    # By path, before sd.read_zarr: a projection half-written by a killed attempt would make the read fail.
+    # By path, before sd.read_zarr: a projection half-written by a killed attempt would make the read or the write fail.
     old = sorted((Path(sdata_path) / "images").glob("*_projected"))
     for element in old:
         shutil.rmtree(element)

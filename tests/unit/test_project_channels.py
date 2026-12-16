@@ -290,6 +290,35 @@ class TestStoreRoundTrip:
         assert sorted(s.images) == ["sample", "sample_projected"]
         assert len(s["sample_projected"]) == 2
 
+    def test_project_replaces_an_unlisted_half_written_projection(self, store, tmp_path, monkeypatch):
+        """As a real kill leaves it: consolidation comes after the write, so the read skips the element
+        and only the write fails ("already exists")."""
+        import shutil
+
+        import spatialdata as sd
+        from project_channels import project
+        from spatialdata.models import Image2DModel
+
+        monkeypatch.chdir(tmp_path)
+        m = markers(tmp_path)
+        consolidated = (store / "zarr.json").read_bytes()
+        project(store, m, method="max", low=1, high=99.9, sigma=0, prefix="sample")
+        (store / "zarr.json").write_bytes(consolidated)
+        shutil.rmtree(store / "images" / "sample_projected" / "s1")
+
+        # Without removal by path: the read passes, the write meets the leftover folder.
+        stale = sd.read_zarr(store)
+        assert "sample_projected" not in stale.images
+        stale["sample_projected"] = Image2DModel.parse(np.zeros((1, 8, 8), np.uint16), dims=("c", "y", "x"))
+        with pytest.raises(ValueError, match="already exists"):
+            stale.write_element("sample_projected")
+
+        project(store, m, method="max", low=1, high=99.9, sigma=0, prefix="sample")
+
+        s = sd.read_zarr(store)
+        assert sorted(s.images) == ["sample", "sample_projected"]
+        assert len(s["sample_projected"]) == 2
+
     def test_unknown_marker_refused(self, store, tmp_path, monkeypatch):
         from project_channels import project
 
