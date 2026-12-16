@@ -75,7 +75,8 @@ nf-test test --tag stub
 
 - `tests/stub_data/` holds tiny placeholders; stub runs only need inputs to exist.
 - No container is needed: the patched modules skip their version `eval()` under `-stub`
-  (`workflow.stubRun`), so no tool has to be on `PATH`.
+  (`workflow.stubRun`), so no tool has to be on `PATH`. `BFTOOLS_SHOWINF` is unguarded: its
+  `sed` pipe hides the missing tool and records a blank version.
 - `tests/default.nf.test` covers pre-stitched input (`-profile test`): `BASICPY`, `ASHLAR` and
   `SET_CHANNEL_NAMES` must not run, segmentation tiles into two patches, all three QC steps
   run. `nf-core pipelines lint` requires this file name.

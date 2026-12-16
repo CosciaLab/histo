@@ -8,6 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Docs: shapes do not open in napari-spatialdata ≤ 0.7.4 (string cell ids); workaround given (#122).
+- `-profile test` uses the shipped Cellpose defaults (#162).
+- CI runs stub and validation tests without containers, on Nextflow 25.10.4, 26.04.6 and
+  latest-everything (#162).
+
+### Removed
+
+- `tests/stub_bin` and the `laptop` profile's `beforeScript` (#162).
 
 ## v4.0.0 - [2026-12-15]
 

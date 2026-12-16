@@ -3,7 +3,7 @@ name: Unit tests
 # Pure-Python tests of bin/ and tools/; no containers or imaging data.
 # Dependencies come from uv.lock (pyproject.toml dev group), not a pip line here.
 
-# pull_request only, like the other workflows: a push to dev with an open dev -> main PR ran twice.
+# pull_request only: a push to dev with an open dev -> main PR ran it twice.
 on:
   pull_request:
   workflow_dispatch:
