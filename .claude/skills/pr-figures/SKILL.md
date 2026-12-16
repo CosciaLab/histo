@@ -63,18 +63,19 @@ from pathlib import Path
 
 import pr_figures as pf
 
-DEV = Path("/fast/AG_Coscia/<user>/HISTO/dev/exemplar-001.zarr")
-PR = Path("/fast/AG_Coscia/<user>/HISTO/pr/exemplar-001.zarr")
-BOX = (0, 0, 8000, 6000)  # same region in both panels
+DEV = Path("/fast/<lab>/<user>/dev/exemplar-001.zarr")
+PR = Path("/fast/<lab>/<user>/pr/exemplar-001.zarr")
+BOUNDS = [(0, 65535)]  # shared by both panels, so the contrast matches
 
 fig, axes = pf.figure(
     "PROJECT_CHANNELS",
-    "Project only the tissue region, so cells are segmented on tissue",
-    "Yellow is the tissue outline. PR: it follows the tissue edge. Wrong: it cuts through tissue or covers empty glass.",
+    "Sample percentiles on tissue only",
+    "Yellow is the sampled area. PR: it follows the tissue. dev: coordinates are read as full-resolution "
+    "pixels and shrink into the corner. Wrong: a small shape on glass.",
 )
-for ax, store, title in zip(axes[0], (DEV, PR), ("dev", "this PR")):
-    view = pf.from_store(store, "exemplar-001", ["DNA_6"], box=BOX)
-    pf.add_shapes(view, store, "region_of_interest", "exemplar-001")
+for ax, store, as_stored, title in ((axes[0][0], DEV, True, "dev"), (axes[0][1], PR, False, "this PR")):
+    view = pf.from_store(store, "exemplar-001", ["DNA_6"], bounds=BOUNDS)
+    pf.add_shapes(view, store, "region_of_interest", "exemplar-001", as_stored=as_stored)
     pf.show(ax, view, title)
 pf.save(fig, Path("01-tissue-outline.png"))
 ```
@@ -82,18 +83,20 @@ pf.save(fig, Path("01-tissue-outline.png"))
 ## Run
 
 ```bash
-PYTHONPATH=<repo>/tools apptainer exec <sopa image> python make_figures.py
+PYTHONPATH=<repo>/tools apptainer exec -B /fast <sopa image> python make_figures.py
 ```
 
 ## Publish
 
 Figures go on the PR as a GitHub PR artifact (`gh pr-artifact`, preview), not in the repo.
+Publish only if your instructions allow it; otherwise give Jose the publish command.
 
 1. Next to the PNGs, write `report.md`. Put one heading per figure, then `![<short caption>](./NN-<what>.png)` and
    the full caption. Add any failing run's error line, the exact run commands, and `make_figures.py` as a code block.
 2. From that directory:
    `gh pr-artifact publish <PR URL> --name "Figures" --body-file report.md --attach NN-a.png --attach NN-b.png`.
-   Republishing under the same name adds a version. Each version is tied to the PR head; `--commit <oid>` pins it.
-3. Check it with `gh pr-artifact list <n>` and `gh pr-artifact view <n> <number>`. The image links should now be
+   Republishing under the same name adds a version. Each version is tied to the PR head commit, so republish
+   after new commits; `--commit <oid>` pins it.
+3. Check it with `gh pr-artifact list <n>` and `gh pr-artifact view <n> <number>` (add `-R CosciaLab/histo` outside a checkout). The image links should now be
    `user-attachments` URLs.
 4. Leave the PR body alone, unless asked to add a pointer to the artifact.

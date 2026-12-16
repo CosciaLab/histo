@@ -15,7 +15,7 @@ show that.
 - Panels show **dev vs this PR** on the same data and region when the PR changes behaviour, and
   only the PR's output for new features.
 - Downsampled. Enough to see what is going on, never full resolution.
-- Shown inline in the PR description, where the review happens.
+- Hosted as a PR artifact (Artifacts tab), where the review happens.
 
 ## Non-goals
 
@@ -36,7 +36,7 @@ show that.
 ## Approaches
 
 - **A. Agent harness: a skill with the criteria, shared helpers, free layout; the per-PR figure
-  script is kept next to the PNGs on a `pr-figures` branch (chosen).** Changes differ too much
+  script is published with the PNGs as a PR artifact (chosen).** Changes differ too much
   for one layout (registration wants a blend, segmentation wants outlines, QC may want a
   histogram); the helpers keep the look consistent and the saved script keeps each figure
   reproducible.
@@ -53,8 +53,8 @@ show that.
     overlay showing it, downsampled, and a caption that names the difference and what "wrong"
     would look like. Dev vs PR on the same data and region when behaviour changes.
   - **How many:** as few as tell the story.
-  - **How to publish:** commit the PNGs and the figure script to the `pr-figures` branch, embed
-    the PNGs in the PR description by `raw` URL, and give the command under each figure.
+  - **How to publish:** publish `report.md` (captions, run commands, script in a code block) with
+    the PNGs attached as a PR artifact; each PNG stays under 2 MB.
   - **Data:** exemplars on the VM; WSI/TMA outputs read from `/fast` (read-only). Jose submits
     cluster runs.
 - **Helpers** `tools/pr_figures/` (Python module), run inside the sopa image with
