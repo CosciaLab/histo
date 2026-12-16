@@ -106,6 +106,28 @@ nextflow_function {
         }
     }
 
+    // A launch directory holds work/ links back to itself (TO_SPATIALDATA stages data_path "." so):
+    // only the input itself is resolved, links inside are not followed, files they point to still count.
+    test("a link loop inside a directory is not followed") {
+        function "inputBytes"
+        when {
+            def dir = java.nio.file.Paths.get("$outputDir", "looped")
+            dir.toFile().mkdirs()
+            new File(dir.toFile(), "a.txt").text = "12345"
+            java.nio.file.Files.createSymbolicLink(dir.resolve("loop"), dir)
+            java.nio.file.Files.createSymbolicLink(dir.resolve("b.txt"), dir.resolve("a.txt"))
+            function {
+                """
+                input[0] = [file("${dir}")]
+                """
+            }
+        }
+        then {
+            assert function.success
+            assert function.result == 10
+        }
+    }
+
     // The caller maps null to tier huge and warns; the run goes on.
     test("an unreadable size is null") {
         function "inputBytes"

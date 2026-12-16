@@ -241,12 +241,14 @@ def pathBytes(java.nio.file.Path path) {
         error("Input not found: ${path}")
     }
     try {
-        if (!java.nio.file.Files.isDirectory(path)) {
-            return java.nio.file.Files.size(path)
+        // The input itself is resolved, so a linked directory is walked; links inside are not
+        // followed (a launch dir's work/ links back to it), but a linked file still counts its target.
+        def real = path.toRealPath()
+        if (!java.nio.file.Files.isDirectory(real)) {
+            return java.nio.file.Files.size(real)
         }
-        // FOLLOW_LINKS: a linked directory would count as 0 bytes; a link loop throws, so null.
         // withCloseable: Files.walk holds directory handles until closed.
-        return java.nio.file.Files.walk(path, java.nio.file.FileVisitOption.FOLLOW_LINKS).withCloseable { walk ->
+        return java.nio.file.Files.walk(real).withCloseable { walk ->
             walk.filter { f -> java.nio.file.Files.isRegularFile(f) }.mapToLong { f -> java.nio.file.Files.size(f) }.sum()
         }
     }
