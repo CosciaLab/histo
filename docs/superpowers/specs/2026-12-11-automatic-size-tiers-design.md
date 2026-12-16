@@ -222,7 +222,8 @@ Benchmarks still needed, most useful first:
 
 The rules above applied to test19-23 traces, 2026-12-15 (`HISTO/test23_release/runs/dev_7685792/20261215-092513_4175339/resource_report/`: `propose.py`, `proposed.tsv`; Task 2's
 `tools/resource_report.py` must reproduce them). CPUs / GB / hours, each × `task.attempt`. `tiny`
-and `huge` keep today's `size_tiny` and `size_huge` rows; "today" is today's value for that tier,
+and `huge` keep today's `size_tiny` and `size_huge` rows, except BASICPY `huge` memory, raised to
+`medium`'s 78 GB so a larger slide never asks for less; "today" is today's value for that tier,
 kept because the step is not measured there. (cap) marks a value held at today's.
 
 | process                                                    | core            | small                  | medium                | measured on                                                                 |
@@ -244,15 +245,15 @@ kept because the step is not measured there. (cap) marks a value held at today's
 | LINK_COMPARTMENTS, COMPARE_SEGMENTATIONS, PROJECT_CHANNELS | 3, 2, 2 / 2 / 1 | today                  | today                 | cores of test19 02-04                                                       |
 | QC_METRICS                                                 | 1 / 2 / 1       | 1 / 5 / 1              | today                 | 95 cores (test22-23); subset WSI (test23)                                   |
 | QC_IMAGES                                                  | 1 / 2 / 1       | 1 / 3 / 1              | today                 | same                                                                        |
-| HE_REGISTER                                                | 8 / 6 / 1       | 8 / 48 / 2.5 (cap; 90) | today                 | core 4.6 GB; small WSI with micro 15.7 GB, 16 min                           |
-| HE_CROP                                                    | 2 / 2 / 1       | 2 / 5 / 1              | today                 | test20, test23                                                              |
+| HE_REGISTER                                                | 8 / 12 / 1      | 8 / 48 / 2.5 (cap; 90) | today                 | core 4.6 GB; small WSI with micro 15.7 GB, 16 min                           |
+| HE_CROP                                                    | 2 / 2 / 1       | 2 / 25 / 1             | today                 | test20, test23                                                              |
 | HE_WARP                                                    | 4 / 4 / 1       | 4 / 19 / 1             | today                 | same                                                                        |
 | HE_REGISTRATION_QC                                         | 3 / 2 / 1       | 1 / 2 / 1              | today                 | same                                                                        |
 | ADD_HE                                                     | 2 / 2 / 1       | 2 / 5 / 1              | today                 | same                                                                        |
 | WRITE_FEATURES, VIRTUES\*, NIMBUS, TISSUE_SEGMENTATION     | slide's tier    | today                  | today                 | not measured                                                                |
 
 Fixed, no tier: QC_REPORT, MERGE_REPORT, CORE_REGIONS 1 / 2 / 1; BFTOOLS_SHOWINF 2 / 2 / 1;
-BIOFORMATS2RAW 12 / 7 / 1; RAW2OMETIFF 3 / 4 / 1; HE_DESCRIBE 1 / 2 / 1; HE_QC 4 / 2 / 1;
+BIOFORMATS2RAW 12 / 10 / 1; RAW2OMETIFF 3 / 6 / 1 (JVM heap at 75% of the request); HE_DESCRIBE 1 / 2 / 1; HE_QC 4 / 2 / 1;
 HE_PLACE 4 / 2 / 1 (four 7.5-11.9 GB H&E files, test20 and test23).
 
 ### Retries must actually fire
