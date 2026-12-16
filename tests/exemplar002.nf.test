@@ -34,7 +34,7 @@ nextflow_pipeline {
             def coreMetrics = cores.collect {
                 slurp.parse(file("$outputDir/qc/${it}_instanseg_qc.json"))
             }
-            // InstanSeg cells per core, from the 3.2.0 cluster run (test14, 79c05cd, 2026-11-27).
+            // InstanSeg cells per core, still 3.2.0's (test14, 79c05cd, 2026-11-27); refresh in #160.
             def baseline = [
                 'exemplar-002_core001': 9213, 'exemplar-002_core002': 16118,
                 'exemplar-002_core003': 13689, 'exemplar-002_core004': 16634,
@@ -99,14 +99,20 @@ nextflow_pipeline {
                 // Before-and-after comparison; the reason dearray runs ahead of subtraction.
                 { assert coreMetrics.every { it.containsKey('before') } },
 
-                // The before-image has 12 channels against 9, so QC must refuse to pair them by position.
+                // 12 channels before, 9 after: QC pairs them by name from the original sheet.
                 { assert coreMetrics.every { it.before.n_channels == 12 } },
-                { assert coreMetrics.every { it.before.containsKey('error') } },
-
-                // So no channel carries a `before` block. Runs without remove do get per-channel numbers.
+                { assert coreMetrics.every { it.before.matched_by == 'name' } },
+                { assert coreMetrics.every { !it.before.containsKey('error') } },
+                { assert coreMetrics.every { it.before.removed == ['AF488', 'AF555', 'AF647'] } },
                 { assert coreMetrics.every { m ->
-                    m.channels.per_channel.values().every { !it.containsKey('before') }
+                    m.channels.per_channel.values().every { it.containsKey('before') }
                 } },
+
+                // Per-cell means before and after, for every channel with a background in the sheet.
+                { assert coreMetrics.every { it.backsub_cells?.n_cells > 0 } },
+                { assert coreMetrics.every { it.backsub_cells?.per_channel?.keySet() == [
+                    'A488_background', 'A555_background', 'A647_background', 'FDX1', 'CD357', 'CD1D',
+                ] as Set } },
 
                 // Per-core reports and the slide report beside them.
                 { assert cores.every { file("$outputDir/qc/${it}_instanseg_qc_report.html").exists() } },

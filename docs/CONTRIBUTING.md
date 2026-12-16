@@ -12,7 +12,8 @@ a GitHub issue; contact the maintainer if you want to use it.
 - [`CLAUDE.md`](../CLAUDE.md): project context, priorities, module and container rules, testing,
   cluster rules for agents. Wins over generic nf-core defaults.
 - [`AGENTS.md`](../AGENTS.md): nf-core agent guidelines, vendored verbatim.
-- [`ROADMAP.md`](../ROADMAP.md): status and the tracker for open work. GitHub Issues is for bug reports.
+- [`ROADMAP.md`](../ROADMAP.md): status and open work without an issue. Bugs and scheduled work are
+  GitHub issues.
 
 ## Testing
 
