@@ -19,7 +19,7 @@ process VIRTUES {
     script:
     // FlashAttention has no CPU path: fail here with a clear message instead of deep in the tool.
     def gpu_check = task.accelerator ? """python -c "import torch; torch.ones(1, device='cuda').sum().item()" || { echo 'use_virtues: CUDA is not usable in this task' >&2; exit 1; }""" : """echo 'use_virtues: VIRTUES needs a GPU' >&2; exit 1"""
-    def channels = spec.channels.collect { "${it[0]}:${it[1]}" }.join(',')
+    def channels = spec.channels.collect { ch -> "${ch[0]}:${ch[1]}" }.join(',')
     """
     ${gpu_check}
     virtues_cells.py \\
@@ -41,7 +41,7 @@ process VIRTUES {
     """
 
     stub:
-    def touches = methods.collect { "${it}_virtues.h5ad" }.join(' ')
+    def touches = methods.collect { method -> "${method}_virtues.h5ad" }.join(' ')
     """
     echo "${task.accelerator ? 'gpu' : 'none'}" > .accelerator
     touch ${touches} virtues_niches.parquet virtues_niches_table.h5ad virtues_tissue.h5ad virtues.json

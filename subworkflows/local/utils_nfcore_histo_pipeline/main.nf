@@ -112,17 +112,17 @@ workflow PIPELINE_INITIALISATION {
         def all_rows = samplesheetToList(params.input, "${projectDir}/assets/schema_input_cycle.json")
 
         validateHeRows(all_rows)
-        he_rows = all_rows.findAll { it[0].modality == 'HE' }
+        he_rows = all_rows.findAll { row -> row[0].modality == 'HE' }
         // modality is dropped from IF metas so they, and their task hashes, match runs without HE.
         cycle_rows = all_rows
-            .findAll { it[0].modality != 'HE' }
+            .findAll { row -> row[0].modality != 'HE' }
             .collect { row -> [row[0].findAll { k, _v -> k != 'modality' }] + row.drop(1) }
 
         validateIlluminationColumns(cycle_rows)
         validateCycleNumbers(cycle_rows)
         validateMarkerSheetColumn(cycle_rows)
 
-        Channel
+        channel
             .fromList(cycle_rows)
             .map { meta, image_tiles, dfp, ffp, _marker_sheet ->
                 // sdata_dir and marker_sheet are per sample, so both are attached after stitching
@@ -132,7 +132,7 @@ workflow PIPELINE_INITIALISATION {
             .set { ch_samplesheet }
     }
     else {
-        Channel
+        channel
             .fromList(samplesheetToList(params.input, "${projectDir}/assets/schema_input.json"))
             .map { meta, data_path ->
                 if (!data_path) {
@@ -168,7 +168,7 @@ workflow PIPELINE_INITIALISATION {
             ? new groovy.json.JsonSlurper().parse(new File(params.virtues_stats.toString()))
             : null
         sheets_by_sample.each { sample, sheet ->
-            def rows = samplesheetToList(sheet, "${projectDir}/assets/schema_marker.json").collect { it[0] }
+            def rows = samplesheetToList(sheet, "${projectDir}/assets/schema_marker.json").collect { row -> row[0] }
             validateMarkersheet(rows, sample)
             checkReferenceChannels(rows, sample)
             if (params.use_virtues) {
@@ -248,7 +248,7 @@ workflow PIPELINE_COMPLETION {
 // H&E rows (IF_or_HE = HE) ride on a sample's IF cycles; JSON Schema cannot check across rows.
 // Empty IF_or_HE counts as IF. Runs before the cycle checks, which then see IF rows only.
 def validateHeRows(rows) {
-    def heRows = rows.findAll { it[0].modality == 'HE' }
+    def heRows = rows.findAll { row -> row[0].modality == 'HE' }
 
     if (params.use_he && !heRows) {
         error("use_he is set but no samplesheet row has IF_or_HE = HE.")
@@ -257,8 +257,8 @@ def validateHeRows(rows) {
         error("HE rows need use_he: the samplesheet has IF_or_HE = HE rows but use_he is not set.")
     }
 
-    def ifSamples = rows.findAll { it[0].modality != 'HE' }.collect { it[0].id } as Set
-    heRows.groupBy { it[0].id }.each { sample, hes ->
+    def ifSamples = rows.findAll { row -> row[0].modality != 'HE' }.collect { row -> row[0].id } as Set
+    heRows.groupBy { row -> row[0].id }.each { sample, hes ->
         if (hes.size() > 1) {
             error("Sample '${sample}': at most one HE row, found ${hes.size()}.")
         }
@@ -267,7 +267,7 @@ def validateHeRows(rows) {
         }
     }
     // Every store gets an H&E; a sample without one would otherwise stop the run after segmentation.
-    def withoutHe = (ifSamples - (heRows.collect { it[0].id } as Set)).sort()
+    def withoutHe = (ifSamples - (heRows.collect { row -> row[0].id } as Set)).sort()
     if (params.use_he && withoutHe) {
         error("use_he needs one HE row per sample; none for: ${withoutHe.join(', ')}.")
     }
@@ -277,8 +277,8 @@ def validateHeRows(rows) {
 // dfp/ffp must be given for every cycle of a sample or none; a mix silently misaligns
 // profiles against images in Ashlar. JSON Schema cannot check across rows.
 def validateIlluminationColumns(rows) {
-    rows.groupBy { it[0].id }.each { sample, cycles ->
-        def withProfiles = cycles.count { it[2] && it[3] }
+    rows.groupBy { row -> row[0].id }.each { sample, cycles ->
+        def withProfiles = cycles.count { row -> row[2] && row[3] }
         assert withProfiles == 0 || withProfiles == cycles.size() : (
             "Sample '${sample}': dfp and ffp must be given for every cycle or for none. " +
             "Found ${withProfiles} of ${cycles.size()} cycles with profiles. " +
@@ -291,11 +291,11 @@ def validateIlluminationColumns(rows) {
 // cycle_number must run 1..N per sample. Repeats give two cycles the same meta (the BaSiCPy
 // join key), so profiles attach by completion order. Gaps usually mean a missing cycle.
 def validateCycleNumbers(rows) {
-    rows.groupBy { it[0].id }.each { sample, cycles ->
-        def numbers = cycles.collect { it[0].cycle_number }.sort()
+    rows.groupBy { row -> row[0].id }.each { sample, cycles ->
+        def numbers = cycles.collect { row -> row[0].cycle_number }.sort()
         def expected = (1..numbers.size()).toList()
 
-        def repeated = numbers.countBy { it }.findAll { _n, count -> count > 1 }.keySet().sort()
+        def repeated = numbers.countBy { n -> n }.findAll { _n, count -> count > 1 }.keySet().sort()
         assert !repeated : (
             "Sample '${sample}': cycle_number is repeated: ${repeated}. Cycles are identified " +
             "by sample and cycle_number together, so two rows sharing both are the same cycle " +
@@ -314,8 +314,8 @@ def validateCycleNumbers(rows) {
 
 // marker_sheet repeats on every cycle row of a sample; all copies must agree.
 def validateMarkerSheetColumn(rows) {
-    rows.groupBy { it[0].id }.each { sample, cycles ->
-        def sheets = cycles.collect { it[4] as String }.unique()
+    rows.groupBy { row -> row[0].id }.each { sample, cycles ->
+        def sheets = cycles.collect { row -> row[4] as String }.unique()
         assert sheets.size() == 1 : (
             "Sample '${sample}': every cycle must name the same marker_sheet. Found " +
             "${sheets.size()}: ${sheets}. The marker sheet describes the whole stitched " +
@@ -334,7 +334,7 @@ def markerSheetsBySample(rows) {
 def validateMarkersheet(rows, sample = null) {
     def where = sample ? "marker_sheet for sample '${sample}'" : "marker_sheet"
     // channel_number is continuous across cycles; restarting per cycle mislabels later channels.
-    def numbers = rows.collect { it.channel_number }
+    def numbers = rows.collect { row -> row.channel_number }
     def expected = (1..rows.size()).toList()
     assert numbers == expected : (
         "${where}: channel_number must run 1..${rows.size()} continuously across all cycles, " +
@@ -344,7 +344,7 @@ def validateMarkersheet(rows, sample = null) {
     // Unique marker names: they become feature columns, and roleByName below (collectEntries)
     // would silently keep only the last role of a duplicate. Also saves a full stitch.
     def duplicateNames = rows
-        .groupBy { it.marker_name }
+        .groupBy { row -> row.marker_name }
         .findAll { _name, group -> group.size() > 1 }
         .keySet()
         .sort()
@@ -355,8 +355,8 @@ def validateMarkersheet(rows, sample = null) {
 
     // Every cycle needs a dna channel: registration, segmentation and the photobleaching metric use it.
     def cyclesWithoutDna = rows
-        .groupBy { it.cycle_number }
-        .findAll { _cycle, channels -> !channels.any { it.channel_role == 'dna' } }
+        .groupBy { row -> row.cycle_number }
+        .findAll { _cycle, channels -> !channels.any { row -> row.channel_role == 'dna' } }
         .keySet()
         .sort()
     assert !cyclesWithoutDna : (
@@ -367,10 +367,10 @@ def validateMarkersheet(rows, sample = null) {
 
     // A background channel must have role autofluorescence. Checked even without backsub,
     // since QC reads channel_role too.
-    def roleByName = rows.collectEntries { [(it.marker_name): it.channel_role] }
+    def roleByName = rows.collectEntries { row -> [(row.marker_name): row.channel_role] }
     def wrongRole = rows
-        .findAll { it.background && roleByName[it.background] != 'autofluorescence' }
-        .collect { "${it.marker_name} -> ${it.background} (role: ${roleByName[it.background] ?: 'no such channel'})" }
+        .findAll { row -> row.background && roleByName[row.background] != 'autofluorescence' }
+        .collect { row -> "${row.marker_name} -> ${row.background} (role: ${roleByName[row.background] ?: 'no such channel'})" }
     assert !wrongRole : (
         "${where}: background must name a channel whose channel_role is " +
         "'autofluorescence'. Offending rows: ${wrongRole}"
@@ -378,35 +378,35 @@ def validateMarkersheet(rows, sample = null) {
 
     // backsub needs exposure and a valid background; otherwise it fails confusingly inside the tool.
     if (params.use_backsub) {
-        def noExposure = rows.findAll { !it.exposure }.collect { it.marker_name }
+        def noExposure = rows.findAll { row -> !row.exposure }.collect { row -> row.marker_name }
         assert !noExposure : (
             "${where}: use_backsub is enabled, so every channel needs an exposure. " +
             "Missing for: ${noExposure}"
         )
 
-        def names = rows.collect { it.marker_name } as Set
-        def unknown = rows.findAll { it.background && !(it.background in names) }
-            .collect { "${it.marker_name} -> ${it.background}" }
+        def names = rows.collect { row -> row.marker_name } as Set
+        def unknown = rows.findAll { row -> row.background && !(row.background in names) }
+            .collect { row -> "${row.marker_name} -> ${row.background}" }
         assert !unknown : (
             "${where}: background must name another channel's marker_name. Unknown: ${unknown}"
         )
 
         // Removing extra dna channels is common; removing all of them fails late, in QC_IMAGES.
-        assert rows.any { it.channel_role == 'dna' && !it.remove } : (
+        assert rows.any { row -> row.channel_role == 'dna' && !row.remove } : (
             "${where}: use_backsub is enabled, so remove drops channels, and every 'dna' " +
             "channel is marked remove. Keep at least one 'dna' channel without remove: " +
             "segmentation and QC read the nuclear stain after removal."
         )
 
         // Segmentation runs after backsub, so a removed channel is no longer in the image.
-        def removed = rows.findAll { it.remove }.collect { it.marker_name } as Set
+        def removed = rows.findAll { row -> row.remove }.collect { row -> row.marker_name } as Set
         ['cellpose_channels', 'instanseg_channels', 'nimbus_channels'].each { param ->
             def value = params[param]
             if (!(value instanceof CharSequence)) {
                 return
             }
             // Same split as getChannels (modules/local/utils.nf).
-            def gone = value.toString().split(/[ ,|]+/).findAll { it in removed }
+            def gone = value.toString().split(/[ ,|]+/).findAll { name -> name in removed }
             assert !gone : (
                 "${where}: ${param} names channel(s) marked remove: ${gone}. With use_backsub, " +
                 "removed channels are dropped before segmentation."
@@ -414,7 +414,7 @@ def validateMarkersheet(rows, sample = null) {
         }
     }
     else {
-        def ignored = rows.findAll { it.remove }.collect { it.marker_name }
+        def ignored = rows.findAll { row -> row.remove }.collect { row -> row.marker_name }
         if (ignored) {
             log.warn(
                 "${where}: remove has no effect without use_backsub; these channels are kept: ${ignored}"
@@ -428,7 +428,7 @@ def validateMarkersheet(rows, sample = null) {
 
     // The same count SEGMENTATION takes, from the sheet after backsub drops removed channels.
     if (params.use_gpu && params.use_instanseg && params.instanseg_channels == null) {
-        def kept = params.use_backsub ? rows.findAll { !it.remove } : rows
+        def kept = params.use_backsub ? rows.findAll { row -> !row.remove } : rows
         segmentationTargets(params).each { target ->
             def n_channels = defaultInstansegChannels(kept, target).size()
             assert n_channels <= instansegGpuMaxChannels() : (
@@ -444,20 +444,20 @@ def validateMarkersheet(rows, sample = null) {
 
 // VirTues embeds a channel only when it has a uniprot_id; checked on the rows backsub keeps.
 def validateVirtuesMarkers(rows, where, stats = null) {
-    def kept = params.use_backsub ? rows.findAll { !it.remove } : rows
+    def kept = params.use_backsub ? rows.findAll { row -> !row.remove } : rows
 
-    if (!kept.any { it.uniprot_id }) {
+    if (!kept.any { row -> row.uniprot_id }) {
         error("${where}: use_virtues needs a uniprot_id on at least one marker row; a channel is embedded only when it has one.")
     }
 
-    def dna = kept.findAll { it.channel_role == 'dna' && it.uniprot_id }.collect { it.marker_name }
+    def dna = kept.findAll { row -> row.channel_role == 'dna' && row.uniprot_id }.collect { row -> row.marker_name }
     if (dna) {
         error("${where}: DNA stains are not embedded; remove the uniprot_id from: ${dna}.")
     }
 
     def repeated = kept
-        .findAll { it.uniprot_id }
-        .groupBy { it.uniprot_id }
+        .findAll { row -> row.uniprot_id }
+        .groupBy { row -> row.uniprot_id }
         .findAll { _id, group -> group.size() > 1 }
         .keySet()
         .sort()
@@ -483,11 +483,11 @@ def validateVirtuesMarkers(rows, where, stats = null) {
 // Mirrors resolve_groups in bin/project_channels.py, so an empty group fails before stitching.
 def validateProjectionGroups(rows, where) {
     // Removed channels are gone from the image by the time it is projected.
-    def kept = params.use_backsub ? rows.findAll { !it.remove } : rows
-    def bySheet = rows.any { it.segmentation }
+    def kept = params.use_backsub ? rows.findAll { row -> !row.remove } : rows
+    def bySheet = rows.any { row -> row.segmentation }
 
     if (bySheet && params.use_backsub) {
-        def gone = rows.findAll { it.remove && it.segmentation in ['nuclear', 'cell'] }.collect { it.marker_name }
+        def gone = rows.findAll { row -> row.remove && row.segmentation in ['nuclear', 'cell'] }.collect { row -> row.marker_name }
         assert !gone : (
             "${where}: segmentation selects channel(s) marked remove: ${gone}. With use_backsub, " +
             "removed channels are dropped before projection."
@@ -496,14 +496,14 @@ def validateProjectionGroups(rows, where) {
 
     def groups = bySheet
         ? [
-            nuclear: kept.findAll { it.segmentation == 'nuclear' },
-            cell: kept.findAll { it.segmentation == 'cell' },
+            nuclear: kept.findAll { row -> row.segmentation == 'nuclear' },
+            cell: kept.findAll { row -> row.segmentation == 'cell' },
         ]
         : [
-            nuclear: kept.findAll { it.channel_role == 'dna' },
-            cell: kept.findAll {
-                it.channel_role == 'marker' &&
-                    (it.channel_compartment ?: '').split(/\+/).any { c -> c in ['membrane', 'cytoplasm'] }
+            nuclear: kept.findAll { row -> row.channel_role == 'dna' },
+            cell: kept.findAll { row ->
+                row.channel_role == 'marker' &&
+                    (row.channel_compartment ?: '').split(/\+/).any { c -> c in ['membrane', 'cytoplasm'] }
             },
         ]
     def how = bySheet
@@ -511,7 +511,7 @@ def validateProjectionGroups(rows, where) {
         : "channel_role 'dna' (nuclear) and markers with channel_compartment membrane or cytoplasm (cell)"
     def empty = groups.findAll { _name, group -> !group }.keySet().toList()
     assert !empty : (
-        "${where}: use_projection needs at least one channel for ${empty.collect { "'${it}'" }.join(' and ')}, " +
+        "${where}: use_projection needs at least one channel for ${empty.collect { target -> "'${target}'" }.join(' and ')}, " +
         "selected by ${how}. Set the segmentation column to 'nuclear' or 'cell' on the channels to use."
     )
 }
@@ -540,23 +540,23 @@ def flagValue(args, flags) {
 // Image index of the first dna channel by channel_number; the Coreograph sweep dearrays on it.
 // Rows may come from splitCsv, so channel_number can be text.
 def dearrayChannel(rows) {
-    return rows.sort(false) { it.channel_number as Integer }.findIndexOf { it.channel_role == 'dna' }
+    return rows.sort(false) { row -> row.channel_number as Integer }.findIndexOf { row -> row.channel_role == 'dna' }
 }
 
 // Image index of the dna channel in the highest cycle (the first, if several); H&E registers on it.
 // Pass backsub's sheet for backsub images: it drops and renumbers channels.
 def lastDnaChannel(rows) {
-    def sorted = rows.sort(false) { it.channel_number as Integer }
-    def dna = sorted.findAll { it.channel_role == 'dna' }
+    def sorted = rows.sort(false) { row -> row.channel_number as Integer }
+    def dna = sorted.findAll { row -> row.channel_role == 'dna' }
     if (!dna) {
         error("The marker sheet has no dna channel, which H&E registration needs.")
     }
-    def uncycled = dna.findAll { !(it.cycle_number as String)?.trim() }.collect { it.marker_name }
+    def uncycled = dna.findAll { row -> !(row.cycle_number as String)?.trim() }.collect { row -> row.marker_name }
     if (uncycled) {
         error("H&E registration needs the cycle_number of every dna channel; missing for: ${uncycled.join(', ')}")
     }
-    def lastCycle = dna.collect { it.cycle_number as Integer }.max()
-    return sorted.findIndexOf { it.channel_role == 'dna' && (it.cycle_number as Integer) == lastCycle }
+    def lastCycle = dna.collect { row -> row.cycle_number as Integer }.max()
+    return sorted.findIndexOf { row -> row.channel_role == 'dna' && (row.cycle_number as Integer) == lastCycle }
 }
 
 // Ashlar and Coreograph take the nuclear channel by index from *_args, not from the sheet.
@@ -567,8 +567,8 @@ def checkReferenceChannels(rows, sample = null) {
 
     // Ashlar applies one within-cycle index (default 0, -1 for the last) to every cycle.
     def align = flagValue(params.ashlar_args, ['-c', '--align-channel']) ?: 0
-    def offCycles = rows.groupBy { it.cycle_number }.sort().findResults { cycle, channels ->
-        def ch = atIndex(channels.sort(false) { it.channel_number }, align)
+    def offCycles = rows.groupBy { row -> row.cycle_number }.sort().findResults { cycle, channels ->
+        def ch = atIndex(channels.sort(false) { row -> row.channel_number }, align)
         ch?.channel_role == 'dna' ? null : "cycle ${cycle}: ${ch ? "${ch.marker_name} (${ch.channel_role})" : 'no such channel'}"
     }
     if (offCycles) {
@@ -583,7 +583,7 @@ def checkReferenceChannels(rows, sample = null) {
     // Only with coreograph_args: without them the sweep dearrays on the first dna channel itself.
     if (params.use_tma_dearray && params.coreograph_args) {
         def index = flagValue(params.coreograph_args, ['--channel']) ?: 0
-        def ch = atIndex(rows.sort(false) { it.channel_number }, index)
+        def ch = atIndex(rows.sort(false) { row -> row.channel_number }, index)
         if (ch?.channel_role != 'dna') {
             problems << (
                 "Coreograph dearrays on channel index ${index} (coreograph_args --channel, default 0), " +
@@ -747,7 +747,7 @@ def rejectUnknownParams(params) {
 
 def validateParams(params) {
     def STAINING_BASED_METHODS = ['use_cellpose', 'use_instanseg']
-    def enabled = STAINING_BASED_METHODS.count { params[it] }
+    def enabled = STAINING_BASED_METHODS.count { p -> params[p] }
 
     // InstanSeg rescales to its training resolution; without it the objects are at the wrong scale
     // and the run succeeds with few or no cells.

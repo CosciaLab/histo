@@ -16,8 +16,8 @@ process WRITE_FEATURES {
     script:
     // Split by suffix; --shapes is left out when no niche was kept.
     def files  = features instanceof List ? features : [features]
-    def tables = files.findAll { it.name.endsWith('.h5ad') }.join(' ')
-    def shapes = files.findAll { it.name.endsWith('.parquet') }.join(' ')
+    def tables = files.findAll { f -> f.name.endsWith('.h5ad') }.join(' ')
+    def shapes = files.findAll { f -> f.name.endsWith('.parquet') }.join(' ')
     """
     write_features.py \\
         --sdata ${sdata_path} \\
