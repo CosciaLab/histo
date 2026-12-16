@@ -354,18 +354,27 @@ class TestStoreRoundTrip:
         assert summary["source_element"] == "sample"
         assert sorted(sd.read_zarr(path).images) == ["sample", "sample_projected"]
 
-    def test_percentiles_come_from_tissue_only(self, tmp_path, monkeypatch):
+    @pytest.mark.parametrize(
+        ("bounds", "scale"),
+        [
+            ((32, 0, 64, 64), None),  # image pixels, as SET_CORE_REGION writes it on TMA cores
+            ((2, 0, 4, 4), 16),  # coarse-level pixels with Scale(16) to global, as sopa's tissue() writes it
+        ],
+    )
+    def test_percentiles_come_from_tissue_only(self, tmp_path, monkeypatch, bounds, scale):
         """With tissue segmentation, glass outside the ROI must not set the bounds."""
         import geopandas as gpd
         import spatialdata as sd
         from project_channels import project
         from shapely.geometry import box
         from spatialdata.models import Image2DModel, ShapesModel
+        from spatialdata.transformations import Scale
 
         data = np.full((2, 64, 64), 50, dtype=np.uint16)  # glass
         data[:, :, 32:] = np.arange(1, 32 * 64 + 1, dtype=np.uint16).reshape(64, 32)  # tissue, right half
         image = Image2DModel.parse(data, dims=("c", "y", "x"), c_coords=["DNA_1", "CD45"], chunks=(1, 32, 32))
-        roi = ShapesModel.parse(gpd.GeoDataFrame(geometry=[box(32, 0, 64, 64)]))
+        transformations = {"global": Scale([scale, scale], axes=("x", "y"))} if scale else None
+        roi = ShapesModel.parse(gpd.GeoDataFrame(geometry=[box(*bounds)]), transformations=transformations)
         path = tmp_path / "roi.zarr"
         sd.SpatialData(images={"sample": image}, shapes={"region_of_interest": roi}).write(path)
         sheet = tmp_path / "m.csv"

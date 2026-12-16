@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import Any
 
 from qc_metrics import read_marker_cycles
+from virtues_stats import to_image_pixels
 from write_segmentations import reconsolidate
 
 OUTPUT_CHANNELS = ("nuclear", "cell")
@@ -161,17 +162,12 @@ def _tissue_mask(sdata: Any, image: Any, shape: tuple[int, int], factor: float) 
     """Tissue mask at a pyramid level, or None without tissue segmentation."""
     import numpy as np
     from skimage.draw import polygon as fill
-    from spatialdata.transformations import Identity, get_transformation
 
     if TISSUE_KEY not in sdata.shapes:
         return None
-    # Polygons are in global coordinates, which equal scale0 pixels only under Identity.
-    if not isinstance(get_transformation(image), Identity):
-        print(f"[project_channels] image transformation is not Identity; ignoring {TISSUE_KEY}")
-        return None
 
     mask = np.zeros(shape, dtype=bool)
-    for geom in sdata.shapes[TISSUE_KEY].geometry:
+    for geom in to_image_pixels(sdata.shapes[TISSUE_KEY], image):
         for poly in getattr(geom, "geoms", [geom]):
             x, y = np.asarray(poly.exterior.coords).T / factor
             rr, cc = fill(y, x, shape)
