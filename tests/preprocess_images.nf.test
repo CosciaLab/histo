@@ -347,7 +347,7 @@ nextflow_workflow {
             assertAll(
                 { assert workflow.success },
                 // Under input/, so core 12's 12.ome.tif can neither overwrite nor be confused with slide 12.
-                { assert dearrayDirs.collectMany { new File(it, 'input').list() as List }.sort() == ['12.ome.tif', 'slide.B.ome.tif'] },
+                { assert dearrayDirs.collectMany { (new File(it, 'input').list() ?: []) as List }.sort() == ['12.ome.tif', 'slide.B.ome.tif'] },
                 // Five factors per slide, one choice per slide; groups must not mix slides.
                 { assert ran.count { it.contains('COREOGRAPH_DETECT') } == 10 },
                 { assert ran.count { it.contains('COREOGRAPH_SELECT') } == 2 },
