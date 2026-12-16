@@ -61,6 +61,9 @@ nextflow_pipeline {
             def merge = taskDirs(metaDir, workDir, 'MERGE_REPORT')[0]
             def metrics = taskDirs(metaDir, workDir, 'QC_METRICS')
             def reports = taskDirs(metaDir, workDir, 'QC_REPORT')
+            def rows = new File("$metaDir/trace.csv").readLines()*.split('\t')
+            def col = { name -> rows[0].findIndexOf { it == name } }
+            def requests = { proc -> rows.tail().findAll { it[col('name')].contains(proc) }.collect { [it[col('memory')], it[col('time')]] } }
 
             assertAll(
                 { assert workflow.success },
@@ -77,6 +80,8 @@ nextflow_pipeline {
                 { assert names("MERGE_SPATIALDATA").size() == 1 },
                 { assert names("MERGE_REPORT").size() == 1 },
                 { assert names("PUBLISH_SPATIALDATA").size() == 1 },
+                // Cores get the core row (2 GB, 1 h), not the slide's tiny row (4 GB, 30 min).
+                { assert requests("RESOLVE") == [['2 GB', '1h']] * 2 },
                 // The slide's tier is logged once at parsing; the cycle files are a few kB.
                 { assert new File("$metaDir/nextflow.log").text.contains("testslide: inputs 0.0 GB -> size tier tiny") },
 

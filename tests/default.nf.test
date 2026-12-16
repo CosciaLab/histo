@@ -21,9 +21,17 @@ nextflow_pipeline {
         then {
             def ran = workflow.trace.succeeded().collect { it.name }
             def names = { proc -> ran.findAll { it.contains(proc) } }
+            // Requests as the trace records them, capped by tests/nextflow.config (2 CPUs, 6 GB, 1 h).
+            def rows = new File("$metaDir/trace.csv").readLines()*.split('\t')
+            def col = { name -> rows[0].findIndexOf { it == name } }
+            def requests = { proc -> rows.tail().findAll { it[col('name')].contains(proc) }.collect { [it[col('memory')], it[col('time')]] } }
 
             assertAll(
                 { assert workflow.success },
+                // A tier lookup that throws (e.g. a meta without the key) fails the task.
+                { assert workflow.trace.failed().size() == 0 },
+                // The tiny row (exemplar-sized input), not the process_low label (12 GB, 4 h).
+                { assert requests("RESOLVE") == [['4 GB', '30m']] },
 
                 // Pre-stitched input: nothing preprocesses.
                 { assert names("BASICPY").isEmpty() },

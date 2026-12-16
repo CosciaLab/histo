@@ -43,8 +43,15 @@ nextflow_workflow {
         }
 
         then {
+            def rows = new File("$metaDir/trace.csv").readLines()*.split('\t')
+            def col = { name -> rows[0].findIndexOf { it == name } }
+            def basicpy = rows.tail().findAll { it[col('name')].contains('BASICPY') }
+
             assertAll(
                 { assert workflow.success },
+                // These metas carry no size_tier: requests fall back to huge (8 CPUs, 64 GB, 12 h, capped by
+                // tests/nextflow.config to 2, 6 GB, 1 h), not tiny (4 GB, 30 min), and no closure throws.
+                { assert basicpy.collect { [it[col('cpus')], it[col('memory')], it[col('time')]] } == [['2', '6 GB', '1h']] * 2 },
                 // Two cycles in, one stitched image out.
                 { assert workflow.out.images.size() == 1 },
                 // The marker sheet must be emitted even without backsub; SET_CHANNEL_NAMES consumes it.
