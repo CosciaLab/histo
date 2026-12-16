@@ -19,6 +19,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   different channel count no longer crashes QC (#155).
 - QC histograms of a range below 512 values (e.g. uint8 or very dim images) no longer over-count;
   they get one bin per value (#155).
+- On a whole slide with tissue segmentation, the projection took its percentiles from a
+  top-left corner of the image: `region_of_interest` is now read at its own scale. TMA cores
+  were unaffected (#156).
 
 ## v4.0.0 - [2026-12-15]
 
