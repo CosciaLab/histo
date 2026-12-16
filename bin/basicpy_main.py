@@ -15,7 +15,8 @@ import scyjava
 import tifffile
 
 # Patched from labsyspharm/basicpy-docker-mcmicro 1.2.0 (patch5 image):
-# Bio-Formats reads .czi without stitching.
+# Bio-Formats reads .czi without stitching; `--autotune` replaces the inverted
+# `--no_autotune`; folder input removed (`aicsimageio` was never imported).
 
 
 logging.basicConfig(
@@ -276,7 +277,7 @@ def main(args):
             logger.info(f'End processing channel {c}')
 
     else:
-        raise RuntimeError(f"Input must be a file: {args.input}")
+        raise RuntimeError(f"Folders of tiles are not supported (see #171); give one file: {args.input}")
 
     flatfields = np.array(flatfields)
     darkfields = np.array(darkfields)
