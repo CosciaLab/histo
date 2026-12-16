@@ -104,7 +104,8 @@ workflow HE_REGISTRATION {
     )
     ch_versions = ch_versions.mix(HE_REGISTRATION_QC.out.versions)
 
-    // HE_REGISTER is ignored after a second kill (137/140) and then emits nothing for that core.
+    // HE_REGISTER is ignored after a third kill (two retries) or any other failure, with a warning, and then
+    // emits nothing for that core.
     // join(remainder: true) still emits such a core, with null in place of the missing
     // registration, once HE_REGISTER has finished for every core; [] tells HE_WARP to use placement.
     // [id, meta, image, frame, dna, crop, json] join [id, registration] -> [..., registration or null]
