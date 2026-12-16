@@ -329,6 +329,41 @@ class TestCollect:
         m = collect(store, table="table", min_cell_area=10.0, markers=None)
         assert m["channels"]["table_matches_image"] is False
 
+    def test_histograms_named_by_the_image(self, store):
+        """Pixels come from the image, so its labels name them even when the table's order differs."""
+        meta = store / "images" / "sample" / "zarr.json"
+        meta.write_text(
+            json.dumps({"attributes": {"ome": {"omero": {"channels": [{"label": "ch1"}, {"label": "ch0"}]}}}})
+        )
+        m = collect(store, table="table", min_cell_area=10.0, markers=None)
+        assert m["channels"]["table_matches_image"] is False
+        # Image channel 0 holds the 100 and 300 pixels; it is labelled ch1.
+        assert m["channels"]["per_channel"]["ch1"]["max"] == 300
+        assert m["channels"]["per_channel"]["ch0"]["max"] == 7
+
+    def test_table_with_fewer_channels_is_reported_not_raised(self, store):
+        import shutil
+
+        shutil.rmtree(store / "tables" / "table")
+        make_table(store, np.array([4.0]), np.array([[1.0, 1.0]]), ["ch0"])
+        m = collect(store, table="table", min_cell_area=10.0, markers=None)
+        assert m["channels"]["table_matches_image"] is False
+        assert sorted(m["channels"]["per_channel"]) == ["ch0", "ch1"]
+
+
+class TestCycleRatio:
+    def test_cycles_are_the_compared_pair(self, store):
+        """DNA in cycles 2 and 4 of 1..5: the labels name the pair's cycles, not the sheet's span."""
+        rows = [
+            {"channel_number": i + 1, "cycle_number": c, "marker_name": n, "channel_role": role}
+            for i, (n, c, role) in enumerate(
+                [("CD3", 1, "marker"), ("ch0", 2, "dna"), ("ch1", 4, "dna"), ("CD8", 5, "marker")]
+            )
+        ]
+        r = collect(store, table="table", min_cell_area=10.0, marker_rows=rows)["cycle_ratio"]
+        assert (r["first_channel"], r["last_channel"]) == ("ch0", "ch1")
+        assert (r["first_cycle"], r["last_cycle"]) == (2, 4)
+
 
 def add_links(store, table, n_nuclei, cytoplasm_area, nuclei_name, linked):
     """obs columns from LINK_COMPARTMENTS and the nuclei element with its link column."""

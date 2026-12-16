@@ -11,6 +11,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - No nf-core institutional config is fetched at launch. `custom_config_base` and
   `custom_config_version` are kept but do nothing; pass site settings with `-c` (#154).
 
+### Fixed
+
+- QC cycle ratio: `first_cycle`/`last_cycle` name the compared nuclear channels' cycles, not the
+  sheet's first and last (#155).
+- QC channel histograms are named by the image's channels, not the table's; a table with a
+  different channel count no longer crashes QC (#155).
+- QC histograms of a range below 512 values (e.g. uint8 or very dim images) no longer over-count;
+  they get one bin per value (#155).
+
 ## v4.0.0 - [2026-12-15]
 
 ### Added
