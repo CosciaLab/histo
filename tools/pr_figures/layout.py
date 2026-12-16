@@ -85,13 +85,13 @@ def show(ax, view: View, title: str) -> None:
     )
 
 
-def save(fig: Figure, path: Path, *, width_px: int = 1600, max_bytes: int = 500_000) -> Path:
+def save(fig: Figure, path: Path, *, width_px: int = 1600, max_bytes: int = 2_000_000) -> Path:
     from PIL import Image
 
     path = Path(path)
     fig.savefig(path, dpi=width_px / fig.get_figwidth(), metadata={"Software": None})
     if path.stat().st_size > max_bytes:
-        # Tissue texture does not fit as RGB; 256 colours look the same and roughly halve the file.
+        # PR artifacts are not stored in the repo, so 2 MB is fine; past it, 256 colours roughly halve the file.
         rgb = Image.open(path).convert("RGB")
         rgb.quantize(256, dither=Image.Dither.NONE).save(path, optimize=True)
     size = path.stat().st_size

@@ -36,7 +36,8 @@ def test_save_png_without_metadata(tmp_path):
     img = Image.open(p)
     assert "Software" not in img.info
     assert abs(img.width - 1600) <= 2
-    assert p.stat().st_size < 500_000
+    assert img.mode in ("RGB", "RGBA")  # under 2 MB, no palette fallback
+    assert p.stat().st_size < 2_000_000
 
 
 def test_show_notes_scale():
@@ -48,7 +49,7 @@ def test_show_notes_scale():
 
 
 def test_save_falls_back_to_a_palette_over_max_bytes(tmp_path):
-    # Real tissue at 1600 px is over 500 KB as RGB; a 256-colour palette fits.
+    # Over max_bytes (default 2 MB), save() falls back to a 256-colour palette.
     fig, axes = figure("PROJECT_CHANNELS", "g", "c")
     for ax in axes.ravel():
         show(ax, _view(), "dev")

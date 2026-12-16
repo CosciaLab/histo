@@ -65,7 +65,7 @@ show that.
   - draw the step strip from the station order in `docs/pipeline_paths.mmd`, with the current
     step highlighted;
   - lay out title, goal and caption around any matplotlib panels;
-  - save a PNG (about 1600 px wide, under about 500 KB) with no metadata.
+  - save a PNG (about 1600 px wide, under about 2 MB) with no metadata.
 - **Hosting:** a GitHub PR artifact (`gh pr-artifact publish`): `report.md` with the captions, run commands
   and `make_figures.py`, and the PNGs attached.
 - **Rule:** one line in `docs/CONTRIBUTING.md` (PR section) and in the subagent rules, pointing

@@ -50,7 +50,7 @@ As few as tell the story.
 - `figure(process, goal, caption, *, nrows=1, ncols=2)`: framed figure and axes. `process` is a
   Nextflow process name (qualified is fine); an unknown one lists the known stations.
 - `show(ax, view, title)`: draw a View on an axis.
-- `save(fig, path)`: PNG about 1600 px wide, no metadata; over 500 KB it re-saves as a 256-colour palette,
+- `save(fig, path)`: PNG about 1600 px wide, no metadata; over 2 MB it re-saves as a 256-colour palette,
   and warns if still over.
 - `draw_strip`, `sections`, `station_of`: the strip pieces, for custom layouts.
 
