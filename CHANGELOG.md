@@ -5,6 +5,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+### Added
+
+- PR figures skill and helpers (`tools/pr_figures/`): captioned, downsampled figures for image-related PRs.
+
 ### Changed
 
 - Docs: shapes do not open in napari-spatialdata ≤ 0.7.4 (string cell ids); workaround given (#122).
