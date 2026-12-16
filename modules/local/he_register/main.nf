@@ -9,9 +9,11 @@ process HE_REGISTER {
         if (resource && task.attempt <= 2) {
             return 'retry'
         }
+        // A submission error has no exit status (null or Integer.MAX_VALUE).
+        def status = task.exitStatus in [null, Integer.MAX_VALUE] ? 'no exit status' : "exit ${task.exitStatus}"
         log.warn(resource
-            ? "HE_REGISTER (${meta.id}): killed or not submitted on all ${task.attempt} attempts (exit ${task.exitStatus}); the warp uses the placement. More memory or time may register it."
-            : "HE_REGISTER (${meta.id}): unexpected exit ${task.exitStatus}, not retried; the warp uses the placement. Likely a bug: see the task's .command.log.")
+            ? "HE_REGISTER (${meta.id}): killed or not submitted on all ${task.attempt} attempts (${status}); the warp uses the placement. More memory or time may register it."
+            : "HE_REGISTER (${meta.id}): unexpected ${status} on attempt ${task.attempt}; the warp uses the placement. Likely a bug: see the task's .command.log.")
         return 'ignore'
     }
 

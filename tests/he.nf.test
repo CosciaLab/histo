@@ -255,7 +255,7 @@ nextflow_pipeline {
                 { assert workflow.success },
                 // Exit 1 is not a retry exit: ignored at once.
                 { assert failed.findAll { it.contains("HE_REGISTER") }.size() == 1 },
-                { assert new File("$metaDir/nextflow.log").readLines().count { it.contains("WARN") && it.contains("HE_REGISTER (testsample): unexpected exit 1, not retried") } == 1 },
+                { assert new File("$metaDir/nextflow.log").readLines().count { it.contains("WARN") && it.contains("HE_REGISTER (testsample): unexpected exit 1 on attempt 1") } == 1 },
                 { assert names("HE_REGISTER").isEmpty() },
                 { assert names("HE_REGISTRATION_QC").isEmpty() },
                 { assert names("HE_WARP").size() == 1 },
