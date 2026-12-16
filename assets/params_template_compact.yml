@@ -26,8 +26,8 @@
 # coreograph_args: null              # Command-line arguments for UNetCoreograph.
 
 ## Institutional config options
-# custom_config_version: "master"   # Git commit id for Institutional configs.
-# custom_config_base: "https://raw.githubusercontent.com/nf-core/configs/master"  # Base directory for Institutional configs.
+# custom_config_version: "master"   # Unused; kept so old params files validate.
+# custom_config_base: "https://raw.githubusercontent.com/nf-core/configs/master"  # Unused; kept so old params files validate.
 # config_profile_name: null         # Institutional config name.
 # config_profile_description: null  # Institutional config description.
 # config_profile_contact: null      # Institutional config contact information.

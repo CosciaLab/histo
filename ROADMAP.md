@@ -1,32 +1,36 @@
 # Roadmap
 
-The tracker for this project; GitHub Issues is not used. Reasoning is in
-[docs/decisions.md](docs/decisions.md). Priorities, in order: transparency, robustness,
-troubleshootability. Sizes are focused working time, estimated before the release; rough.
+Bugs and scheduled work are GitHub issues; items here link theirs, the rest live only here.
+Reasoning is in [docs/decisions.md](docs/decisions.md). Priorities, in order: transparency,
+robustness, troubleshootability. Sizes are focused working time, estimated before the release;
+rough.
 
 ## Next releases
 
-Released work is in the [CHANGELOG](CHANGELOG.md); 3.2 shipped Nimbus, VirTues and Cellpose
-defaults from the segmentation benchmark. Next: tiling and resources, more learned features, then
+Released work is in the [CHANGELOG](CHANGELOG.md); 4.0 shipped H&E registration, tabbed QC
+reports, TMA core regions and batched segmentation. Next: resources, more learned features, then
 the rest of the QC report overhaul. Each release adds a QC report chapter for what it measures (MultiQC suits
 tool logs, not our figures).
 
-### 3.3: tiling and resources
+### 4.1: resources
 
-1. **Resources by tile size.** Run exemplar-001 crops from 256 px to the whole image as single
+1. **Automatic size tiers** ([#161]). The pipeline picks a resource tier per slide from its input
+   size, and TMA cores get their own, so users no longer choose a `size_*` profile. Values are
+   calibrated; the code and a cluster check are left.
+2. **Resources by tile size.** Run exemplar-001 crops from 256 px to the whole image as single
    patches, CPU and GPU, and fit CPUs, memory, GPU memory and time to tile area. Replaces the
    size-profile stopgap for GPU tasks, InstanSeg's 10-channel GPU cap and the fixed 4 CPUs for
    segmentation. Crops and configs are ready outside the repo.
-2. **Segmentation batch size.** Measure per-patch time on the cluster (`conf/base.config`: the CPU
+3. **Segmentation batch size.** Measure per-patch time on the cluster (`conf/base.config`: the CPU
    rate is a guess, the GPU rate 3× test17's 39 s) and memory over a 32-patch batch, then revisit
    the default `patches_per_task` of 32. Below ~512 patches per spec it leaves GPUs idle (16 run
    at once); `ceil(patches / 16)` would not.
 
-### 3.4 onward: learned features
+### 4.2 onward: learned features
 
 KRONOS, on the stage Nimbus and VirTues use. One interface: image and shapes in, `obs`/`obsm`
-out. Reuses 3.3's GPU sizing; weights baked into the image, as for Nimbus and VirTues. Not in
-bioconda, so expect a private image. Check weight licences first.
+out. Reuses the GPU sizing from resources by tile size; weights baked into the image, as for
+Nimbus and VirTues. Not in bioconda, so expect a private image. Check weight licences first.
 
 **VirTues follow-ups:**
 
@@ -78,7 +82,7 @@ Left from 3.0 and 3.1.
 
 ### Then: QC report overhaul
 
-The reports have one tab per step, and the slide report links its cores (CHANGELOG, Unreleased).
+The reports have one tab per step, and the slide report links its cores (4.0.0).
 Left:
 
 1. **Check the 20 MB cap on a real 68-core slide.** Images are shrunk to fit; tested only on
@@ -150,8 +154,8 @@ Downstream is untouched: core identity, `meta.slide` and `MERGE_SPATIALDATA` alr
 Two runs on the cluster, by hand. Images are 8.8 GB (mIF) to 14.7 GB (with Coreograph), too
 large for GitHub runners. Commands and what each run covers are in
 [CONTRIBUTING](docs/CONTRIBUTING.md#testing). Cell counts must stay within ±2% of the baselines
-in `tests/exemplar001.nf.test` and `tests/exemplar002.nf.test`. Nothing checks
-`use_preprocessing = false` on real data (stub only).
+in `tests/exemplar001.nf.test` and `tests/exemplar002.nf.test`; they are still 3.2.0's, to be
+refreshed in [#160]. Nothing checks `use_preprocessing = false` on real data (stub only).
 
 ## Longer term
 
@@ -168,9 +172,8 @@ Not scheduled. The marker sheet already has the columns these need (`channel_rol
    image, so no new container. `.czi` channel names are dyes, not markers: they can check the
    `filter` column, not name channels. Sheet values always win. Check Ashlar's `.czi` support on
    real files first. 1–2 weeks.
-4. **Dearray across every nuclear channel** to detect cores lost between cycles. One Coreograph
-   call per `dna` channel; each writes every core again, so disk grows with cycles. Decide first
-   what a missing core means (drop it, fewer channels, or fail): QC or control flow. 1–1.5 weeks.
+4. **Dearray across every nuclear channel** to detect cores lost between cycles: the QC half is
+   [#164]. Acting on a missing core (drop it, fewer channels, or fail) is not scheduled.
 5. **HistoQC** beside or instead of GrandQC for H&E QC: stain and brightness drift, which
    matter after mIF cycling. BSD, classical, no weights. Decide once GrandQC is seen on real data.
    First real data (test15, Zeiss, 2026-12-08): grey-cyan glass (~181,193,192 RGB) gave a 95 %
@@ -185,7 +188,7 @@ Not scheduled. The marker sheet already has the columns these need (`channel_rol
    which set the defaults. Starts from `tools/benchmark_projection.py`. 1–2 weeks.
 7. **Slide-wide Nimbus normalisation**, as an option beside the per-core default. One factor per
    channel across all cores, so a core with no positive cells is not stretched to [0, 1].
-8. **Remove `instanseg_pixel_size`** at the next major release; `pixel_size` replaces it.
+8. **Remove `instanseg_pixel_size`** in 5.0; `pixel_size` replaces it.
 9. **Segmentation benchmark follow-ups.** Nuclear smoothing (`projection_sigma: 1`) helped
    nuclei at 0.4 / 0 but is untested at the new 0.6 / -1: two settings on the cluster. A
    three-channel CPSAM input (membrane and cytoplasm split) may need retraining, per the
@@ -203,12 +206,10 @@ dearray-first happens, item 4 becomes "dearray the naive mosaic once per `dna` c
 - **An unchanged `-resume` reruns everything from `MAKE_IMAGE_PATCHES`.** Only `TO_SPATIALDATA`
   is cached (seen in the Nimbus Mac run, 2026-11-12). Suspect the in-place Zarr mutation.
   Also on the cluster (test13 07/08, 2026-11-27): the cache breaks at `SET_CHANNEL_NAMES`, same script.
+  To be confirmed with `-dump-hashes` in [#160].
 - **A spaced boolean (`--use_qc false`) is reported as a samplesheet error.** The startup check
   above catches it, but the message points at the wrong thing.
-- **`bin/project_channels.py` reads tissue polygons as full-resolution pixels.** sopa stores
-  `region_of_interest` at the coarsest pyramid level (`Scale(16)`), so its tissue mask covers
-  about 1/16 of the tissue, top left. Use `to_image_pixels` from `bin/virtues_stats.py`.
-  TMA cores are unaffected: `SET_CORE_REGION` rewrites it in image pixels.
+- **Projection reads the tissue ROI at the wrong scale** on whole slides: [#156].
 - **`QC_IMAGES` on prestitched input needs a channel named `DAPI`.** `--nuclear-pattern` is not
   exposed as a parameter.
 - **On `-resume`, a tissue rerun that finds no tissue writes no ROI**, so `SET_CORE_REGION`
@@ -224,8 +225,9 @@ dearray-first happens, item 4 becomes "dearray the naive mosaic once per `dna` c
   `params` ignores writes to set keys (Nextflow 26.04.6). Use a params file.
 - **InstanSeg on GPU is capped at 10 channels.** A stopgap (`instansegGpuMaxChannels`): sopa
   runs a whole patch at once, an A40 has 48 GB, and on CPU 37 channels at 2000 px peak near
-  70 GB. 3.3 item 1 measures GPU peaks by channels and tile area; replace the cap with a warning
-  or a patch width that fits, and size InstanSeg's GPU tasks (CPUs, host memory) from the same runs.
+  70 GB. Resources by tile size (4.1) measures GPU peaks by channels and tile area; replace the
+  cap with a warning or a patch width that fits, and size InstanSeg's GPU tasks (CPUs, host
+  memory) from the same runs.
 - **Segmentation-time area filtering is off by decision.** `min_area_pixels2 = null` means
   sopa's CLI uses 0. Filtering belongs after aggregation (Cell filtering, above). Note:
   `sopa/cli/resolve.py` takes `min_area` in µm², the segmentation CLI in px².
@@ -238,15 +240,11 @@ dearray-first happens, item 4 becomes "dearray the naive mosaic once per `dna` c
 - **Submission retries share `maxRetries` with resource retries** and run without backoff, so a
   long slurmctld outage can still stop a run. Option: `maxRetries` 4, with resource kills
   retried only up to attempt 3.
-- **Resource profiles are estimates** except `size_tiny`; rewrite from large-slide runs (`-with-tower`).
+- **Resource profiles are estimates** except `size_tiny`; automatic size tiers replace them ([#161]).
 
 ### Tooling
 
-- **Local Mac test profile for the partial path.** Ashlar, backsub, sopa, Cellpose and InstanSeg
-  run under `docker,emulate_amd64,laptop`; BaSiCPy and Coreograph do not (no AVX under
-  Rosetta). A real-data test without those two would catch tool behaviour before the cluster.
-  Use a one-patch crop of exemplar-001: stubs cover the wiring, and Cellpose-SAM takes 40 to
-  55 min per 1600 px patch under Rosetta. See [CONTRIBUTING](docs/CONTRIBUTING.md#on-the-mac).
+- **Real-data tests before the cluster**: on the Linux VM, [#160].
 - **`bin/set_channel_names.py` element selection is untested.** Make it a pure function; test it.
 - **`tests/unit/test_set_core_region_sopa.py` calls sopa's private `StainingSegmentation._run_patch`.**
   Recheck it on every sopa bump.
@@ -254,7 +252,7 @@ dearray-first happens, item 4 becomes "dearray the naive mosaic once per `dna` c
   pre-subtraction edge into QC belongs on the map.
 - **Offer upstream to sopa** (decisions.md, Segmentation): `--image-key` for staining
   segmentation, then drop `bin/segment_patches.py`; hole-aware rasterize.
-- **napari-spatialdata needs integer shape ids** (#122, upstream #404). Fix upstream (map
+- **napari-spatialdata needs integer shape ids** ([#122], upstream #404). Fix upstream (map
   index to position), or write an integer instance column next to `cell_id`.
 
 ### From 2.0
@@ -270,7 +268,6 @@ dearray-first happens, item 4 becomes "dearray the naive mosaic once per `dna` c
 - **The nf-core `BACKSUB` stub writes an empty marker sheet**: no stub run of exemplar-002.
   Candidate `nf-core modules patch`.
 - **A user table annotating a removed reserved shape is left dangling.**
-- **`QC_METRICS` repeats the image histograms per method**; once per sample would do.
 
 ### Resources and configuration
 
@@ -297,3 +294,9 @@ dearray-first happens, item 4 becomes "dearray the naive mosaic once per `dna` c
   `nf-core pipelines sync` will not bring it; port about 10 small hunks by hand. 1–2 h.
   `nf_core_version` in `.nf-core.yml` says 4.2.0 so CI lints with the tools we use locally;
   the template files are still 4.0.3's.
+
+[#122]: https://github.com/CosciaLab/histo/issues/122
+[#156]: https://github.com/CosciaLab/histo/issues/156
+[#160]: https://github.com/CosciaLab/histo/issues/160
+[#161]: https://github.com/CosciaLab/histo/issues/161
+[#164]: https://github.com/CosciaLab/histo/issues/164
