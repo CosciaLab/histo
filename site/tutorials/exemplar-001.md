@@ -113,12 +113,12 @@ background subtraction, no TMA dearray.
 
 ```bash
 nextflow run CosciaLab/histo -r v4.0.0 \
-    -profile singularity,size_small,slurm \
+    -profile singularity,slurm \
     -params-file params.yml
 ```
 
-`singularity` runs every step in its container, `size_small` sets the resources for images up to
-about 50 GB, and `slurm` sends the steps to the cluster. On the MDC cluster add `mdc`. Set up
+`singularity` runs every step in its container and `slurm` sends the steps to the cluster;
+resources are sized automatically from the images. On the MDC cluster add `mdc`. Set up
 your session first: [Running on the cluster](../getting-started/usage-guide.md#running-on-the-cluster).
 
 What runs, in order: [BaSiCPy](../modules/basicpy.md) once per cycle,

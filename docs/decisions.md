@@ -104,16 +104,23 @@ default, 2000 px, is well below sopa's 5000 to keep InstanSeg's memory down: 37 
 at 2000 px and 171 GB at 3000. See
 [usage.md](usage.md).
 
-**InstanSeg memory is computed from the patch**, not set per size profile: it grows with channels
+**InstanSeg memory is computed from the patch**, not set per size tier: it grows with channels
 times patch area. Per megapixel it is flat up to about 4 channels, then ~0.25 GB per channel: on
 one exemplar core, 2 channels peaked at 15 GB and 37 at 130 GB. See `instansegMemoryGB`.
 
-**Size profiles are one file**, `conf/sizes.config`, with its own `profiles` scope.
+**Size tiers are automatic** (#161). The pipeline sums each sample's input files at parsing and
+picks `tiny`, `small`, `medium` or `huge`; dearrayed TMA cores are `core` on every slide.
+`conf/sizes.config` keeps one readable row per process (a value per tier), each traced to a run
+or marked not measured. The user's `size_*` choice sized the per-core tasks of a TMA by the whole
+slide (test19: 30 % of reserved CPU-hours used, per-core BACKSUB asked 96 GB and peaked at 3.5 GB)
+and allowed one size per run. Per-GB formulas were more precise but harder to read and fit flat
+per-core costs badly; a static TMA/WSI split kept the user's choice. Slide-tier values were
+measured on part of a tier only, so memory and time are scaled to the tier's top and never above
+the former value; recalibrate with `tools/resource_report.py`.
 
-**Tiled segmentation is not scaled by size profile on CPU.** A task's cost follows
-`patch_width_pixel` and `patches_per_task`, not the slide. Cellpose's GPU tasks are: tiny and small
-slides ask for 1 CPU and 8 GB, an unmeasured guess until a tile-size benchmark replaces both
-(ROADMAP).
+**Tiled segmentation is not scaled by size tier on CPU.** A task's cost follows
+`patch_width_pixel` and `patches_per_task`, not the slide. Cellpose's GPU tasks ask 2 CPUs and 6 GB
+on every slide (test19: 1 CPU used, 4.1 GB peak), until a tile-size benchmark (ROADMAP).
 
 **GPU through one switch, `use_gpu`.** It sets Nextflow's `accelerator` on Cellpose and InstanSeg
 patch tasks, and `SEGMENT_PATCHES` derives the device from it, so the two cannot disagree. InstanSeg

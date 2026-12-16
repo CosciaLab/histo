@@ -8,13 +8,13 @@ sheets and settings is under [Inputs](../inputs/inputs.md).
 
 ```bash
 nextflow run CosciaLab/histo -r v4.0.0 \
-    -profile singularity,size_small,slurm \
+    -profile singularity,slurm \
     -params-file params.yml
 ```
 
 - `-r` pins the pipeline version. Always give it, so a rerun gives the same result.
-- `-profile` picks predefined settings: how software runs, how many resources each step asks for,
-  and where the steps run. See [Profiles](#profiles).
+- `-profile` picks predefined settings: how software runs and where the steps run. See
+  [Profiles](#profiles).
 - `-params-file` gives your settings. See [Parameters](../inputs/parameters.md).
 - `-resume` reuses finished steps of an earlier run. See [Resume a run](#resume-a-run).
 
@@ -43,24 +43,27 @@ to `params.yml` and remove the `#` in front of what you change. `null` there mea
 
 ## Profiles
 
-Give one profile of each kind, separated by commas: `-profile singularity,size_small,slurm`.
+Give one profile of each kind, separated by commas: `-profile singularity,slurm`.
 
 **How the software runs.** `singularity` on the cluster (`apptainer` works too); `docker` on a
 laptop. The images must be in place before the run; the pipeline downloads nothing while it runs.
 How maintainers stage them: [Fetching images](../reference/usage.md#fetching-images).
 
-**Resources.** Pick by the size of the stitched image. Only `size_tiny` is measured; the others
-are estimates and will change.
+**Resources are automatic.** You do not choose them. At the start, the pipeline adds up the size
+of each sample's image files and picks a size class for it; every step of that sample asks for
+the memory and time of that class. The log says which one, e.g.
+`K10a: inputs 107.1 GB -> size tier medium`.
 
-| Profile       | Stitched image         |
-| ------------- | ---------------------- |
-| `size_tiny`   | under ~1 GB, test data |
-| `size_small`  | up to ~50 GB           |
-| `size_medium` | ~50–200 GB             |
-| `size_huge`   | ~200 GB and up         |
+| Size class | Image files of the sample |
+| ---------- | ------------------------- |
+| `tiny`     | under 1 GB, test data     |
+| `small`    | 1–50 GB                   |
+| `medium`   | 50–200 GB                 |
+| `huge`     | 200 GB and up             |
+| `core`     | each core of a TMA        |
 
-A 16-bit image takes 2 bytes per pixel per channel: 30 000 × 20 000 px with 8 channels is about
-10 GB.
+Older commands with `size_tiny`, `size_small`, `size_medium` or `size_huge` in `-profile` still
+run; the pipeline warns that it ignores them. Remove them from your scripts.
 
 **Where the steps run.** `slurm` sends each step to the cluster's queue as its own job. Without
 it, everything runs on the machine you launched from.
@@ -94,7 +97,7 @@ mkdir -p "$TMPDIR"
 export NXF_OFFLINE=true
 
 nextflow run CosciaLab/histo -r v4.0.0 \
-    -profile singularity,size_small,slurm \
+    -profile singularity,slurm \
     -params-file params.yml
 ```
 

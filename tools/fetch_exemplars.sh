@@ -102,5 +102,5 @@ echo "wrote $dest/samplesheet_exemplar001.csv"
 echo "wrote $dest/samplesheet_exemplar002.csv"
 echo
 echo "Now, on the cluster:"
-echo "  nf-test test tests/exemplar001.nf.test --profile test_exemplar001,singularity,size_small,slurm"
-echo "  nf-test test tests/exemplar002.nf.test --profile test_exemplar002,singularity,size_small,slurm"
+echo "  nf-test test tests/exemplar001.nf.test --profile test_exemplar001,singularity,slurm"
+echo "  nf-test test tests/exemplar002.nf.test --profile test_exemplar002,singularity,slurm"

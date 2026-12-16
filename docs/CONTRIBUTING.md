@@ -124,8 +124,8 @@ bash tools/fetch_exemplars.sh
 export TMPDIR=/fast/AG_Coscia/$USER/tmp && mkdir -p "$TMPDIR"
 export NXF_TEMP="$TMPDIR" NXF_OPTS="-Djava.io.tmpdir=$TMPDIR" NXF_OFFLINE=true
 
-nf-test test tests/exemplar001.nf.test --profile test_exemplar001,singularity,size_small,slurm
-nf-test test tests/exemplar002.nf.test --profile test_exemplar002,singularity,size_small,slurm
+nf-test test tests/exemplar001.nf.test --profile test_exemplar001,singularity,slurm
+nf-test test tests/exemplar002.nf.test --profile test_exemplar002,singularity,slurm
 
 uvx --from nf-core nf-core pipelines lint --release
 ```
@@ -152,6 +152,34 @@ Assertions are properties, not checksums: channel names, TMA core count, which p
 and how often, nuclear stain chosen by `channel_role`, subtraction blocks on every core,
 background channels unchanged by subtraction, `versions.yml` complete. Cell counts must stay within ±2% of the
 baselines in the test files.
+
+## Recalibrating resources
+
+`conf/sizes.config` holds one row per process: a value per size tier (`tiny`, `small`, `medium`,
+`huge`, `core`). After a large run, check the rows against its traces:
+
+```bash
+uv run python tools/resource_report.py \
+    --trace run/outdir/pipeline_info/execution_trace_*.txt \
+    --log run/.nextflow.log --out proposed.tsv
+```
+
+`--log` reads each sample's tier and input size from the `size tier` lines the pipeline logs. For
+runs from 4.0.0 and earlier, give `--sample NAME=GB` per sample instead (raw input, decimal GB).
+
+The TSV has one row per process and tier: `n` tasks, `max_peak_gb`, `p95_cpus`, `max_runtime_h`,
+for `small` and `medium` also `peak_gb_per_input_gb` and `runtime_h_per_input_gb`, and the proposed
+`proposed_cpus`, `proposed_memory_gb`, `proposed_time_h`. Only completed tasks count;
+`PUBLISH_SPATIALDATA` and `SEGMENT_PATCHES_*` are left out. Tasks whose tag matches no sample are
+dropped with a note on stderr.
+
+The rules: memory is the peak x 1.25, scaled on `small` and `medium` to the tier's top (highest peak
+per input GB x 50 or 200 GB); CPUs are the 95th percentile used x 1.25; time is twice the longest
+runtime, scaled the same way, rounded up to 30 min, at least 1 h. `tiny` and `huge` get no proposal.
+
+Edit `conf/sizes.config` by hand. A slide-tier value is not raised above the one it replaces
+without a measurement at the tier's top half; keep thread counts tools are tuned for (Ashlar,
+`HE_REGISTER`, `BIOFORMATS2RAW`); say in the row's comment which run each value came from.
 
 ## Containers
 

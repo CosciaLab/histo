@@ -238,7 +238,18 @@ dearray-first happens, item 4 becomes "dearray the naive mosaic once per `dna` c
 - **Submission retries share `maxRetries` with resource retries** and run without backoff, so a
   long slurmctld outage can still stop a run. Option: `maxRetries` 4, with resource kills
   retried only up to attempt 3.
-- **Resource profiles are estimates** except `size_tiny`; rewrite from large-slide runs (`-with-tower`).
+- **Size tiers: what is not measured** (`conf/sizes.config` says "today" there). Benchmarks, most
+  useful first: (1) a whole slide without dearray at `medium`, BACKSUB to QC_IMAGES with nuclei,
+  both methods and projection; (2) learned features on cores and a WSI (NIMBUS, VIRTUES and its
+  histogram and statistics, WRITE_FEATURES); (3) a `huge` slide (>= 200 GB raw) end to end;
+  (4) whole-slide H&E registration with micro on a `medium` slide, with ADD_HE (the 11 GB subset
+  scaled to 50 GB needs ~90 GB, above `small`'s 48 GB); (5) ASHLAR 1.22.2 memory at `medium`.
+  Whole-slide BACKSUB and TO_SPATIALDATA above 7-11 GB are scaled from one small slide.
+- **Size tier bounds are not fitted.** 1, 50 and 200 GB are the former profiles' documented
+  bounds; refit them from traces once more slide sizes have run.
+- **Retries on out-of-memory kills are unproven on the cluster.** No HISTO trace has reached
+  attempt 2 for resources; a forced run (test24) must show it before size tiers is released.
+- **histo-dropbox: drop its `size:` key**; the profile it maps to is ignored.
 
 ### Tooling
 

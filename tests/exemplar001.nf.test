@@ -3,7 +3,7 @@
 //     export HISTO_EXEMPLARS=/fast/AG_Coscia/$USER/HISTO/exemplars
 //     bash tools/fetch_exemplars.sh
 //     nf-test test tests/exemplar001.nf.test \
-//         --profile test_exemplar001,singularity,size_small,slurm
+//         --profile test_exemplar001,singularity,slurm
 // nf-test's --profile replaces the profile directive, so repeat test_exemplar001 (or use --profile=+...).
 // Property assertions, not snapshots: Cellpose output drifts with version and hardware.
 // Both methods, cells and nuclei.

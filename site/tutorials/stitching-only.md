@@ -91,7 +91,7 @@ preprocessing_only: true
 
 ```bash
 nextflow run CosciaLab/histo -r v4.0.0 \
-    -profile singularity,size_small,slurm \
+    -profile singularity,slurm \
     -params-file params.yml
 ```
 

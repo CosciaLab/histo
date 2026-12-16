@@ -7,8 +7,8 @@ dropbox folder; results appear in your `output` folder. Images stay where they a
 
 - **Settings:** an optional `<name>_params.yml` next to the samplesheet takes this site's
   [parameters](inputs/parameters.md). Without it, the lab defaults are used.
-- **Resources:** `size:` in the params file (`tiny`, `small` or `medium`) sets how many cluster
-  resources the run gets. For larger images, ask Jose.
+- **Resources** are sized automatically from your images. A `size:` line in the params file is
+  ignored.
 - **Not accepted** in the params file, because the dropbox sets them: `input`, `outdir`, every
   path-type parameter, `custom_config_*`, and `pretrained_model`, `publish_dir_mode`, `email`,
   `email_on_fail`, `plaintext_email`, `pipelines_testdata_base_path`, `config_profile_name`,
@@ -39,7 +39,7 @@ or ask Jose.
 ## Running it yourself
 
 On the MDC cluster add `slurm,mdc` to the profiles, e.g.
-`-profile singularity,size_small,slurm,mdc`. See [Profiles](getting-started/usage-guide.md#profiles).
+`-profile singularity,slurm,mdc`. See [Profiles](getting-started/usage-guide.md#profiles).
 
 % source: docs/usage.md#profiles
 % source: conf/mdc.config
