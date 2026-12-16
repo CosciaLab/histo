@@ -1,10 +1,10 @@
 Changes in component 'nf-core/coreograph'
-'modules/nf-core/coreograph/Dockerfile' is unchanged
 'modules/nf-core/coreograph/meta.yml' is unchanged
+'modules/nf-core/coreograph/Dockerfile' is unchanged
 Changes in 'coreograph/main.nf':
 --- modules/nf-core/coreograph/main.nf
 +++ modules/nf-core/coreograph/main.nf
-@@ -2,17 +2,18 @@
+@@ -2,17 +2,19 @@
      tag "$meta.id"
      label 'process_single'
  
@@ -12,7 +12,9 @@ Changes in 'coreograph/main.nf':
 +    container "docker.io/labsyspharm/unetcoreograph:2.4.6"
  
      input:
-     tuple val(meta), path(image)
+-    tuple val(meta), path(image)
++    // PATCH: a subdirectory, so an all-digit id's 12.ome.tif is neither overwritten by core 12 nor renamed.
++    tuple val(meta), path(image, stageAs: 'input/*')
  
      output:
 -    tuple val(meta), path("*[0-9]*.tif")     , emit: cores
@@ -29,7 +31,7 @@ Changes in 'coreograph/main.nf':
      // WARN: Version information not provided by tool on CLI. Please update this string when bumping container versions.
  
      when:
-@@ -20,6 +21,7 @@
+@@ -20,6 +22,7 @@
  
      script:
      def args    = task.ext.args ?: ''
@@ -37,7 +39,7 @@ Changes in 'coreograph/main.nf':
  
      """
      export MPLCONFIGDIR=\$PWD
-@@ -28,14 +30,60 @@
+@@ -28,14 +31,62 @@
          --imagePath ${image} \\
          --outputPath . \\
          $args
@@ -59,8 +61,8 @@ Changes in 'coreograph/main.nf':
 +    # \${f#*.} keeps whatever extension chain followed, so this survives the
 +    # change rather than silently renaming nothing.
 +    #
-+    # The purely-numeric test matters: the staged input is also a .tif containing
-+    # digits, and the glob would otherwise rename it.
++    # The purely-numeric test skips TMA_MAP.tif and Coremask.tif. The input is
++    # staged under input/, out of this glob's reach.
 +    for f in *.tif; do
 +        [ -e "\$f" ] || continue
 +        n=\${f%%.*}
@@ -87,16 +89,18 @@ Changes in 'coreograph/main.nf':
 +    def prefix = task.ext.prefix ?: "${meta.id}"
      """
 -    touch 1.tif
-+    # Matches 2.4.6, which writes .ome.tif. 2.2.9 wrote .tif; the rename in the
-+    # script block handles both, and the output globs accept either.
++    # Mirrors 2.4.6 exactly, including its inconsistency: cores are written as
++    # .ome.tif but masks as plain .tif. 2.2.9 wrote cores as .tif. The rename in
++    # the script block is extension-agnostic and the globs accept either, but the
++    # stub should reflect what the tool really does.
 +    touch ${prefix}_core001.ome.tif
 +    touch ${prefix}_core002.ome.tif
      mkdir -p masks
 -    touch masks/1_mask.tif
 -    touch TMA_MAP.tif
 -    touch centroidsY-X.txt
-+    touch masks/${prefix}_core001_mask.ome.tif
-+    touch masks/${prefix}_core002_mask.ome.tif
++    touch masks/${prefix}_core001_mask.tif
++    touch masks/${prefix}_core002_mask.tif
 +    touch ${prefix}_tma_map.tif
 +    touch ${prefix}_coremask.tif
 +    touch ${prefix}_centroids.txt

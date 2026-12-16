@@ -282,7 +282,7 @@ nextflow_workflow {
         }
     }
 
-    test("two slides each get their own sweep; a dotted slide id survives") {
+    test("two slides each get their own sweep; dotted and all-digit slide ids survive") {
 
         when {
             params {
@@ -295,13 +295,13 @@ nextflow_workflow {
                 """
                 input[0] = Channel.of(
                     [
-                        [ id: 'slideA', cycle_number: 1 ],
+                        [ id: '12', cycle_number: 1 ],
                         file("\${projectDir}/tests/stub_data/cycle01.ome.tiff", checkIfExists: true),
                         [],
                         []
                     ],
                     [
-                        [ id: 'slideA', cycle_number: 2 ],
+                        [ id: '12', cycle_number: 2 ],
                         file("\${projectDir}/tests/stub_data/cycle02.ome.tiff", checkIfExists: true),
                         [],
                         []
@@ -321,7 +321,7 @@ nextflow_workflow {
                 )
                 input[1] = Channel.of(
                     [
-                        [ id: 'slideA' ],
+                        [ id: '12' ],
                         file("\${projectDir}/tests/stub_data/markers.csv", checkIfExists: true)
                     ],
                     [
@@ -336,15 +336,24 @@ nextflow_workflow {
         then {
             def ran = workflow.trace.succeeded().collect { it.name }
             def metas = workflow.out.images.collect { it[0] }
+            // COREOGRAPH work dirs, from the trace hash; the stub does not run the script, so check staging.
+            def rows = new File("$metaDir/trace.csv").readLines()*.split('\t')
+            def col = { name -> rows[0].findIndexOf { it == name } }
+            def dearrayDirs = rows.tail().findAll { it[col('name')] ==~ /.*:COREOGRAPH \(.*\)/ }.collect { r ->
+                def hash = r[col('hash')].split('/')
+                new File("$workDir/${hash[0]}").listFiles().find { it.name.startsWith(hash[1]) }
+            }
 
             assertAll(
                 { assert workflow.success },
+                // Under input/, so core 12's 12.ome.tif can neither overwrite nor be confused with slide 12.
+                { assert dearrayDirs.collectMany { (new File(it, 'input').list() ?: []) as List }.sort() == ['12.ome.tif', 'slide.B.ome.tif'] },
                 // Five factors per slide, one choice per slide; groups must not mix slides.
                 { assert ran.count { it.contains('COREOGRAPH_DETECT') } == 10 },
                 { assert ran.count { it.contains('COREOGRAPH_SELECT') } == 2 },
                 { assert ran.count { it ==~ /.*:COREOGRAPH \(.*\)/ } == 2 },
                 { assert metas.collect { it.id }.sort() == [
-                    'slide.B_core001', 'slide.B_core002', 'slideA_core001', 'slideA_core002',
+                    '12_core001', '12_core002', 'slide.B_core001', 'slide.B_core002',
                 ] },
                 { assert metas.every { it.id.startsWith(it.slide + '_core') } },
                 { assert workflow.out.regions.collect { it[0].id }.sort() == metas.collect { it.id }.sort() }

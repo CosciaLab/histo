@@ -209,7 +209,6 @@ dearray-first happens, item 4 becomes "dearray the naive mosaic once per `dna` c
   To be confirmed with `-dump-hashes` in [#160].
 - **A spaced boolean (`--use_qc false`) is reported as a samplesheet error.** The startup check
   above catches it, but the message points at the wrong thing.
-- **Projection reads the tissue ROI at the wrong scale** on whole slides: [#156].
 - **`QC_IMAGES` on prestitched input needs a channel named `DAPI`.** `--nuclear-pattern` is not
   exposed as a parameter.
 - **On `-resume`, a tissue rerun that finds no tissue writes no ROI**, so `SET_CORE_REGION`
@@ -296,7 +295,6 @@ dearray-first happens, item 4 becomes "dearray the naive mosaic once per `dna` c
   the template files are still 4.0.3's.
 
 [#122]: https://github.com/CosciaLab/histo/issues/122
-[#156]: https://github.com/CosciaLab/histo/issues/156
 [#160]: https://github.com/CosciaLab/histo/issues/160
 [#161]: https://github.com/CosciaLab/histo/issues/161
 [#164]: https://github.com/CosciaLab/histo/issues/164
