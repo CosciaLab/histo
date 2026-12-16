@@ -66,8 +66,8 @@ show that.
     step highlighted;
   - lay out title, goal and caption around any matplotlib panels;
   - save a PNG (about 1600 px wide, under about 500 KB) with no metadata.
-- **Hosting:** an orphan branch `pr-figures`, path `<branch-name>/` holding `NN-<what>.png` and
-  `make_figures.py`.
+- **Hosting:** a GitHub PR artifact (`gh pr-artifact publish`): `report.md` with the captions, run commands
+  and `make_figures.py`, and the PNGs attached.
 - **Rule:** one line in `docs/CONTRIBUTING.md` (PR section) and in the subagent rules, pointing
   at the skill.
 - **First use: PR #167 (projection tissue ROI).**

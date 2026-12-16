@@ -87,17 +87,13 @@ PYTHONPATH=<repo>/tools apptainer exec <sopa image> python make_figures.py
 
 ## Publish
 
-PNGs and scripts live on the orphan `pr-figures` branch, under `<branch-name>/`.
+Figures go on the PR as a GitHub PR artifact (`gh pr-artifact`, preview), not in the repo.
 
-1. `git fetch origin pr-figures && git worktree add ../histo-pr-figures pr-figures`.
-   If `origin/pr-figures` does not exist yet, create it:
-   `git worktree add --detach ../histo-pr-figures && cd ../histo-pr-figures && git switch --orphan pr-figures`,
-   add a one-line README, commit, and `git push -u origin pr-figures`.
-2. Copy `make_figures.py` and the PNGs into `../histo-pr-figures/<branch-name>/`.
-3. Commit and push `pr-figures`. Push only `pr-figures` (and your PR branch); never dev or main.
-4. `<sha>` is `git -C ../histo-pr-figures rev-parse HEAD`, after the push. Embed in the PR
-   description, with the run command under each figure:
-   `![caption](https://raw.githubusercontent.com/CosciaLab/histo/<sha>/<branch-name>/NN-<what>.png)`
-5. `-f body=` replaces the whole body: first fetch it with
-   `gh api repos/CosciaLab/histo/pulls/<n> --jq .body`, append the Figures section, then
-   `gh api -X PATCH repos/CosciaLab/histo/pulls/<n> -f body=...`. `gh pr edit` fails on this repo.
+1. Next to the PNGs, write `report.md`. Put one heading per figure, then `![<short caption>](./NN-<what>.png)` and
+   the full caption. Add any failing run's error line, the exact run commands, and `make_figures.py` as a code block.
+2. From that directory:
+   `gh pr-artifact publish <PR URL> --name "Figures" --body-file report.md --attach NN-a.png --attach NN-b.png`.
+   Republishing under the same name adds a version. Each version is tied to the PR head; `--commit <oid>` pins it.
+3. Check it with `gh pr-artifact list <n>` and `gh pr-artifact view <n> <number>`. The image links should now be
+   `user-attachments` URLs.
+4. Leave the PR body alone, unless asked to add a pointer to the artifact.
