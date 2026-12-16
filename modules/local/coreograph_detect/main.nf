@@ -14,9 +14,6 @@ process COREOGRAPH_DETECT {
     tuple val(meta), path("*_k*_coremask.tif"), path("*_k*_centroids.txt"), emit: labels
     tuple val("${task.process}"), val('coreograph'), val("2.4.6"), topic: versions, emit: versions_coreograph
 
-    when:
-    task.ext.when == null || task.ext.when
-
     script:
     def args   = task.ext.args ?: ''
     def prefix = task.ext.prefix ?: "${meta.id}"

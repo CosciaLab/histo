@@ -13,9 +13,6 @@ process COREOGRAPH_SELECT {
     tuple val(meta), path("*_sweep.tsv"), path("*_sweep_overlays.png"), emit: report
     tuple val("${task.process}"), val('coreograph'), val("2.4.6"), topic: versions, emit: versions_coreograph
 
-    when:
-    task.ext.when == null || task.ext.when
-
     script:
     def prefix = task.ext.prefix ?: "${meta.id}"
     """

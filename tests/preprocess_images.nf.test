@@ -1,5 +1,4 @@
 // Channel wiring of the preprocessing half under -stub; nothing here checks image quality.
-// -profile laptop is required: it puts tests/stub_bin on PATH for the eval() version shims.
 
 nextflow_workflow {
 

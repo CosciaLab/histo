@@ -15,7 +15,7 @@ process VIRTUES_HISTOGRAM {
     path "versions.yml"
 
     script:
-    def channels = spec.channels.collect { "${it[0]}:${it[1]}" }.join(',')
+    def channels = spec.channels.collect { ch -> "${ch[0]}:${ch[1]}" }.join(',')
     """
     virtues_stats.py histogram \\
         --sdata ${sdata_path} \\

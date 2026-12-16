@@ -1,5 +1,4 @@
 // preprocessing_only end to end under -stub: preprocessing runs, nothing after it does.
-// -profile laptop puts tests/stub_bin on PATH for the ashlar eval() version shim.
 
 nextflow_pipeline {
 

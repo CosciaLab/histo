@@ -16,6 +16,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `custom_config_version` are kept but do nothing; pass site settings with `-c` (#154).
 - `HE_REGISTER` warns when it falls back to the placement, saying whether it was killed after its
   retries or exited unexpectedly (likely a bug) (#158).
+- `-profile test` uses the shipped Cellpose defaults (#162).
+- Nextflow >= 26.04.6 (the cluster's version) is required, up from 25.10.4. CI runs stub and
+  validation tests on it, without containers; the edge-release job is dropped (#162).
+
+### Removed
+
+- `tests/stub_bin` and the `laptop` profile's `beforeScript` (#162).
 
 ### Fixed
 

@@ -23,7 +23,7 @@ def stringifyValueForCli(value) {
         return "{" + value.collect { k, v -> "'${k}': ${stringifyValueForCli(v)}" }.join(", ") + "}"
     }
     if (value instanceof List) {
-        return "[" + value.collect { stringifyValueForCli(it) }.join(", ") + "]"
+        return "[" + value.collect { item -> stringifyValueForCli(item) }.join(", ") + "]"
     }
     if (value instanceof String) {
         return "'${value}'"
@@ -50,7 +50,7 @@ def extractSubArgs(Map args, String group) {
             patch_overlap_pixel: args.patch_overlap_pixel,
         ]
     } else {
-        exit 1, "Unknown argument group: ${group}"
+        error("Unknown argument group: ${group}")
     }
 }
 
@@ -141,15 +141,15 @@ def getChannels(channels, Boolean allow_null = false) {
         if (allow_null) {
             return null
         }
-        exit 1, "cellpose_channels is required but was not set."
+        error("cellpose_channels is required but was not set.")
     }
 
     if (!(channels instanceof CharSequence) && !(channels instanceof Number)) {
-        exit 1, "The channels parameter must be channel names separated by space, comma or " +
-            "pipe characters, or a single channel number. Got a ${channels.getClass().simpleName}: ${channels}"
+        error("The channels parameter must be channel names separated by space, comma or " +
+            "pipe characters, or a single channel number. Got a ${channels.getClass().simpleName}: ${channels}")
     }
 
-    return channels.toString().split(/[ ,|]+/).findAll { it }
+    return channels.toString().split(/[ ,|]+/).findAll { name -> name }
 }
 
 // µm per pixel from pixel_size, or its deprecated alias instanseg_pixel_size; params cannot be
@@ -222,22 +222,22 @@ def instansegGpuMaxChannels() {
 // when segmenting cells. Autofluorescence and blank channels are left out.
 def defaultInstansegChannels(List rows, String target) {
     def roles = target == 'nuclei' ? ['dna'] : ['dna', 'marker']
-    return rows.findAll { it.channel_role in roles }.collect { it.marker_name }
+    return rows.findAll { row -> row.channel_role in roles }.collect { row -> row.marker_name }
 }
 
 // Marker names Nimbus scores when nimbus_channels is unset: the marker channels only.
 def defaultNimbusChannels(List rows) {
-    return rows.findAll { it.channel_role == 'marker' }.collect { it.marker_name }
+    return rows.findAll { row -> row.channel_role == 'marker' }.collect { row -> row.marker_name }
 }
 
 // [marker_name, uniprot_id] of each row VirTues embeds, in sheet order.
 def virtuesChannels(List rows) {
-    return rows.findAll { it.uniprot_id }.collect { [it.marker_name, it.uniprot_id] }
+    return rows.findAll { row -> row.uniprot_id }.collect { row -> [row.marker_name, row.uniprot_id] }
 }
 
 // Marker names VirTues leaves out: the rows without a uniprot_id.
 def virtuesUnembedded(List rows) {
-    return rows.findAll { !it.uniprot_id }.collect { it.marker_name }
+    return rows.findAll { row -> !row.uniprot_id }.collect { row -> row.marker_name }
 }
 
 // One spec per learned-features model.
