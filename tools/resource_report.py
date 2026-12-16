@@ -24,7 +24,7 @@ from pathlib import Path
 
 SECONDS = {"d": 86400, "h": 3600, "m": 60, "s": 1, "ms": 0.001}
 # Nextflow reports memory in 1024 units.
-GIB = {"B": 1 / 1024**3, "KB": 1 / 1024**2, "MB": 1 / 1024, "GB": 1, "TB": 1024}
+GIB = {"B": 1 / 1024**3, "KB": 1 / 1024**2, "MB": 1 / 1024, "GB": 1, "TB": 1024, "PB": 1024**2, "EB": 1024**3}
 # Upper bounds in decimal GB; must match sizeTierBounds() in modules/local/utils.nf.
 TIER_BOUNDS = {"tiny": 1, "small": 50, "medium": 200}
 # Slide tiers whose proposals are scaled to the tier's top; tiny and huge keep today's values.
@@ -79,8 +79,10 @@ def round_up(x: float, step: float) -> float:
 
 
 def sample_of(tag: str, samples: list[str]) -> str | None:
-    """The longest sample name that prefixes the task tag, so K10a_Subset1 wins over K10a."""
-    matches = [s for s in samples if tag.startswith(s)]
+    """The longest sample name that prefixes the task tag, so K10a_Subset1 wins over K10a.
+    The name must end the tag or be followed by a separator the pipeline's tags use ('_', ':', ' '),
+    so TMA1 does not claim TMA10_core001."""
+    matches = [s for s in samples if tag == s or (tag.startswith(s) and tag[len(s)] in "_: ")]
     return max(matches, key=len) if matches else None
 
 

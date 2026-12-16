@@ -44,6 +44,7 @@ def test_parsers():
     assert parse_memory("3.5 GB") == 3.5
     assert parse_memory("512 MB") == 0.5
     assert parse_memory("-") is None
+    assert parse_memory("1 PB") == 1024**2
 
 
 def test_core_memory_is_peak_plus_quarter(tmp_path):
@@ -112,6 +113,32 @@ def test_failed_and_publish_are_left_out(tmp_path):
 def test_sample_of_prefers_longest():
     assert sample_of("K10a_Subset1_cycle2", ["K10a", "K10a_Subset1"]) == "K10a_Subset1"
     assert sample_of("other", ["K10a"]) is None
+
+
+def test_sample_of_needs_a_boundary():
+    # TMA1 must not claim TMA10's tasks.
+    assert sample_of("TMA10_core001", ["TMA1"]) is None
+    assert sample_of("TMA10_core001", ["TMA1", "TMA10"]) == "TMA10"
+    assert sample_of("TMA1", ["TMA1"]) == "TMA1"
+    # Method and sweep tags: QC on a method, COREOGRAPH_DETECT per factor.
+    assert sample_of("TMA1:instanseg", ["TMA1"]) == "TMA1"
+    assert sample_of("TMA1 k=3", ["TMA1"]) == "TMA1"
+
+
+def test_slide_memory_uses_highest_peak_per_input_gb(tmp_path):
+    trace = write_trace(
+        tmp_path,
+        [
+            # 8 GB on 40 GB is 0.2 GB per GB; 3 GB on 10 GB is 0.3, the highest, though its peak is lower.
+            ("BACKSUB", "BIG", "COMPLETED", "100%", "8 GB", "2m"),
+            ("BACKSUB", "SMALL", "COMPLETED", "100%", "3 GB", "2m"),
+        ],
+    )
+    r = row(report([trace], {"BIG": 40, "SMALL": 10}), "BACKSUB", "small")
+    assert r["max_peak_gb"] == 8
+    assert r["peak_gb_per_input_gb"] == pytest.approx(0.3)
+    # 0.3 x 50 x 1.25 = 18.75
+    assert r["proposed_memory_gb"] == 19
 
 
 def test_tier_of_core_tag():
