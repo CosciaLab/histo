@@ -137,7 +137,7 @@ keeps going when you log out:
 cd /path/to/my/working/folder
 tmux new -s histo
 nextflow run CosciaLab/histo -r v4.0.0 \
-    -profile singularity,size_small,slurm \
+    -profile singularity,slurm \
     -params-file params.yml
 ```
 
@@ -145,8 +145,8 @@ What each part means:
 
 - `nextflow run CosciaLab/histo`: run this pipeline.
 - `-r v4.0.0`: this version of it, so a rerun next year gives the same result.
-- `-profile singularity,size_small,slurm`: run the software in Singularity containers, ask for
-  resources sized for images up to about 50 GB, and send each step to the cluster's queue. See
+- `-profile singularity,slurm`: run the software in Singularity containers and send each step to
+  the cluster's queue. Resources are sized automatically from your images. See
   [Profiles](usage-guide.md#profiles); at the MDC add `mdc`.
 - `-params-file params.yml`: your settings from step 5.
 

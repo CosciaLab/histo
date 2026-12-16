@@ -8,9 +8,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - PR figures skill and helpers (`tools/pr_figures/`): captioned, downsampled figures for image-related PRs.
+- Automatic size tiers (#161): each sample's resources come from its input size (its IF cycle
+  files, or the pre-stitched `data_path`): `tiny` < 1 GB, `small` < 50 GB, `medium` < 200 GB,
+  else `huge`; every dearrayed TMA core is `core`. The log names each sample's tier, e.g.
+  `K10a: inputs 107.1 GB -> size tier medium`. An unreadable size gives `huge` and a warning.
+- `tools/resource_report.py`: proposed requests per process and tier from a run's traces, for
+  recalibrating `conf/sizes.config` (docs/CONTRIBUTING.md).
 
 ### Changed
 
+- Requests are per process and tier in `conf/sizes.config`, from test19-23 traces: most core and
+  `small` steps ask for far less (per-core `BACKSUB` 5 GB, was 48 under `size_small` and 96 under
+  `size_medium`); unmeasured steps keep their former values. Steps of an H&E file and the reports
+  have fixed values.
+- `-resume` from a 4.0.0 run reruns every task once: each sample's metadata now carries its tier.
+- GPU Cellpose tasks ask for 2 CPUs and 6 GB on every image size (were 1-2 CPUs and 8-16 GB).
+- `maxRetries` is 2 on every tier; the third try under `size_huge` is gone.
+- A TMA sweep or background subtraction whose marker sheet does not match its image stops the
+  run, instead of dropping the sample.
 - Docs: shapes do not open in napari-spatialdata ≤ 0.7.4 (string cell ids); workaround given (#122).
 - No nf-core institutional config is fetched at launch. `custom_config_base` and
   `custom_config_version` are kept but do nothing; pass site settings with `-c` (#154).
@@ -19,6 +34,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `-profile test` uses the shipped Cellpose defaults (#162).
 - Nextflow >= 26.04.6 (the cluster's version) is required, up from 25.10.4. CI runs stub and
   validation tests on it, without containers; the edge-release job is dropped (#162).
+
+### Deprecated
+
+- `-profile size_tiny|size_small|size_medium|size_huge` are ignored, with a warning; they will be
+  removed in the next minor release. Drop them from launch scripts.
 
 ### Removed
 

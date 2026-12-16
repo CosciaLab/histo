@@ -3,7 +3,7 @@
 //     export HISTO_EXEMPLARS=/fast/AG_Coscia/$USER/HISTO/exemplars
 //     bash tools/fetch_exemplars.sh
 //     nf-test test tests/exemplar002.nf.test \
-//         --profile test_exemplar002,singularity,size_small,slurm
+//         --profile test_exemplar002,singularity,slurm
 // Repeat test_exemplar002 in --profile: nf-test's --profile replaces the directive.
 // Cycle 1 (autofluorescence) is subtracted from cycles 2 and 3, then dropped by remove: 12 channels become 9.
 // InstanSeg only, cells and nuclei.

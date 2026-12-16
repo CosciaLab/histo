@@ -89,6 +89,8 @@ lint:
     - tests/he_samplesheet.nf.test
     - tests/last_dna_channel.nf.test
     - tests/patch_batches.nf.test
+    - tests/size_tier.nf.test
+    - tests/legacy_size_profile.nf.test
 
   # The nf-core/configs include fetched a remote config at launch; images and configs must be
   # pre-staged (CLAUDE.md section 5), and conf/mdc.config covers our institution. The

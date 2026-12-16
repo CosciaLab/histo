@@ -4,11 +4,12 @@
 
 ```bash
 nextflow run CosciaLab/histo -r v4.0.0 \
-    -profile singularity,size_small,slurm \
+    -profile singularity,slurm \
     -params-file params.yml
 ```
 
-Give a container engine, a size and, on the cluster, `slurm` (plus `mdc` at the MDC).
+Give a container engine and, on the cluster, `slurm` (plus `mdc` at the MDC). Resources are sized
+automatically from each sample's input size ([Profiles](#profiles)).
 
 Parameters go in `-params-file`, never in `-c`. Custom config files can set anything **except**
 parameters.
@@ -260,19 +261,25 @@ as `<image>_projected`, to view with the cell boundaries. How the defaults were 
 
 ## Profiles
 
-**Size** — pick by stitched image size. Only `size_tiny` is derived from measurement; the rest are
-estimates and will change.
+**Size** is automatic. At the start of a run the pipeline sums each sample's input files (its IF
+cycle files, or the pre-stitched `data_path`) and picks a tier, which sizes every task of that
+sample. The log has one line per sample, e.g. `K10a: inputs 107.1 GB -> size tier medium`.
 
-| Profile       | For                    |
-| ------------- | ---------------------- |
-| `size_tiny`   | under ~1 GB, test data |
-| `size_small`  | up to ~50 GB           |
-| `size_medium` | ~50–200 GB             |
-| `size_huge`   | ~200 GB and up         |
+| Tier     | Input size               |
+| -------- | ------------------------ |
+| `tiny`   | under 1 GB, test data    |
+| `small`  | 1–50 GB                  |
+| `medium` | 50–200 GB                |
+| `huge`   | 200 GB and up            |
+| `core`   | every dearrayed TMA core |
 
-Always pass one. Without it, tasks fall back to generic sizes: Ashlar, for one, gets 1 CPU and
-6 GB, so it stitches on one core. Segmentation tasks are sized by their patch batch, not by
-the profile.
+GB are decimal (10⁹ bytes); raw cycle files run about 0.9× the stitched image. Per-core steps of a
+TMA use `core` on every slide; steps not measured on cores use the slide's tier. An input whose
+size cannot be read gets `huge`, with a warning. Segmentation tasks are sized by their patch batch,
+not by the tier. The values and what they were measured on are in `conf/sizes.config`.
+
+The `size_tiny`, `size_small`, `size_medium` and `size_huge` profiles of 4.0.0 are ignored (with a
+warning) and will be removed in the next minor release.
 
 **Executor** — `slurm`, or omit for local execution. Without it every task runs on the machine you
 launched from.
@@ -317,7 +324,7 @@ mkdir -p "$TMPDIR"
 # No network at launch: Nextflow downloads no plugins, so nf-schema must be fetched beforehand.
 export NXF_OFFLINE=true
 
-nextflow run /path/to/histo -profile singularity,size_small,slurm -params-file params.yml -resume
+nextflow run /path/to/histo -profile singularity,slurm -params-file params.yml -resume
 ```
 
 All three temp variables are needed for different consumers: `TMPDIR` for tools inside
@@ -335,12 +342,15 @@ a queue wait:
 nextflow run /path/to/histo -profile laptop -stub -params-file params.yml
 ```
 
-**Retries.** A task killed for memory or time runs again, up to twice (three times under
-`size_huge`), with its memory and time multiplied by the attempt, up to the `slurm` profile's cap
-(172 GB). A failed `sbatch` is retried in a fresh work directory; the original job may still run,
-so check `squeue` for a duplicate. "Retrying" lines in the log are not a failure.
+**Retries.** A task killed for memory or time runs again, up to twice, with its memory and time
+multiplied by the attempt, up to the `slurm` profile's cap (172 GB). A failed `sbatch` is retried
+in a fresh work directory; the original job may still run, so check `squeue` for a duplicate.
+"Retrying" lines in the log are not a failure.
 
 ### `-resume` and the store
+
+A run from before automatic size tiers (4.0.0 and earlier) cannot be resumed task by task: every
+sample now carries its tier, so `-resume` reruns everything once.
 
 Tasks that write a sample's store in place (e.g. `WRITE_SEGMENTATIONS`) are cached like any
 other. After a later run has changed the store, `-resume` back to earlier parameters reuses those
@@ -353,9 +363,8 @@ run keeps its `he` when resumed without `use_he`. Rerun those samples without `-
 `use_gpu: true` gives each Cellpose and InstanSeg segmentation task, and each Nimbus and VirTues task, one GPU.
 With `-profile …,slurm,mdc` that is an A40 (`--gres=gpu:a40:1`): every A40 node has Ceph, and the
 sopa image cannot run on the V100s. At most 16 segmentation tasks per method run at once. Cellpose tasks get
-1 CPU and 8 GB on `size_tiny` and `size_small`, else 2 CPUs and 16 GB; InstanSeg tasks keep their
-CPU sizing. A task fails if CUDA is not usable in it, rather than running on CPU. Not on the Mac:
-Docker there has no GPU.
+2 CPUs and 6 GB (measured: 1 CPU, 4.1 GB); InstanSeg tasks keep their CPU sizing. A task fails if
+CUDA is not usable in it, rather than running on CPU. Not on the Mac: Docker there has no GPU.
 
 InstanSeg on GPU takes at most 10 channels, until its GPU memory is measured
 ([ROADMAP](https://github.com/CosciaLab/histo/blob/dev/ROADMAP.md)). A run with more, named in `instanseg_channels` or taken from a marker
@@ -438,11 +447,12 @@ the mIF and adds it to the store as image `he`, on the mIF pixel grid. Output is
 - A core whose box maps outside the H&E gets a one-pixel crop (`"outside_he": true` in
   `crop.json`), a failed registration and a white `he`: the placement is wrong, or that core is not
   on the H&E. There is no manual placement override; judge an ambiguous placement by its picture.
-- `HE_REGISTER` resources follow the `size_*` profile, for a TMA core or a whole slide. Measured: a
-  TMA core about 1.5 min and 5 GB; a 4.5 × 5 mm whole-slide subset with micro about 14 min and
-  16 GB. `size_huge` asks 256 GB for a whole slide, above the `slurm` profile's 172 GB cap, so a
-  large slide may fall back to the placement unless you raise the memory in a `-c` config for a
-  large-memory partition.
+- `HE_REGISTER` resources follow the size tier: `core` for a TMA core, the slide's tier for a whole
+  slide. Measured: a TMA core about 1.5 min and 5 GB; a 4.5 × 5 mm whole-slide subset with micro
+  about 16 min and 16 GB, which scaled to 50 GB would need about 90 GB, above the `small` tier's
+  48 GB, so a 30–50 GB slide may take one retry. `huge` asks 256 GB for a whole slide, above the
+  `slurm` profile's 172 GB cap, so a large slide may fall back to the placement unless you raise
+  the memory in a `-c` config for a large-memory partition.
 - `HE_WARP` needs scratch disk for about twice the `he` element: level 0 of a whole slide's `he` is
   about 100 GB uncompressed. Mind the quota of the work directory.
 - QC only reports: GrandQC artefacts and registration indicators never stop a run. Only landmarks

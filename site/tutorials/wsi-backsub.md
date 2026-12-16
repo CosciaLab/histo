@@ -101,12 +101,12 @@ cellpose_channels: "CD45 DNA_1"
 
 ```bash
 nextflow run CosciaLab/histo -r v4.0.0 \
-    -profile singularity,size_medium,slurm \
+    -profile singularity,slurm \
     -params-file params.yml
 ```
 
-`size_medium` covers stitched images of about 50 to 200 GB; this one is about 72 GB at 16 bit.
-See [Profiles](../getting-started/usage-guide.md#profiles).
+Its resources are sized automatically: this slide is about 72 GB at 16 bit, so the log says
+`size tier medium`. See [Profiles](../getting-started/usage-guide.md#profiles).
 
 What runs: [BaSiCPy](../modules/basicpy.md) per cycle, [Ashlar](../modules/ashlar.md),
 [backsub](../modules/backsub.md), then the [SpatialData store](../modules/spatialdata.md),

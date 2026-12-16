@@ -36,10 +36,10 @@ workflow PREPROCESS_IMAGES {
     ch_corrected = ch_computed.mix(ch_illumination.supplied)
 
     // Stitching. The cycle_number sort keeps images and profiles in matching order for Ashlar.
-    // [meta, images, dfps, ffps], one entry per cycle in each list.
+    // [meta, images, dfps, ffps], one entry per cycle in each list. size_tier is per sample, so it survives.
     ch_cycles_sorted = ch_corrected
         .map { meta, image_tiles, dfp, ffp ->
-            [meta.subMap('id'), [meta.cycle_number, image_tiles, dfp, ffp]]
+            [meta.subMap('id', 'size_tier'), [meta.cycle_number, image_tiles, dfp, ffp]]
         }
         .groupTuple(sort: { a, b -> a[0] <=> b[0] })
         .map { meta, cycles -> [meta] + cycles.collect { cycle -> cycle[1..-1] }.transpose() }
@@ -67,8 +67,9 @@ workflow PREPROCESS_IMAGES {
         ch_to_dearray = ASHLAR.out.tif
         if (!params.coreograph_args) {
             // Each slide is dearrayed on its sheet's first dna channel; conf/modules.config reads it.
+            // failOnMismatch: a slide whose meta no longer matches its sheet's stops the run instead of vanishing.
             ch_sweep = ASHLAR.out.tif
-                .join(ch_markersheet.map { meta, sheet -> [meta.subMap('id'), dearrayChannel(sheet.splitCsv(header: true))] })
+                .join(ch_markersheet.map { meta, sheet -> [meta.subMap('id', 'size_tier'), dearrayChannel(sheet.splitCsv(header: true))] }, failOnMismatch: true)
                 .map { meta, image, dna -> [meta + [dearray_channel: dna], image] }
             COREOGRAPH_DETECT(ch_sweep.combine(channel.fromList(sweep_factors)))
             // size: releases each slide as soon as its own factors finish.
@@ -151,7 +152,8 @@ workflow PREPROCESS_IMAGES {
                         "was lost during an `nf-core modules update`, this is what it looks like."
                     )
                 }
-                [meta + [id: core_id, slide: meta.id], core]
+                // A core is sized by the core tier, not its slide's; the slide's is kept for unmeasured processes.
+                [meta + [id: core_id, slide: meta.id, size_tier: 'core', slide_size_tier: meta.size_tier], core]
             }
 
         // Each core inherits its slide's sheet, re-keyed to core meta. combine(by: 0), not
@@ -179,8 +181,9 @@ workflow PREPROCESS_IMAGES {
 
     // Background subtraction. The sheet is passed as written; backsub keeps unknown columns.
     if (params.use_backsub) {
+        // 1:1 by construction; failOnMismatch: a sample whose sheet meta differs stops the run instead of vanishing.
         ch_dearrayed
-            .join(ch_dearrayed_markers)
+            .join(ch_dearrayed_markers, failOnMismatch: true)
             .multiMap { meta, image, markers ->
                 image: [meta, image]
                 markers: [meta, markers]

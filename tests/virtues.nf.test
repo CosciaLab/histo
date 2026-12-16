@@ -143,6 +143,8 @@ nextflow_pipeline {
                 { assert names("VIRTUES_STATS").size() == 1 },
                 { assert names("VIRTUES (").size() == 2 },
                 { assert names("WRITE_FEATURES").size() == 2 },
+                // VIRTUES has no core row: cores take their slide's tiny row (15 min), not the label's 20 h.
+                { assert new File("$metaDir/trace.csv").readLines().findAll { it.contains(':VIRTUES (') }.every { it.split('\t').contains('15m') } },
                 { assert new File("$outputDir/learned_features/testslide_virtues_stats.json").exists() },
                 // One provenance file per core, not one overwritten by the other.
                 { assert new File("$outputDir/learned_features/testslide_core001_virtues.json").exists() },

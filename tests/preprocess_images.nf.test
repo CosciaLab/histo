@@ -42,8 +42,15 @@ nextflow_workflow {
         }
 
         then {
+            def rows = new File("$metaDir/trace.csv").readLines()*.split('\t')
+            def col = { name -> rows[0].findIndexOf { it == name } }
+            def basicpy = rows.tail().findAll { it[col('name')].contains('BASICPY') }
+
             assertAll(
                 { assert workflow.success },
+                // These metas carry no size_tier: requests fall back to huge (8 CPUs, 64 GB, 12 h, capped by
+                // tests/nextflow.config to 2, 6 GB, 1 h), not tiny (4 GB, 30 min), and no closure throws.
+                { assert basicpy.collect { [it[col('cpus')], it[col('memory')], it[col('time')]] } == [['2', '6 GB', '1h']] * 2 },
                 // Two cycles in, one stitched image out.
                 { assert workflow.out.images.size() == 1 },
                 // The marker sheet must be emitted even without backsub; SET_CHANNEL_NAMES consumes it.
@@ -78,20 +85,20 @@ nextflow_workflow {
                 """
                 input[0] = Channel.of(
                     [
-                        [ id: 'testslide', cycle_number: 1 ],
+                        [ id: 'testslide', cycle_number: 1, size_tier: 'small' ],
                         file("\${projectDir}/tests/stub_data/cycle01.ome.tiff", checkIfExists: true),
                         [],
                         []
                     ],
                     [
-                        [ id: 'testslide', cycle_number: 2 ],
+                        [ id: 'testslide', cycle_number: 2, size_tier: 'small' ],
                         file("\${projectDir}/tests/stub_data/cycle02.ome.tiff", checkIfExists: true),
                         [],
                         []
                     ]
                 )
                 input[1] = Channel.of([
-                    [ id: 'testslide' ],
+                    [ id: 'testslide', size_tier: 'small' ],
                     file("\${projectDir}/tests/stub_data/markers.csv", checkIfExists: true)
                 ])
                 """
@@ -124,6 +131,8 @@ nextflow_workflow {
                 // MERGE_SPATIALDATA groups on meta.slide; without it unrelated slides merge together.
                 { assert metas.every { it.slide == 'testslide' } },
                 { assert metas.collect { it.id }.toSet().size() == 2 },
+                // Cores are sized by the core tier; the slide's tier stays for MERGE_SPATIALDATA.
+                { assert metas.every { it.size_tier == 'core' && it.slide_size_tier == 'small' } },
                 // One marker sheet per core, keyed by core: keyed by slide, the join keeps only one core.
                 { assert workflow.out.markers.size() == 2 },
                 { assert workflow.out.markers.collect { it[0].id }.sort() == ['testslide_core001', 'testslide_core002'] },
@@ -131,8 +140,8 @@ nextflow_workflow {
                 // Ashlar runs before dearraying: one QC directory for the slide, not per core.
                 { assert workflow.out.registration_qc.size() == 1 },
                 { assert workflow.out.registration_qc[0][0].id == 'testslide' },
-                // H&E cores are boxed from the slide's centroids, keyed by the bare slide id.
-                { assert workflow.out.stitched.collect { it[0] } == [[id: 'testslide']] },
+                // H&E cores are boxed from the slide's centroids, matched on the slide id.
+                { assert workflow.out.stitched.collect { it[0] } == [[id: 'testslide', size_tier: 'small']] },
                 { assert workflow.out.centroids.collect { it[0] } == [[id: 'testslide']] },
                 { assert workflow.out.centroids[0][1].endsWith('testslide_centroids.txt') },
                 // The slide report's dearray files, keyed by the bare slide id; the sheet as written, per core.
@@ -243,6 +252,38 @@ nextflow_workflow {
                 { assert workflow.out.unsubtracted[0][0].id == 'testsample' },
                 { assert workflow.out.markers.size() == 1 }
             )
+        }
+    }
+
+    // The sheet joins the image on the whole meta; a sheet whose meta differs must stop the run, not drop the sample.
+    test("backsub fails loudly when a sheet does not match its image") {
+
+        when {
+            params {
+                use_backsub = true
+                use_tma_dearray = false
+            }
+            workflow {
+                """
+                input[0] = Channel.of(
+                    [
+                        [ id: 'testsample', cycle_number: 1, size_tier: 'small' ],
+                        file("\${projectDir}/tests/stub_data/cycle01.ome.tiff", checkIfExists: true),
+                        [],
+                        []
+                    ]
+                )
+                input[1] = Channel.of([
+                    [ id: 'testsample', size_tier: 'tiny' ],
+                    file("\${projectDir}/tests/stub_data/markers.csv", checkIfExists: true)
+                ])
+                """
+            }
+        }
+
+        then {
+            assert workflow.failed
+            assert new File("$metaDir/nextflow.log").text.contains("Join mismatch")
         }
     }
 
