@@ -5,7 +5,7 @@ description: "Use when a histo PR changes what an image, mask, outline or overla
 
 # PR figures
 
-Jose reviews image changes by eye. Show him, do not describe it.
+Jose reviews image changes by eye. Show the change; do not describe it.
 
 ## When
 
@@ -69,7 +69,7 @@ fig, axes = pf.figure(
     "Yellow is the tissue outline. PR: it follows the tissue edge. Wrong: it cuts through tissue or covers empty glass.",
 )
 for ax, store, title in zip(axes[0], (DEV, PR), ("dev", "this PR")):
-    view = pf.from_store(store, "exemplar-001", ["DNA"], box=BOX)
+    view = pf.from_store(store, "exemplar-001", ["DNA_6"], box=BOX)
     pf.add_shapes(view, store, "region_of_interest", "exemplar-001")
     pf.show(ax, view, title)
 pf.save(fig, Path("01-tissue-outline.png"))
@@ -85,10 +85,15 @@ PYTHONPATH=<repo>/tools apptainer exec <sopa image> python make_figures.py
 
 PNGs and scripts live on the orphan `pr-figures` branch, under `<branch-name>/`.
 
-1. `git fetch origin pr-figures && git worktree add ../histo-pr-figures pr-figures`
+1. `git fetch origin pr-figures && git worktree add ../histo-pr-figures pr-figures`.
+   If `origin/pr-figures` does not exist yet, create it:
+   `git worktree add --detach ../histo-pr-figures && cd ../histo-pr-figures && git switch --orphan pr-figures`,
+   add a one-line README, commit, and `git push -u origin pr-figures`.
 2. Copy `make_figures.py` and the PNGs into `../histo-pr-figures/<branch-name>/`.
-3. Commit and push `pr-figures` (Jose pushes if the rules say so).
-4. Embed in the PR description, with the run command under each figure:
+3. Commit and push `pr-figures`. Push only `pr-figures` (and your PR branch); never dev or main.
+4. `<sha>` is `git -C ../histo-pr-figures rev-parse HEAD`, after the push. Embed in the PR
+   description, with the run command under each figure:
    `![caption](https://raw.githubusercontent.com/CosciaLab/histo/<sha>/<branch-name>/NN-<what>.png)`
-5. Edit the body with `gh api -X PATCH repos/CosciaLab/histo/pulls/<n> -f body=...`.
-   `gh pr edit` fails on this repo.
+5. `-f body=` replaces the whole body: first fetch it with
+   `gh api repos/CosciaLab/histo/pulls/<n> --jq .body`, append the Figures section, then
+   `gh api -X PATCH repos/CosciaLab/histo/pulls/<n> -f body=...`. `gh pr edit` fails on this repo.
