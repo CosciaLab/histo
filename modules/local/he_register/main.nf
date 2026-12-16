@@ -2,9 +2,17 @@ process HE_REGISTER {
     label "process_high"
     tag "${meta.id}"
     // conf/base.config's retries (no shared function), then ignore: the warp falls back to the placement.
+    // Ignored loudly: a script bug must not pass for a registration that merely failed.
     errorStrategy {
-        (task.previousException?.message?.startsWith('Error submitting process') ||
-            task.exitStatus in ((130..145) + 104 + (175..177))) && task.attempt <= 2 ? 'retry' : 'ignore'
+        def resource = task.previousException?.message?.startsWith('Error submitting process') ||
+            task.exitStatus in ((130..145) + 104 + (175..177))
+        if (resource && task.attempt <= 2) {
+            return 'retry'
+        }
+        log.warn(resource
+            ? "HE_REGISTER (${meta.id}): killed or not submitted on all ${task.attempt} attempts (exit ${task.exitStatus}); the warp uses the placement. More memory or time may register it."
+            : "HE_REGISTER (${meta.id}): unexpected exit ${task.exitStatus}, not retried; the warp uses the placement. Likely a bug: see the task's .command.log.")
+        return 'ignore'
     }
 
     conda "${moduleDir}/environment.yml"

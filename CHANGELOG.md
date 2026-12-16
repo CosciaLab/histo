@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Docs: shapes do not open in napari-spatialdata ≤ 0.7.4 (string cell ids); workaround given (#122).
+- `HE_REGISTER` warns when it falls back to the placement, saying whether it was killed after its
+  retries or exited unexpectedly (likely a bug) (#158).
 
 ## v4.0.0 - [2026-12-15]
 
