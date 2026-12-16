@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Docs: shapes do not open in napari-spatialdata ≤ 0.7.4 (string cell ids); workaround given (#122).
 
+### Fixed
+
+- TMA dearray with an all-digit slide id (e.g. `12`): Coreograph wrote core 12 through the staged
+  symlink over Ashlar's stitched image, or, with fewer cores, the slide went downstream as a
+  phantom core. Its input is now staged under `input/` (#159).
+
 ## v4.0.0 - [2026-12-15]
 
 ### Added
