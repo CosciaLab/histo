@@ -363,8 +363,8 @@ run keeps its `he` when resumed without `use_he`. Rerun those samples without `-
 `use_gpu: true` gives each Cellpose and InstanSeg segmentation task, and each Nimbus and VirTues task, one GPU.
 With `-profile …,slurm,mdc` that is an A40 (`--gres=gpu:a40:1`): every A40 node has Ceph, and the
 sopa image cannot run on the V100s. At most 16 segmentation tasks per method run at once. Cellpose tasks get
-2 CPUs and 6 GB (measured: 1 CPU, 4.1 GB); InstanSeg tasks keep their CPU sizing. A task fails if CUDA is not usable in it, rather than running on CPU. Not on the Mac:
-Docker there has no GPU.
+2 CPUs and 6 GB (measured: 1 CPU, 4.1 GB); InstanSeg tasks keep their CPU sizing. A task fails if
+CUDA is not usable in it, rather than running on CPU. Not on the Mac: Docker there has no GPU.
 
 InstanSeg on GPU takes at most 10 channels, until its GPU memory is measured
 ([ROADMAP](https://github.com/CosciaLab/histo/blob/dev/ROADMAP.md)). A run with more, named in `instanseg_channels` or taken from a marker

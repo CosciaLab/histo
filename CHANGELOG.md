@@ -17,8 +17,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Requests are per process and tier in `conf/sizes.config`, from test19-23 traces: most core and
-  `small` steps ask for far less (per-core `BACKSUB` 5 GB, was 48); unmeasured steps keep their
-  former values. Steps of an H&E file and the reports have fixed values.
+  `small` steps ask for far less (per-core `BACKSUB` 5 GB, was 48 under `size_small` and 96 under
+  `size_medium`); unmeasured steps keep their former values. Steps of an H&E file and the reports
+  have fixed values.
 - `-resume` from a 4.0.0 run reruns every task once: each sample's metadata now carries its tier.
 - GPU Cellpose tasks ask for 2 CPUs and 6 GB on every image size (were 1-2 CPUs and 8-16 GB).
 - `maxRetries` is 2 on every tier; the third try under `size_huge` is gone.
