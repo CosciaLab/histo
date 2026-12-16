@@ -3,9 +3,8 @@ name: Unit tests
 # Pure-Python tests of bin/ and tools/; no containers or imaging data.
 # Dependencies come from uv.lock (pyproject.toml dev group), not a pip line here.
 
+# pull_request only, like the other workflows: a push to dev with an open dev -> main PR ran twice.
 on:
-  push:
-    branches: [dev, main]
   pull_request:
   workflow_dispatch:
 
@@ -18,10 +17,10 @@ jobs:
     name: pytest
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
 
       # No setup-python: uv reads .python-version, shared with local runs.
-      - uses: astral-sh/setup-uv@v6
+      - uses: astral-sh/setup-uv@08807647e7069bb48b6ef5acd8ec9567f424441b # v8.1.0
         with:
           enable-cache: true
 
