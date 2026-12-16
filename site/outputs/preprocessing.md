@@ -19,7 +19,7 @@ channel. Ashlar applies them while stitching.
 
 % source: docs/output.md#preprocessing
 % source: bin/basicpy_main.py:108-115
-% source: bin/basicpy_main.py:322-335
+% source: bin/basicpy_main.py:281-294
 
 ## Stitched image
 
