@@ -75,7 +75,22 @@ def test_two_channels_composite(store):
     assert view.label == "img · DNA_1+CD45"
 
 
-def test_from_tiff_reads_a_level(tmp_path):
+def spy_aszarr_levels(monkeypatch):
+    """Record the `level` of every TiffPageSeries.aszarr call."""
+    import tifffile
+
+    seen = []
+    real = tifffile.TiffPageSeries.aszarr
+
+    def spy(self, *args, **kwargs):
+        seen.append(kwargs.get("level", 0))
+        return real(self, *args, **kwargs)
+
+    monkeypatch.setattr(tifffile.TiffPageSeries, "aszarr", spy)
+    return seen
+
+
+def test_from_tiff_reads_a_level(tmp_path, monkeypatch):
     import tifffile
 
     data = np.random.default_rng(1).integers(0, 4000, size=(2, H, W), dtype=np.uint16)
@@ -83,9 +98,11 @@ def test_from_tiff_reads_a_level(tmp_path):
     with tifffile.TiffWriter(path, ome=True) as tw:
         tw.write(data, subifds=1, metadata={"axes": "CYX"})
         tw.write(data[:, ::2, ::2], subfiletype=1)
+    levels = spy_aszarr_levels(monkeypatch)
     view = from_tiff(path, [0], max_side=200)
     assert max(view.rgb.shape[:2]) <= 200
-    assert view.scale >= 768 / 200
+    assert view.scale == 768 / 200  # resizing makes scale level-blind, so check the level read
+    assert levels == [1]
 
 
 def test_from_tiff_box_does_not_decode_a_full_level(tmp_path, monkeypatch):
@@ -101,6 +118,7 @@ def test_from_tiff_box_does_not_decode_a_full_level(tmp_path, monkeypatch):
         raise AssertionError("full level decoded")
 
     monkeypatch.setattr(tifffile.TiffPageSeries, "asarray", boom)
+    levels = spy_aszarr_levels(monkeypatch)
     view = from_tiff(path, [1], box=(0, 0, 400, 300), max_side=150)
     assert max(view.rgb.shape[:2]) <= 150
-    assert view.scale >= 400 / 150  # a coarse level was used, not s0
+    assert levels == [1]  # only the coarse level was opened, never s0
