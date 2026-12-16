@@ -31,6 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - TMA dearray with an all-digit slide id (e.g. `12`): Coreograph wrote core 12 through the staged
   symlink over Ashlar's stitched image, or, with fewer cores, the slide went downstream as a
   phantom core. Its input is now staged under `input/` (#159).
+- TMA merge holds one core in memory, not every written core (#157).
 
 ## v4.0.0 - [2026-12-15]
 
