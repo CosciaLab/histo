@@ -218,6 +218,49 @@ def instansegGpuMaxChannels() {
     return 10
 }
 
+// Upper bounds of the slide tiers in bytes, decimal GB; at or above the last is huge. Documented in docs/usage.md.
+def sizeTierBounds() {
+    return [tiny: 1e9, small: 50e9, medium: 200e9]
+}
+
+// Resource tier of a sample from its input bytes; conf/sizes.config keys every request on it.
+def sizeTier(Long bytes) {
+    def bounds = sizeTierBounds()
+    return bounds.find { _tier, bound -> bytes < bound }?.key ?: 'huge'
+}
+
+// Bytes of the given files, directories summed recursively; null when a size cannot be read (e.g. remote).
+def inputBytes(List paths) {
+    def sizes = paths.collect { path -> pathBytes(path instanceof java.nio.file.Path ? path : file(path.toString())) }
+    return sizes.contains(null) ? null : sizes.sum(0L)
+}
+
+// One path's bytes for inputBytes. Existence is checked first, so only an unreadable size gives null.
+def pathBytes(java.nio.file.Path path) {
+    if (!path.exists()) {
+        error("Input not found: ${path}")
+    }
+    try {
+        if (!java.nio.file.Files.isDirectory(path)) {
+            return java.nio.file.Files.size(path)
+        }
+        // FOLLOW_LINKS: a linked directory would count as 0 bytes; a link loop throws, so null.
+        // withCloseable: Files.walk holds directory handles until closed.
+        return java.nio.file.Files.walk(path, java.nio.file.FileVisitOption.FOLLOW_LINKS).withCloseable { walk ->
+            walk.filter { f -> java.nio.file.Files.isRegularFile(f) }.mapToLong { f -> java.nio.file.Files.size(f) }.sum()
+        }
+    }
+    catch (java.io.IOException _e) {
+        return null
+    }
+    catch (java.io.UncheckedIOException _e) {
+        return null
+    }
+    catch (UnsupportedOperationException _e) {
+        return null
+    }
+}
+
 // Marker names InstanSeg reads when instanseg_channels is unset: nuclear stains, plus markers
 // when segmenting cells. Autofluorescence and blank channels are left out.
 def defaultInstansegChannels(List rows, String target) {

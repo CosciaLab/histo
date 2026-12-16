@@ -1,0 +1,145 @@
+// A sample's resource tier from the bytes of its inputs.
+
+nextflow_function {
+
+    name "sizeTier and inputBytes"
+    script "../modules/local/utils.nf"
+    tag "unit"
+    tag "validation"
+
+    // Just below and at each bound, in decimal GB (1e9 bytes).
+    [
+        [999_999_999L, 'tiny'],
+        [1_000_000_000L, 'small'],
+        [49_999_999_999L, 'small'],
+        [50_000_000_000L, 'medium'],
+        [199_999_999_999L, 'medium'],
+        [200_000_000_000L, 'huge'],
+    ].each { bytes, tier ->
+        test("${bytes} bytes is ${tier}") {
+            function "sizeTier"
+            when {
+                function {
+                    """
+                    input[0] = ${bytes}L
+                    """
+                }
+            }
+            then {
+                assert function.success
+                assert function.result == tier
+            }
+        }
+    }
+
+    test("one file is its size") {
+        function "inputBytes"
+        when {
+            function {
+                """
+                input[0] = [file("${baseDir}/tests/samplesheet.csv")]
+                """
+            }
+        }
+        then {
+            assert function.success
+            assert function.result == new File("$baseDir/tests/samplesheet.csv").length()
+        }
+    }
+
+    test("a list is the sum") {
+        function "inputBytes"
+        when {
+            function {
+                """
+                input[0] = [file("${baseDir}/tests/samplesheet.csv"), file("${baseDir}/tests/stub_data/markers.csv")]
+                """
+            }
+        }
+        then {
+            assert function.success
+            assert function.result == new File("$baseDir/tests/samplesheet.csv").length() +
+                new File("$baseDir/tests/stub_data/markers.csv").length()
+        }
+    }
+
+    test("a directory is the sum of its files") {
+        function "inputBytes"
+        when {
+            function {
+                """
+                input[0] = [file("${baseDir}/tests/stub_data")]
+                """
+            }
+        }
+        then {
+            def expected = java.nio.file.Files.walk(java.nio.file.Paths.get("$baseDir/tests/stub_data"))
+                .filter { java.nio.file.Files.isRegularFile(it) }
+                .mapToLong { java.nio.file.Files.size(it) }
+                .sum()
+            assert function.success
+            assert expected > 0
+            assert function.result == expected
+        }
+    }
+
+    // A linked input directory (or Zarr) must not count as 0 bytes.
+    test("a symlinked directory is followed") {
+        function "inputBytes"
+        when {
+            def link = java.nio.file.Paths.get("$outputDir", "linked_stub_data")
+            link.parent.toFile().mkdirs()
+            java.nio.file.Files.createSymbolicLink(link, java.nio.file.Paths.get("$baseDir/tests/stub_data"))
+            function {
+                """
+                input[0] = [file("${link}")]
+                """
+            }
+        }
+        then {
+            def expected = java.nio.file.Files.walk(java.nio.file.Paths.get("$baseDir/tests/stub_data"))
+                .filter { java.nio.file.Files.isRegularFile(it) }
+                .mapToLong { java.nio.file.Files.size(it) }
+                .sum()
+            assert function.success
+            assert function.result == expected
+        }
+    }
+
+    // The caller maps null to tier huge and warns; the run goes on.
+    test("an unreadable size is null") {
+        function "inputBytes"
+        when {
+            // An empty locked directory the walk cannot enter; then unlocks it so nf-test can clean up.
+            def dir = new File("$outputDir", "unreadable")
+            new File(dir, "locked").mkdirs()
+            new File(dir, "locked").setReadable(false, false)
+            function {
+                """
+                input[0] = [file("${dir}")]
+                """
+            }
+        }
+        then {
+            new File("$outputDir", "unreadable/locked").setReadable(true, false)
+            assert function.success
+            assert function.result == null
+        }
+    }
+
+    test("a missing path fails") {
+        function "inputBytes"
+        when {
+            function {
+                """
+                input[0] = [file("${baseDir}/tests/no_such_file.tif")]
+                """
+            }
+        }
+        then {
+            assert function.failed
+            def out = function.stdout.toString() + function.stderr.toString()
+            assert out.contains("Input not found")
+        }
+    }
+}
