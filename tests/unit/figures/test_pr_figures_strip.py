@@ -40,3 +40,24 @@ def test_draw_strip_highlights_current():
     inside = [t.get_text() for t in ax.texts if t.get_position() == (cx, cy)]
     assert inside == ["Segmentation"]
     assert "Channel projection" in [t.get_text() for t in ax.texts]
+
+
+def test_strip_labels_fit_their_boxes():
+    from pr_figures import figure
+
+    fig, _ = figure("PROJECT_CHANNELS", "g", "c")
+    from matplotlib.backends.backend_agg import FigureCanvasAgg
+
+    canvas = FigureCanvasAgg(fig)
+    canvas.draw()
+    ax = fig.axes[0]
+    r = canvas.get_renderer()
+    boxes = [p.get_window_extent(r) for p in ax.patches]
+    for t in (t for t in ax.texts if "\n" in t.get_text() or t.get_text() in sections()):
+        e = t.get_window_extent(r)
+        box = next(
+            b
+            for b in boxes
+            if b.x0 <= e.x0 + 1 and e.x1 - 1 <= b.x1 and b.x0 - 1 <= (e.x0 + e.x1) / 2 <= b.x1
+        )
+        assert box.x0 <= e.x0 and e.x1 <= box.x1 and box.y0 <= e.y0 and e.y1 <= box.y1, t.get_text()

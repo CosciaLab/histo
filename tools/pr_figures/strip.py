@@ -57,7 +57,7 @@ def draw_strip(ax, process: str, mmd: Path = MMD) -> None:
     section, station = station_of(process, mmd)
     labels = sections(mmd)
     n = len(labels)
-    w, h, gap = 1.0, 0.5, 0.15
+    w, h, gap = 1.0, 0.5, 0.06
     for i, label in enumerate(labels):
         on = label == section
         x = i * (w + gap)
@@ -66,7 +66,7 @@ def draw_strip(ax, process: str, mmd: Path = MMD) -> None:
                 (x, 0),
                 w,
                 h,
-                boxstyle="round,pad=0,rounding_size=0.08",
+                boxstyle="round,pad=0,rounding_size=0.05",
                 facecolor=HIGHLIGHT if on else OTHER,
                 edgecolor="none",
             )
@@ -74,16 +74,15 @@ def draw_strip(ax, process: str, mmd: Path = MMD) -> None:
         ax.text(
             x + w / 2,
             h / 2,
-            label,
+            label.replace(" ", "\n", 1),  # two lines so every label fits its box
             ha="center",
             va="center",
-            fontsize=8,
+            fontsize=7.5,
             color="white" if on else "#444444",
             fontweight="bold" if on else "normal",
         )
         if on:
             ax.text(x + w / 2, -0.12, station, ha="center", va="top", fontsize=9, color=HIGHLIGHT)
-    ax.set_xlim(-0.1, n * (w + gap))
-    ax.set_ylim(-0.5, h + 0.1)
-    ax.set_aspect("equal")
+    ax.set_xlim(0, n * (w + gap) - gap)
+    ax.set_ylim(-0.5, h + 0.05)
     ax.axis("off")
