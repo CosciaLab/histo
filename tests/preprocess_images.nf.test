@@ -79,20 +79,20 @@ nextflow_workflow {
                 """
                 input[0] = Channel.of(
                     [
-                        [ id: 'testslide', cycle_number: 1 ],
+                        [ id: 'testslide', cycle_number: 1, size_tier: 'small' ],
                         file("\${projectDir}/tests/stub_data/cycle01.ome.tiff", checkIfExists: true),
                         [],
                         []
                     ],
                     [
-                        [ id: 'testslide', cycle_number: 2 ],
+                        [ id: 'testslide', cycle_number: 2, size_tier: 'small' ],
                         file("\${projectDir}/tests/stub_data/cycle02.ome.tiff", checkIfExists: true),
                         [],
                         []
                     ]
                 )
                 input[1] = Channel.of([
-                    [ id: 'testslide' ],
+                    [ id: 'testslide', size_tier: 'small' ],
                     file("\${projectDir}/tests/stub_data/markers.csv", checkIfExists: true)
                 ])
                 """
@@ -125,6 +125,8 @@ nextflow_workflow {
                 // MERGE_SPATIALDATA groups on meta.slide; without it unrelated slides merge together.
                 { assert metas.every { it.slide == 'testslide' } },
                 { assert metas.collect { it.id }.toSet().size() == 2 },
+                // Cores are sized by the core tier; the slide's tier stays for MERGE_SPATIALDATA.
+                { assert metas.every { it.size_tier == 'core' && it.slide_size_tier == 'small' } },
                 // One marker sheet per core, keyed by core: keyed by slide, the join keeps only one core.
                 { assert workflow.out.markers.size() == 2 },
                 { assert workflow.out.markers.collect { it[0].id }.sort() == ['testslide_core001', 'testslide_core002'] },
@@ -132,8 +134,8 @@ nextflow_workflow {
                 // Ashlar runs before dearraying: one QC directory for the slide, not per core.
                 { assert workflow.out.registration_qc.size() == 1 },
                 { assert workflow.out.registration_qc[0][0].id == 'testslide' },
-                // H&E cores are boxed from the slide's centroids, keyed by the bare slide id.
-                { assert workflow.out.stitched.collect { it[0] } == [[id: 'testslide']] },
+                // H&E cores are boxed from the slide's centroids, matched on the slide id.
+                { assert workflow.out.stitched.collect { it[0] } == [[id: 'testslide', size_tier: 'small']] },
                 { assert workflow.out.centroids.collect { it[0] } == [[id: 'testslide']] },
                 { assert workflow.out.centroids[0][1].endsWith('testslide_centroids.txt') },
                 // The slide report's dearray files, keyed by the bare slide id; the sheet as written, per core.

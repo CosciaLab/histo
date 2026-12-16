@@ -46,6 +46,8 @@ nextflow_pipeline {
                 { assert names("MERGE_REPORT").isEmpty() },
 
                 { assert names("PUBLISH_SPATIALDATA").size() == 1 },
+                // data_path is the launch directory: a directory input is summed, not rejected.
+                { assert new File("$metaDir/nextflow.log").text.contains("sample_name: inputs 0.0 GB -> size tier tiny") },
                 { assert names("QC_METRICS").size() == 1 },
                 { assert names("QC_IMAGES").size() == 1 },
                 { assert names("QC_REPORT").size() == 1 },

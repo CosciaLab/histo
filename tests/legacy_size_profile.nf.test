@@ -1,0 +1,29 @@
+// Launch scripts written for 4.0.0 pass size_*; until those profiles are removed they must still run.
+// Its own file because nf-test sets the profile per file, not per test.
+
+nextflow_pipeline {
+
+    name "Legacy size profiles"
+    script "../main.nf"
+    profile "test,size_small"
+    options "-stub"
+    tag "stub"
+    tag "pipeline"
+
+    test("a legacy size profile is ignored with a warning") {
+
+        when {
+            params {
+                outdir = "$outputDir"
+            }
+        }
+
+        then {
+            assertAll(
+                { assert workflow.success },
+                // log.warn reaches .nextflow.log, not the stdout nf-test captures.
+                { assert new File("$metaDir/nextflow.log").text.contains("-profile size_small is ignored") }
+            )
+        }
+    }
+}

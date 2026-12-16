@@ -18,8 +18,10 @@ include { UTILS_NEXTFLOW_PIPELINE   } from '../../nf-core/utils_nextflow_pipelin
 include { segmentationTargets       } from '../../../modules/local/utils'
 include { defaultInstansegChannels  } from '../../../modules/local/utils'
 include { getChannels               } from '../../../modules/local/utils'
+include { inputBytes                } from '../../../modules/local/utils'
 include { instansegGpuMaxChannels   } from '../../../modules/local/utils'
 include { pixelSize                 } from '../../../modules/local/utils'
+include { sizeTier                  } from '../../../modules/local/utils'
 include { virtuesChannels           } from '../../../modules/local/utils'
 
 /*
@@ -77,7 +79,7 @@ workflow PIPELINE_INITIALISATION {
         before_text = before_text.replaceAll(/\033\[[0-9;]*m/, '')
     }
 
-    command = "nextflow run ${workflow.manifest.name} -profile singularity,size_small,slurm -params-file params.yml"
+    command = "nextflow run ${workflow.manifest.name} -profile singularity,slurm -params-file params.yml"
 
     UTILS_NFSCHEMA_PLUGIN(
         workflow,
@@ -100,11 +102,17 @@ workflow PIPELINE_INITIALISATION {
         nextflow_cli_args
     )
 
+    // size_* profiles predate automatic tiers; kept for one release so 4.0.0 launch scripts still run.
+    workflow.profile.tokenize(',').findAll { name -> name ==~ /size_(tiny|small|medium|huge)/ }.each { name ->
+        log.warn("-profile ${name} is ignored: resources are sized automatically from the input (docs/usage.md#profiles).")
+    }
+
     //
     // Create channel from input file provided through params.input
     // use_preprocessing: one row per acquisition cycle; otherwise one row per sample, already sopa-readable.
-    // cycle_rows (IF only) is declared here because the marker sheet block below also needs it.
+    // cycle_rows and sample_tiers (IF only) are declared here because the marker sheet block below also needs them.
     def cycle_rows = null
+    def sample_tiers = [:]
     def he_rows = []
 
     if (params.use_preprocessing) {
@@ -121,6 +129,12 @@ workflow PIPELINE_INITIALISATION {
         validateIlluminationColumns(cycle_rows)
         validateCycleNumbers(cycle_rows)
         validateMarkerSheetColumn(cycle_rows)
+
+        // One tier per sample from the sum of its cycle files; every cycle meta carries it.
+        sample_tiers = cycle_rows.groupBy { row -> row[0].id }.collectEntries { sample, rows ->
+            [sample, sampleSizeTier(sample, rows.collect { row -> row[1] })]
+        }
+        cycle_rows = cycle_rows.collect { row -> [row[0] + [size_tier: sample_tiers[row[0].id]]] + row.drop(1) }
 
         Channel
             .fromList(cycle_rows)
@@ -145,6 +159,7 @@ workflow PIPELINE_INITIALISATION {
 
                 meta.data_dir = data_path
                 meta.sdata_dir = "${meta.sample}.zarr"
+                meta.size_tier = sampleSizeTier(meta.sample, [data_path])
 
                 return meta
             }
@@ -177,7 +192,7 @@ workflow PIPELINE_INITIALISATION {
         }
 
         ch_markersheet = channel.fromList(
-            sheets_by_sample.collect { sample, sheet -> [[id: sample], file(sheet)] }
+            sheets_by_sample.collect { sample, sheet -> [[id: sample, size_tier: sample_tiers[sample]], file(sheet)] }
         )
     }
     else {
@@ -244,6 +259,20 @@ workflow PIPELINE_COMPLETION {
     FUNCTIONS
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 */
+
+// A sample's resource tier (conf/sizes.config) from its input files, logged so the choice is visible.
+// An unreadable size (e.g. a remote file) gets the largest tier rather than failing the run.
+def sampleSizeTier(sample, List paths) {
+    def bytes = inputBytes(paths)
+    if (bytes == null) {
+        log.warn("${sample}: input size unreadable -> size tier huge")
+        return 'huge'
+    }
+    def tier = sizeTier(bytes)
+    // Locale.ROOT: a decimal point whatever the machine's locale, for tools/resource_report.py --log.
+    log.info("${sample}: inputs ${String.format(java.util.Locale.ROOT, '%.1f', bytes / 1e9)} GB -> size tier ${tier}")
+    return tier
+}
 
 // H&E rows (IF_or_HE = HE) ride on a sample's IF cycles; JSON Schema cannot check across rows.
 // Empty IF_or_HE counts as IF. Runs before the cycle checks, which then see IF rows only.

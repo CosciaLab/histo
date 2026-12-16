@@ -242,10 +242,10 @@ workflow HISTO {
         }
 
         // TMA cores are merged last so each core is segmented and QCed on its own.
-        // `sample` is set because downstream processes tag on meta.sample.
+        // `sample` is set because downstream processes tag on meta.sample; size_tier sizes the merge by the slide.
         if (params.use_tma_dearray) {
             ch_cores_by_slide = ch_final
-                .map { meta, sdata -> [[id: meta.slide, sample: meta.slide], sdata] }
+                .map { meta, sdata -> [[id: meta.slide, sample: meta.slide, size_tier: meta.slide_size_tier], sdata] }
                 .groupTuple()
 
             MERGE_SPATIALDATA(ch_cores_by_slide)

@@ -77,6 +77,8 @@ nextflow_pipeline {
                 { assert names("MERGE_SPATIALDATA").size() == 1 },
                 { assert names("MERGE_REPORT").size() == 1 },
                 { assert names("PUBLISH_SPATIALDATA").size() == 1 },
+                // The slide's tier is logged once at parsing; the cycle files are a few kB.
+                { assert new File("$metaDir/nextflow.log").text.contains("testslide: inputs 0.0 GB -> size tier tiny") },
 
                 // The slide report gets the slide's dearray files and BaSiC profiles (dfp1 ffp1 dfp2 ffp2).
                 { assert new File(merge, 'slide').list().sort() == [
