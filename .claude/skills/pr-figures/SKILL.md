@@ -1,6 +1,6 @@
 ---
 name: pr-figures
-description: "Use when a histo PR changes what an image, mask, outline or overlay looks like: make captioned, downsampled figures and embed them in the PR"
+description: "Use when a histo PR changes what an image, mask, outline or overlay looks like, or changes the workflow wiring: make captioned, downsampled figures and publish them as a PR artifact"
 ---
 
 # PR figures
@@ -9,7 +9,12 @@ Jose reviews image changes by eye. Show the change; do not describe it.
 
 ## When
 
-Any PR that changes what an image, mask, outline or overlay looks like.
+Whenever it is possible to show the change:
+
+- **Image-related:** the PR changes what an image, mask, outline or overlay looks like.
+- **Workflow or wiring:** the PR changes which steps run, their order, or what flows between
+  them. Show the metro map (dev vs PR) rendered as in CONTRIBUTING, with the changed stations
+  and edges marked, plus image figures for any step whose output changes.
 
 ## Criteria per figure
 
