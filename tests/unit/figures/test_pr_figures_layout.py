@@ -45,3 +45,19 @@ def test_show_notes_scale():
     assert "1:4" in [t.get_text() for t in axes[0, 0].texts]
     show(axes[0, 0], _view(3.84, 20), "dev")
     assert "1:3.8" in [t.get_text() for t in axes[0, 0].texts]
+
+
+def test_save_falls_back_to_a_palette_over_max_bytes(tmp_path):
+    # Real tissue at 1600 px is over 500 KB as RGB; a 256-colour palette fits.
+    fig, axes = figure("PROJECT_CHANNELS", "g", "c")
+    for ax in axes.ravel():
+        show(ax, _view(), "dev")
+    rgb = save(fig, tmp_path / "rgb.png").stat().st_size
+    fig, axes = figure("PROJECT_CHANNELS", "g", "c")
+    for ax in axes.ravel():
+        show(ax, _view(), "dev")
+    p = save(fig, tmp_path / "f.png", max_bytes=rgb - 1)
+    img = Image.open(p)
+    assert img.mode == "P"
+    assert "Software" not in img.info
+    assert p.stat().st_size < rgb

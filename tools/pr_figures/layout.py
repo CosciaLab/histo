@@ -85,11 +85,17 @@ def show(ax, view: View, title: str) -> None:
     )
 
 
-def save(fig: Figure, path: Path, *, width_px: int = 1600) -> Path:
+def save(fig: Figure, path: Path, *, width_px: int = 1600, max_bytes: int = 500_000) -> Path:
+    from PIL import Image
+
     path = Path(path)
     fig.savefig(path, dpi=width_px / fig.get_figwidth(), metadata={"Software": None})
+    if path.stat().st_size > max_bytes:
+        # Tissue texture does not fit as RGB; 256 colours look the same and roughly halve the file.
+        rgb = Image.open(path).convert("RGB")
+        rgb.quantize(256, dither=Image.Dither.NONE).save(path, optimize=True)
     size = path.stat().st_size
-    if size > 500_000:
-        print(f"warning: {path.name} is {size / 1000:.0f} KB, over the 500 KB target")
+    if size > max_bytes:
+        print(f"warning: {path.name} is {size / 1000:.0f} KB, over the {max_bytes / 1000:.0f} KB target")
     fig.clear()  # releases the artists; Figure objects are not held by pyplot
     return path
