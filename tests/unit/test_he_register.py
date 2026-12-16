@@ -305,6 +305,22 @@ def test_failure_is_recorded(tmp_path):
     np.testing.assert_allclose(fn(pts), affine_apply(placement, pts))
 
 
+def test_out_of_memory_is_a_resource_kill(tmp_path, monkeypatch):
+    # Not a registration failure: exit as an OOM kill would, so the task is retried with more memory.
+    import he_register
+
+    args, _, _ = make_case(tmp_path, blank_he=True)
+
+    def oom(*_):
+        raise MemoryError
+
+    monkeypatch.setattr(he_register, "register", oom)
+    with pytest.raises(SystemExit) as exit_info:
+        he_register.main(args)
+    assert exit_info.value.code == 137
+    assert not (tmp_path / "registration" / "registration.json").exists()
+
+
 def test_outside_he_is_recorded(tmp_path):
     args, _, _ = make_case(tmp_path, blank_he=True, he_wh=(1, 1), outside=True)
     out = run(args)

@@ -7,7 +7,7 @@ a handful of commands; no programming. Every step links to the page with the det
 
 You need three things on the cluster, once:
 
-1. **Nextflow**, version 25.10.4 or later. Follow its
+1. **Nextflow**, version 26.04.6 or later. Follow its
    [installation guide](https://www.nextflow.io/docs/latest/install.html); it is one command.
 2. **The software images** the pipeline runs in. The pipeline downloads nothing while it runs, so
    these must be in place first. Ask whoever maintains the pipeline at your site where they are,

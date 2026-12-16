@@ -258,7 +258,7 @@ it is the same setting on CPU and GPU. CPU against GPU agreement is still to be 
 **Cells only.** Nimbus was trained on whole-cell masks, so `use_nimbus` requires `segment_cells`.
 
 **One pixel size.** `pixel_size` serves InstanSeg and Nimbus. `instanseg_pixel_size` is deprecated,
-and removed at the next major release.
+and removed in 5.0.
 
 **Weights are baked in.** `V1.pt` (MIT, from HF `JLrumberger/Nimbus-Inference`) is inside
 `docker.io/josenimo/nimbus:0.0.5`, with `HF_HUB_OFFLINE=1`.

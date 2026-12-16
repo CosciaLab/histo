@@ -1,5 +1,5 @@
 // Channel projection end to end under -stub: the projection is added before patching and
-// dropped by WRITE_SEGMENTATIONS. -profile laptop puts tests/stub_bin on PATH for ashlar.
+// dropped by WRITE_SEGMENTATIONS.
 
 nextflow_pipeline {
 

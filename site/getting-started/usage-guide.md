@@ -93,7 +93,8 @@ export NXF_TEMP="$TMPDIR"
 export NXF_OPTS="-Djava.io.tmpdir=$TMPDIR"
 mkdir -p "$TMPDIR"
 
-# Stops a download at launch of a config this pipeline does not use.
+# No network at launch: Nextflow neither pulls the pipeline nor downloads plugins, so both
+# must be fetched beforehand.
 export NXF_OFFLINE=true
 
 nextflow run CosciaLab/histo -r v4.0.0 \

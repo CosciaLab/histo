@@ -1,5 +1,4 @@
 // Cellpose and InstanSeg in one run under -stub: a table, QC and report per method, one store write.
-// -profile laptop puts tests/stub_bin on PATH for ashlar.
 
 nextflow_pipeline {
 

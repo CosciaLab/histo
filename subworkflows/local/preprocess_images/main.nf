@@ -42,7 +42,7 @@ workflow PREPROCESS_IMAGES {
             [meta.subMap('id', 'size_tier'), [meta.cycle_number, image_tiles, dfp, ffp]]
         }
         .groupTuple(sort: { a, b -> a[0] <=> b[0] })
-        .map { meta, cycles -> [meta] + cycles.collect { it[1..-1] }.transpose() }
+        .map { meta, cycles -> [meta] + cycles.collect { cycle -> cycle[1..-1] }.transpose() }
 
     // The profiles for QC, computed or supplied: dfp1 ffp1 dfp2 ffp2 ..., in cycle order.
     ch_profiles = ch_cycles_sorted.map { meta, _images, dfps, ffps -> [meta, [dfps, ffps].transpose().flatten()] }

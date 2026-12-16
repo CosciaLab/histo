@@ -11,7 +11,9 @@ Needs the lab's VALIS fork (josenimo/valis 1.2.1+), which carries the fixes and 
 Writes registration/: maps/<stage>/{mif_to_he,he_to_mif}.json (3 × 3, rigid and placement) or .npz
 (he_frames.PointMap, non-rigid and micro) and registration.json. The placement map is written first,
 from crop.json. Any error after that is recorded (status failed, exit 0) and only complete stages
-are kept, so the warp falls back to the finest one there.
+are kept, so the warp falls back to the finest one there. Running out of memory is not recorded:
+it exits OOM_EXIT, so the task is retried with more memory. VALIS's register() catches its own
+errors, MemoryError included; those are recorded.
 
 Frames (he_frames.py): "mif" µm = mIF core pixel index × mif_um; "he" µm = H&E crop pixel index ×
 he_um. VALIS points are full-resolution pixel indices of the two files it reads.
@@ -38,6 +40,7 @@ NONRIGID_PX = 4000  # VALIS max_non_rigid_registration_dim_px, as Levente's runs
 MICRO_TILE_PX = 1024  # micro-registration tiles
 STAIN_GRID_UM = 20.0  # grid the glass and hematoxylin ceiling are measured on
 MIN_SIDE_PX = 32
+OOM_EXIT = 137  # 128 + SIGKILL, as an out-of-memory kill: errorStrategy retries it with more memory
 PYRAMID_MAX_PX = 1024
 ROWS_PER_CHUNK = 200
 RIGID_TOL_UM = 1.0  # the rigid stage must reproduce the placement within this
@@ -438,6 +441,10 @@ def main(argv=None):
     try:
         register(args, crop, maps, record, work)
         record["status"] = "ok"
+    except MemoryError:  # not a registration failure: a resource one
+        traceback.print_exc()
+        print(f"ERROR: out of memory; exiting {OOM_EXIT}, as an out-of-memory kill would", flush=True)
+        sys.exit(OOM_EXIT)
     except Exception as e:  # a registration failure must not fail the run
         traceback.print_exc()
         record["error"] = f"{type(e).__name__}: {e}"

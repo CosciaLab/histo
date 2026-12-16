@@ -1,5 +1,5 @@
 // The TMA path end to end under -stub: cores are merged per slide, and MERGE_REPORT runs only with QC.
-// -profile test supplies segmentation params; laptop puts tests/stub_bin on PATH for ashlar.
+// -profile test supplies segmentation params.
 
 nextflow_pipeline {
 
