@@ -181,8 +181,9 @@ workflow PREPROCESS_IMAGES {
 
     // Background subtraction. The sheet is passed as written; backsub keeps unknown columns.
     if (params.use_backsub) {
+        // 1:1 by construction; failOnMismatch: a sample whose sheet meta differs stops the run instead of vanishing.
         ch_dearrayed
-            .join(ch_dearrayed_markers)
+            .join(ch_dearrayed_markers, failOnMismatch: true)
             .multiMap { meta, image, markers ->
                 image: [meta, image]
                 markers: [meta, markers]

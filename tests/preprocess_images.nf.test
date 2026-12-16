@@ -249,6 +249,38 @@ nextflow_workflow {
         }
     }
 
+    // The sheet joins the image on the whole meta; a sheet whose meta differs must stop the run, not drop the sample.
+    test("backsub fails loudly when a sheet does not match its image") {
+
+        when {
+            params {
+                use_backsub = true
+                use_tma_dearray = false
+            }
+            workflow {
+                """
+                input[0] = Channel.of(
+                    [
+                        [ id: 'testsample', cycle_number: 1, size_tier: 'small' ],
+                        file("\${projectDir}/tests/stub_data/cycle01.ome.tiff", checkIfExists: true),
+                        [],
+                        []
+                    ]
+                )
+                input[1] = Channel.of([
+                    [ id: 'testsample', size_tier: 'tiny' ],
+                    file("\${projectDir}/tests/stub_data/markers.csv", checkIfExists: true)
+                ])
+                """
+            }
+        }
+
+        then {
+            assert workflow.failed
+            assert new File("$metaDir/nextflow.log").text.contains("Join mismatch")
+        }
+    }
+
     test("no backsub emits no unsubtracted image at all") {
 
         // Empty, not a copy: an empty channel tells QC there is nothing to compare.
