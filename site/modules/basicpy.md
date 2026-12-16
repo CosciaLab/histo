@@ -49,8 +49,8 @@ show time-lapse correction, which this pipeline does not use. Reproduced from
 In this pipeline, BaSiCPy fits only the flat-field; the dark-field file it writes holds no fitted
 dark-field.
 
-% source: bin/basicpy_main.py:108-115
-% source: bin/basicpy_main.py:211
+% source: bin/basicpy_main.py:109-116
+% source: bin/basicpy_main.py:212
 
 **Inputs and outputs.** In: the raw tiles of one cycle, as one OME-TIFF (or another
 Bio-Formats file such as `.czi`, read tile by tile). Out: two OME-TIFFs per cycle,
@@ -59,7 +59,7 @@ channel, under `preprocessing/illumination/`. [Ashlar](ashlar.md) reads them whi
 [Preprocessing outputs](../outputs/preprocessing.md).
 
 % source: conf/modules.config:15-24
-% source: bin/basicpy_main.py:262-275
+% source: bin/basicpy_main.py:263-276
 % source: docs/output.md#preprocessing
 
 ## Similar tools
