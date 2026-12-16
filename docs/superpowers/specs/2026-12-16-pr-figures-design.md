@@ -35,27 +35,41 @@ show that.
 
 ## Approaches
 
-- **A. Figure script in the repo; PNGs on a `pr-figures` branch, embedded in the PR body (chosen).**
-- B. A private page per PR, linked from the PR. Rejected: one click away from the review, and
-  the data is fine to show publicly.
-- C. Screenshots of the pipeline's QC report. Rejected: it covers segmentation only.
+- **A. Agent harness: a skill with the criteria, shared helpers, free layout; the per-PR figure
+  script is kept next to the PNGs on a `pr-figures` branch (chosen).** Changes differ too much
+  for one layout (registration wants a blend, segmentation wants outlines, QC may want a
+  histogram); the helpers keep the look consistent and the saved script keeps each figure
+  reproducible.
+- B. One fixed figure script with CLI flags. Rejected: too rigid for the range of changes.
+- C. A private page per PR, or screenshots of the QC report. Rejected: off GitHub, or covers
+  segmentation only.
 
 ## Design
 
-- `tools/pr_figures.py`, run with `apptainer exec <sopa image> python tools/pr_figures.py`:
-  - **Inputs:** one or two stores (Zarr) or OME-TIFFs, the image element and channel(s), and
-    optional overlays (shapes or labels element).
-  - **Text:** a stage name, the goal text and the caption.
-  - **Region:** an optional crop box.
-  - **Output:** one PNG of about 1600 px wide, under about 500 KB.
-- **Where strip:** drawn with matplotlib from the station order in `docs/pipeline_paths.mmd`,
-  highlighting the current station. No SVG rasteriser needed.
-- **Hosting:** an orphan branch `pr-figures`, path `<branch-name>/<NN>-<stage>.png`, embedded in
-  the PR description by its `raw` URL.
-- **Rule:**
-  - One line in `docs/CONTRIBUTING.md` (PR section): image-related PRs carry figures, made with
-    `tools/pr_figures.py`.
-  - The same rule in the subagent rules, so every image-related agent PR gets them.
+- **Skill** `.claude/skills/pr-figures/SKILL.md`, versioned with the repo so every agent on histo
+  picks it up. It holds:
+  - **When:** any PR that changes what an image, mask, outline or overlay looks like.
+  - **Criteria per figure:** where in the pipeline (step strip), the goal of the step, image plus
+    overlay showing it, downsampled, and a caption that names the difference and what "wrong"
+    would look like. Dev vs PR on the same data and region when behaviour changes.
+  - **How many:** as few as tell the story.
+  - **How to publish:** commit the PNGs and the figure script to the `pr-figures` branch, embed
+    the PNGs in the PR description by `raw` URL, and give the command under each figure.
+  - **Data:** exemplars on the VM; WSI/TMA outputs read from `/fast` (read-only). Jose submits
+    cluster runs.
+- **Helpers** `tools/pr_figures/` (Python module), run inside the sopa image with
+  `apptainer exec`, so there are no new dependencies:
+  - load a downsampled image or region from a Zarr store or OME-TIFF (pick the pyramid level,
+    never read full resolution);
+  - draw shapes (outlines) and labels (masks) over it, in the image's coordinate frame;
+  - draw the step strip from the station order in `docs/pipeline_paths.mmd`, with the current
+    step highlighted;
+  - lay out title, goal and caption around any matplotlib panels;
+  - save a PNG (about 1600 px wide, under about 500 KB) with no metadata.
+- **Hosting:** an orphan branch `pr-figures`, path `<branch-name>/` holding `NN-<what>.png` and
+  `make_figures.py`.
+- **Rule:** one line in `docs/CONTRIBUTING.md` (PR section) and in the subagent rules, pointing
+  at the skill.
 - **First use: PR #167 (projection tissue ROI).**
   - dev vs PR on exemplar-001, showing the DNA image with the tissue outline.
   - Then, per Jose's #167 comment, sopa tissue segmentation on exemplar-001, exemplar-002 (after
@@ -63,6 +77,7 @@ show that.
 
 ## Left to the builder
 
-- Exact CLI flags and the internal layout of the panels.
-- How the script is tested: a smoke test on a tiny fixture inside the sopa image, or pytest.
+- Helper function names and signatures, and panel styling defaults.
+- How the helpers are tested: pytest on a tiny fixture store, or a smoke test inside the sopa
+  image.
 - Contrast stretch for display (percentile clip is the expected default).
