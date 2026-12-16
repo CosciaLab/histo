@@ -60,8 +60,10 @@ jobs:
       fail-fast: false
       matrix:
         shard: ${{ fromJson(needs.nf-test-changes.outputs.shard) }}
+        # Minimum supported, the cluster's version, then latest (non-blocking).
         NXF_VER:
           - "25.10.4"
+          - "26.04.6"
           - "latest-everything"
     env:
       NXF_ANSI_LOG: false
