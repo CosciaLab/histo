@@ -31,7 +31,7 @@ TIER_BOUNDS = {"tiny": 1, "small": 50, "medium": 200}
 SCALED = {"small": 50, "medium": 200}
 # Not sized by tier: a native task with no trace values, and segmentation (sized by patches).
 SKIP = re.compile(r"^(PUBLISH_SPATIALDATA|SEGMENT_PATCHES)")
-LOG_LINE = re.compile(r"(\S+): inputs ([\d.]+) GB -> size tier \w+")
+LOG_LINE = re.compile(r"(\S+): inputs ([\d.]+) GB -> size tier (\w+)")
 COLUMNS = [
     "process",
     "tier",
@@ -94,9 +94,10 @@ def tier_from_gb(gb: float) -> str:
     return next((tier for tier, bound in TIER_BOUNDS.items() if gb < bound), "huge")
 
 
-def parse_log(text: str) -> dict[str, float]:
-    """Sample input GB from the pipeline's '<sample>: inputs <GB> GB -> size tier <tier>' lines."""
-    return {m.group(1): float(m.group(2)) for m in LOG_LINE.finditer(text)}
+def parse_log(text: str) -> dict[str, tuple[float, str]]:
+    """(input GB, tier) per sample from the pipeline's '<sample>: inputs <GB> GB -> size tier <tier>' lines.
+    The tier is taken as logged: the GB is rounded to 1 decimal and may sit on the other side of a bound."""
+    return {m.group(1): (float(m.group(2)), m.group(3)) for m in LOG_LINE.finditer(text)}
 
 
 def read_trace(path: Path) -> list[dict]:
@@ -157,8 +158,12 @@ def propose(tasks: list[dict], tier: str, input_gb: dict[str, float]) -> dict:
     return row
 
 
-def report(trace_paths: list[Path], input_gb: dict[str, float]) -> list[dict]:
-    """One row per process x tier over all traces; tasks of no listed sample are left out, with a note."""
+def report(
+    trace_paths: list[Path], input_gb: dict[str, float], sample_tiers: dict[str, str] | None = None
+) -> list[dict]:
+    """One row per process x tier over all traces; tasks of no listed sample are left out, with a note.
+    sample_tiers (from --log) overrides the tier derived from input_gb."""
+    sample_tiers = sample_tiers or {}
     groups = defaultdict(list)
     unmatched = defaultdict(int)
     for path in trace_paths:
@@ -168,7 +173,8 @@ def report(trace_paths: list[Path], input_gb: dict[str, float]) -> list[dict]:
                 unmatched[task["process"]] += 1
                 continue
             task["sample"] = sample
-            groups[(task["process"], tier_of(task["name"], tier_from_gb(input_gb[sample])))].append(task)
+            sample_tier = sample_tiers.get(sample) or tier_from_gb(input_gb[sample])
+            groups[(task["process"], tier_of(task["name"], sample_tier))].append(task)
     for process, n in sorted(unmatched.items()):
         print(f"note: {n} {process} task(s) match no --sample; left out", file=sys.stderr)
     return [
@@ -197,16 +203,19 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--out", type=Path, help="TSV to write; stdout if omitted")
     args = parser.parse_args(argv)
 
+    sample_tiers = {}
     if args.sample:
         input_gb = {name: float(gb) for name, gb in (s.split("=", 1) for s in args.sample)}
     else:
         input_gb = {}
         for log in args.log:
-            input_gb.update(parse_log(log.read_text()))
+            for name, (gb, tier) in parse_log(log.read_text()).items():
+                input_gb[name] = gb
+                sample_tiers[name] = tier
     if not input_gb:
         parser.error("no sample sizes: give --sample NAME=GB, or a --log with size tier lines")
 
-    rows = report(args.trace, input_gb)
+    rows = report(args.trace, input_gb, sample_tiers)
     if args.out:
         with args.out.open("w") as fh:
             write_tsv(rows, fh)

@@ -2,6 +2,7 @@
 
 import pytest
 from resource_report import (
+    main,
     parse_duration,
     parse_log,
     parse_memory,
@@ -143,4 +144,26 @@ def test_log_line_parsed():
         "Dec-15 09:25:13.123 [main] INFO  nextflow.Nextflow - mDVP17_K10a: inputs 107.1 GB -> size tier medium\n"
         "Dec-15 09:25:13.124 [main] WARN  nextflow.Nextflow - other: input size unreadable -> size tier huge\n"
     )
-    assert parse_log(text) == {"mDVP17_K10a": 107.1}
+    assert parse_log(text) == {"mDVP17_K10a": (107.1, "medium")}
+
+
+def test_logged_tier_wins_over_rounded_gb(tmp_path):
+    # 49.96 GB is logged as 50.0 GB but its tier is small; re-deriving it from 50.0 would give medium.
+    trace = write_trace(tmp_path, [("BACKSUB", "S", "COMPLETED", "100%", "4 GB", "2m")])
+    rows = report([trace], {"S": 50.0}, {"S": "small"})
+    assert [r["tier"] for r in rows] == ["small"]
+
+
+def test_log_cli(tmp_path):
+    trace = write_trace(tmp_path, [("BACKSUB", "S", "COMPLETED", "100%", "4 GB", "2m")])
+    log = tmp_path / ".nextflow.log"
+    log.write_text(
+        "Dec-15 09:25:13.123 [main] INFO  nextflow.Nextflow - S: inputs 50.0 GB -> size tier small\n"
+    )
+    out = tmp_path / "rows.tsv"
+    main(["--trace", str(trace), "--log", str(log), "--out", str(out)])
+    header, line = out.read_text().splitlines()
+    got = dict(zip(header.split("\t"), line.split("\t"), strict=True))
+    assert (got["process"], got["tier"]) == ("BACKSUB", "small")
+    # 4 GB / 50 GB x 50 GB x 1.25
+    assert got["proposed_memory_gb"] == "5"
