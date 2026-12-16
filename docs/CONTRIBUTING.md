@@ -74,8 +74,8 @@ nf-test test --tag stub
 ```
 
 - `tests/stub_data/` holds tiny placeholders; stub runs only need inputs to exist.
-- The tests use `-profile laptop`, which puts `tests/stub_bin` on `PATH`. `ashlar` and
-  `backsub` declare versions with `eval()`, which runs even under `-stub`.
+- No container is needed: the patched modules skip their version `eval()` under `-stub`
+  (`workflow.stubRun`), so no tool has to be on `PATH`.
 - `tests/default.nf.test` covers pre-stitched input (`-profile test`): `BASICPY`, `ASHLAR` and
   `SET_CHANNEL_NAMES` must not run, segmentation tiles into two patches, all three QC steps
   run. `nf-core pipelines lint` requires this file name.

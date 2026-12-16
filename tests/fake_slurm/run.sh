@@ -14,7 +14,7 @@ mkdir "$FAKE_SLURM_STATE"
 
 fail() { echo "fake_slurm: FAIL: $*" >&2; exit 1; }
 
-# laptop puts tests/stub_bin on PATH, as in the stub nf-tests; -profile cannot be given twice.
+# laptop caps resources as in the stub nf-tests; -profile cannot be given twice.
 cd "$tmp"
 nextflow run "$repo" -stub -profile test,laptop,slurm -c "$repo/tests/fake_slurm/fast.config" \
     --outdir "$tmp/results" "${@:2}" || fail "nextflow failed; see $tmp/.nextflow.log"

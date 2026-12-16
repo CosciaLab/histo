@@ -1,6 +1,5 @@
 // InstanSeg, from pre-stitched input and from raw tiles with a marker sheet.
 // Under -stub: it checks wiring and parameter validation, not segmentation.
-// -profile laptop puts tests/stub_bin on PATH for ashlar.
 
 nextflow_pipeline {
 

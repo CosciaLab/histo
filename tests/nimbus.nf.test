@@ -1,5 +1,5 @@
 // Nimbus under -stub: one NIMBUS per store and method, one write, QC after it.
-// -profile test supplies Cellpose; laptop puts tests/stub_bin on PATH for ashlar.
+// -profile test supplies Cellpose.
 
 nextflow_pipeline {
 

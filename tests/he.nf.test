@@ -1,5 +1,5 @@
 // The H&E track under -stub: it runs beside the mIF track and joins each store before QC.
-// -profile test supplies segmentation params; laptop puts tests/stub_bin on PATH for ashlar.
+// -profile test supplies segmentation params.
 // The H&E file is a cycle image: stubs only need it to exist.
 
 nextflow_pipeline {
