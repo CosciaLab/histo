@@ -70,7 +70,8 @@ def effective_bit_depth(max_value: int) -> int:
 def rebin(hist: Any, n_bins: int, upper: int) -> tuple[list[int], float]:
     """Reduce a full-range histogram to `n_bins` counts over `[0, upper]`, for drawing only.
 
-    Returns the counts and the bin width in intensity units.
+    A range of fewer than `n_bins` values gets one bin per value instead. Returns the counts
+    and the bin width in intensity units.
     """
     import numpy as np
 
@@ -80,11 +81,14 @@ def rebin(hist: Any, n_bins: int, upper: int) -> tuple[list[int], float]:
     if upper < 0:
         raise ValueError(f"upper must be non-negative, got {upper}")
 
+    # Bins narrower than one value would leave every other bin empty: a comb, not a histogram.
+    n_bins = min(n_bins, int(upper) + 1)
     width = (upper + 1) / n_bins
     counts = np.zeros(n_bins, dtype=np.int64)
-    edges = np.minimum((np.arange(n_bins) * width).astype(np.int64), len(hist) - 1)
-    summed = np.add.reduceat(hist[: min(len(hist), int(upper) + 1)], edges[edges <= upper])
-    counts[: len(summed)] = summed
+    # Integer bin of each value, left edges floor(i * width): exact, each value counted once.
+    values = np.arange(min(len(hist), int(upper) + 1), dtype=np.int64)
+    bins = ((values + 1) * n_bins - 1) // (int(upper) + 1)
+    np.add.at(counts, bins, hist[: len(values)].astype(np.int64))
     return [int(c) for c in counts], float(width)
 
 
@@ -797,13 +801,14 @@ def collect(
         shared_upper = max(1, max(maxima))
     out["channels"]["histogram_upper"] = int(shared_upper)
     out["channels"]["histogram_range"] = histogram_range
-    for name, hist in zip(channel_names, hists, strict=True):
+    # The image's own labels: the table's may differ in order or count (table_matches_image says so).
+    for name, hist in zip(image_labels, hists, strict=True):
         out["channels"]["per_channel"][name] = channel_metrics(hist, dtype_max, histogram_upper=shared_upper)
 
     if marker_rows is not None:
         roles = {r["marker_name"]: r["channel_role"] for r in marker_rows if r.get("channel_role")}
         compartments = compartments_by_channel(marker_rows)
-        for name in channel_names:
+        for name in image_labels:
             if name in roles:
                 out["channels"]["per_channel"][name]["role"] = roles[name]
             if name in compartments:
@@ -858,14 +863,14 @@ def collect(
                     )
                 except Exception as e:
                     out["backsub_cells"] = section_error("qc_metrics", "backsub_cells", e)
-        elif len(before_hists) != len(channel_names):
+        elif len(before_hists) != len(image_labels):
             out["before"]["error"] = (
                 f"the pre-subtraction image has {len(before_hists)} channels and the store has "
-                f"{len(channel_names)}. Background subtraction removed channels, so they cannot be "
+                f"{len(image_labels)}. Background subtraction removed channels, so they cannot be "
                 f"paired by position, and the OME-XML carries no names to pair by instead."
             )
         else:
-            for name, hist in zip(channel_names, before_hists, strict=True):
+            for name, hist in zip(image_labels, before_hists, strict=True):
                 out["channels"]["per_channel"][name]["before"] = channel_metrics(hist, before_max)
 
     if marker_rows is not None:
@@ -899,14 +904,16 @@ def collect(
             x = np.asarray(table["X"].oindex[:, mean_cols])
             first_i = channel_names.index(pair[0])
             last_i = channel_names.index(pair[1])
+            # The pair's own cycles; the sheet can have cycles without a nuclear stain.
+            nuclear_cycles = sorted({r["cycle_number"] for r in nuclear_rows})
             out["cycle_ratio"] = {
                 "available": True,
                 "nuclear_selected_by": nuclear_how,
                 "nuclear_pattern": nuclear_pattern,
                 "first_channel": pair[0],
                 "last_channel": pair[1],
-                "first_cycle": cycles[0],
-                "last_cycle": cycles[-1],
+                "first_cycle": nuclear_cycles[0],
+                "last_cycle": nuclear_cycles[-1],
                 **cycle_ratio_metrics(x[:, first_i], x[:, last_i]),
             }
 

@@ -8,6 +8,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Docs: shapes do not open in napari-spatialdata ≤ 0.7.4 (string cell ids); workaround given (#122).
+- No nf-core institutional config is fetched at launch. `custom_config_base` and
+  `custom_config_version` are kept but do nothing; pass site settings with `-c` (#154).
+- `HE_REGISTER` warns when it falls back to the placement, saying whether it was killed after its
+  retries or exited unexpectedly (likely a bug) (#158).
+
+### Fixed
+
+- QC cycle ratio: `first_cycle`/`last_cycle` name the compared nuclear channels' cycles, not the
+  sheet's first and last (#155).
+- QC channel histograms are named by the image's channels, not the table's; a table with a
+  different channel count no longer crashes QC (#155).
+- QC histograms of a range below 512 values (e.g. uint8 or very dim images) no longer over-count;
+  they get one bin per value (#155).
+- On a whole slide with tissue segmentation, the projection took its percentiles from a
+  top-left corner of the image: `region_of_interest` is now read at its own scale. TMA cores
+  were unaffected (#156).
+- `he_register.py` no longer records running out of memory as a failed registration (exit 0): it
+  exits 137, so `HE_REGISTER` is retried with more memory (#158).
+- `PROJECT_CHANNELS` removes the old projection by path before reading the store, so a retry after a
+  kill mid-write no longer fails on the half-written element (#158).
+- TMA dearray with an all-digit slide id (e.g. `12`): Coreograph wrote core 12 through the staged
+  symlink over Ashlar's stitched image, or, with fewer cores, the slide went downstream as a
+  phantom core. Its input is now staged under `input/` (#159).
 
 ### Fixed
 

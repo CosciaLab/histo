@@ -5,7 +5,8 @@ process COREOGRAPH {
     container "docker.io/labsyspharm/unetcoreograph:2.4.6"
 
     input:
-    tuple val(meta), path(image)
+    // PATCH: a subdirectory, so an all-digit id's 12.ome.tif is neither overwritten by core 12 nor renamed.
+    tuple val(meta), path(image, stageAs: 'input/*')
 
     output:
     tuple val(meta), path("*_core[0-9][0-9][0-9].*tif")          , emit: cores
@@ -48,8 +49,8 @@ process COREOGRAPH {
     # \${f#*.} keeps whatever extension chain followed, so this survives the
     # change rather than silently renaming nothing.
     #
-    # The purely-numeric test matters: the staged input is also a .tif containing
-    # digits, and the glob would otherwise rename it.
+    # The purely-numeric test skips TMA_MAP.tif and Coremask.tif. The input is
+    # staged under input/, out of this glob's reach.
     for f in *.tif; do
         [ -e "\$f" ] || continue
         n=\${f%%.*}

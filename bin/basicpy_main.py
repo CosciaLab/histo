@@ -15,7 +15,8 @@ import scyjava
 import tifffile
 
 # Patched from labsyspharm/basicpy-docker-mcmicro 1.2.0 (patch5 image):
-# Bio-Formats reads .czi without stitching.
+# Bio-Formats reads .czi without stitching; `--autotune` replaces the inverted
+# `--no_autotune`; folder input removed (`aicsimageio` was never imported).
 
 
 logging.basicConfig(
@@ -114,13 +115,13 @@ def get_args():
         help="Flag to calculate the darkfield [default=False].",
     )
     optional.add_argument(
-        "-na",
-        "--no_autotune",
-        dest="no_autotune",
-        action="store_false",
+        "-at",
+        "--autotune",
+        dest="autotune",
+        action="store_true",
         required=False,
-        default=True,
-        help="Flag to autotune the parameters [default=True].",
+        default=False,
+        help="Flag to autotune the parameters [default=False].",
     )
     optional.add_argument(
         "-ie",
@@ -262,7 +263,7 @@ def main(args):
         for c, channel_stack in enumerate(istack, 1):
             logger.info(f'Begin processing channel {c}')
             channel_data = channel_stack.data
-            if not args.no_autotune:
+            if args.autotune:
                 logger.info('Autotuning parameters')
                 channel_data = channel_data.compute()
                 basic.autotune(
@@ -276,48 +277,7 @@ def main(args):
             logger.info(f'End processing channel {c}')
 
     else:
-        images_data = None
-        channels = None
-        num_images = 0
-        for image_path in args.input.iterdir():
-            logger.info(f"opening images at {image_path}")
-            image = aicsimageio.AICSImage(image_path)
-            num_images += 1
-            if channels is None:
-                channels = image.channel_names
-                images_data = [[] * len(channels)]
-            else:
-                assert channels == image.channel_names
-        for channel in range(len(channels)):
-            logger.info(f'Begin processing channel {channel + 1}')
-            logger.info(f'Total image files to load: {num_images}')
-            images_data = []
-            for image_path in args.input.iterdir():
-                logger.info(f'Opening image {image_path}')
-                image = aicsimageio.AICSImage(image_path)
-                logger.info(f'Total image fields to load: {len(image.scenes)}')
-                for i, scene in enumerate(image.scenes, 1):
-                    logger.info(f'Loading field {i}')
-                    image.set_scene(scene)
-                    images_data.append(image.get_image_data("MTZYX", C=channel))
-            images_data = np.array(images_data).reshape(
-                [-1, *images_data[0].shape[-2:]]
-            )
-            if images_data.shape[0] < 2 and not args.ignore_single_image_error:
-                raise RuntimeError(
-                    "The image is single sited. Was it saved in the correct way?"
-                )
-            if not args.no_autotune:
-                logger.info('Autotuning parameters')
-                basic.autotune(
-                    images_data,
-                    fourier_l0_norm_cost_coef=args.autotune_fourier_l0_norm_cost_coef,
-                )
-            logger.info('Generating illumination correction profiles')
-            basic.fit(images_data)
-            flatfields.append(basic.flatfield)
-            darkfields.append(basic.darkfield)
-            logger.info(f'End processing channel {channel}')
+        raise RuntimeError(f"Folders of tiles are not supported (see #171); give one file: {args.input}")
 
     flatfields = np.array(flatfields)
     darkfields = np.array(darkfields)

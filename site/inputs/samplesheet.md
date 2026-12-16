@@ -142,7 +142,7 @@ Two rules:
   only for a cycle acquired with the same channels in the same order.
 
 % source: docs/output.md#preprocessing
-% source: bin/basicpy_main.py:322-335
+% source: bin/basicpy_main.py:282-295
 % source: subworkflows/local/preprocess_images/main.nf:19-35
 % source: subworkflows/local/utils_nfcore_histo_pipeline/main.nf:234-246
 
